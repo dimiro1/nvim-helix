@@ -1,0 +1,501 @@
+local review = require('config.review')
+local eq = MiniTest.expect.equality
+local child = MiniTest.new_child_neovim()
+local T = MiniTest.new_set()
+
+local function entries()
+  return {
+    { position = 3, pullRequest = { number = 141, state = 'OPEN' } },
+    { position = 1, pullRequest = { number = 125, state = 'OPEN' } },
+    { position = 2, pullRequest = { number = 103, state = 'CLOSED' } },
+  }
+end
+
+T['ordering'] = MiniTest.new_set()
+T['ordering']['uses explicit positions rather than PR numbers or response order'] = function()
+  eq(review.order_entries(entries(), 3), {
+    { number = 125, state = 'OPEN' }, { number = 103, state = 'CLOSED' }, { number = 141, state = 'OPEN' },
+  })
+end
+T['ordering']['rejects incomplete pages'] = function()
+  eq(pcall(review.order_entries, entries(), 4), false)
+end
+T['ordering']['rejects duplicate positions'] = function()
+  local nodes = entries()
+  nodes[3].position = 1
+  eq(pcall(review.order_entries, nodes, 3), false)
+end
+T['ordering']['rejects missing PRs'] = function()
+  local nodes = entries()
+  nodes[2].pullRequest = nil
+  eq(pcall(review.order_entries, nodes, 3), false)
+end
+T['ordering']['rejects duplicate PR numbers'] = function()
+  local nodes = entries()
+  nodes[2].pullRequest.number = 141
+  eq(pcall(review.order_entries, nodes, 3), false)
+end
+T['ordering']['rejects unknown states'] = function()
+  local nodes = entries()
+  nodes[1].pullRequest.state = 'unknown'
+  eq(pcall(review.order_entries, nodes, 3), false)
+end
+T['ordering']['accepts an empty stack'] = function()
+  eq(review.order_entries({}, 0), {})
+end
+
+T['starting PR'] = MiniTest.new_set()
+T['starting PR']['starts at the first open PR'] = function()
+  eq(review.starting_pr(review.order_entries(entries(), 3)), 125)
+end
+T['starting PR']['explicit PR overrides saved progress'] = function()
+  eq(review.starting_pr(review.order_entries(entries(), 3), 125, 141), 125)
+end
+T['starting PR']['resumes by PR number'] = function()
+  eq(review.starting_pr(review.order_entries(entries(), 3), nil, 141), 141)
+end
+T['starting PR']['advances past a closed saved PR'] = function()
+  eq(review.starting_pr(review.order_entries(entries(), 3), nil, 103), 141)
+end
+T['starting PR']['rejects a PR outside the stack'] = function()
+  eq(pcall(review.starting_pr, review.order_entries(entries(), 3), 999), false)
+end
+T['starting PR']['rejects an explicitly closed PR'] = function()
+  eq(pcall(review.starting_pr, review.order_entries(entries(), 3), 103), false)
+end
+T['starting PR']['returns nothing after the final open PR closes'] = function()
+  local nodes = entries()
+  nodes[1].pullRequest.state = 'MERGED'
+  eq(review.starting_pr(review.order_entries(nodes, 3), nil, 141), nil)
+end
+
+local function in_child(body)
+  return child.lua_get('(function()\nlocal H = _G.review_helper\n' .. body .. '\nend)()')
+end
+
+T['workflow'] = MiniTest.new_set({ hooks = {
+  pre_case = function()
+    eq(vim.fn.executable('wt'), 1, 'Worktrunk is required for review integration tests')
+    local help = vim.system({ 'wt', '--help' }, { text = true }):wait()
+    eq((help.stdout or ''):find('worktrunk.dev', 1, true) ~= nil, true, 'wt must be Worktrunk')
+    child.restart({ '-u', 'init.lua' })
+    -- Parent-owned temp paths survive the child editor's normal exit.
+    child.lua([[_G.review_helper = dofile('tests/helpers/review.lua'); _G.review_helper.setup(...)]],
+      { vim.fn.tempname() })
+  end,
+  post_case = function()
+    if child.is_running() then child.lua([[if _G.review_helper then _G.review_helper.cleanup() end]]) end
+  end,
+  post_once = child.stop,
+} })
+
+T['workflow']['single PR preserves the head files and resets HEAD and index to its merge base'] = function()
+  local got = in_child([[
+    H.command('ReviewPR 125')
+    local current = H.current()
+    local function git(...) return vim.system({'git', '-C', current.path, ...}, {text=true}):wait().stdout end
+    return {
+      head = vim.trim(git('rev-parse', 'HEAD')), want_base = H.main,
+      source_head = current.head_sha, want_head = H.heads['125'],
+      index = vim.trim(git('diff', '--cached', '--name-only')),
+      text = vim.fn.readfile(current.path .. '/a.txt'),
+      added = vim.fn.readfile(current.path .. '/added.txt'),
+      status = git('status', '--porcelain'),
+      original = H.git('status', '--porcelain'),
+    }
+  ]])
+  eq(got.head, got.want_base)
+  eq(got.source_head, got.want_head)
+  eq(got.index, '')
+  eq(got.text, { 'layer one', 'two', 'three' })
+  eq(got.added, { 'new file' })
+  eq(got.status:find('?? added.txt', 1, true) ~= nil, true)
+  eq(got.original, '')
+end
+
+T['workflow']['fetches all stack pages and skips closed PRs while advancing'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    local first = H.current().number
+    H.command('ReviewStackNext')
+    return { first, H.current().number, H.state().stacks['42'].current_pr,
+      H.current().path == H.path(141) }
+  ]]), { 125, 141, 141, true })
+end
+
+T['workflow']['starting at a middle PR shows only that layer including deletions'] = function()
+  local got = in_child([[
+    H.command('ReviewStack 42 141')
+    local current = H.current()
+    local out = vim.system({'git', '-C', current.path, 'diff', '--name-status'}, {text=true}):wait()
+    return { number = current.number, base = current.merge_base, want_base = H.heads['103'],
+      changes = out.stdout, deleted = vim.fn.filereadable(current.path .. '/deleted.txt'),
+      earlier_layer = vim.fn.readfile(current.path .. '/added.txt') }
+  ]])
+  eq(got.number, 141)
+  eq(got.base, got.want_base)
+  eq(got.changes, 'M\ta.txt\nD\tdeleted.txt\n')
+  eq(got.deleted, 0)
+  eq(got.earlier_layer, { 'new file' })
+end
+
+T['workflow']['invalid starting PR does not create a worktree or switch'] = function()
+  eq(in_child([[
+    local ok, err = pcall(H.command, 'ReviewStack 42 999')
+    return { ok, err:find('does not belong', 1, true) ~= nil,
+      require('config.worktrees').canonical(vim.uv.cwd()) == H.repo,
+      #vim.fn.glob(H.repo .. '.review-pr-*', false, true) }
+  ]]), { false, true, true, 0 })
+end
+
+T['workflow']['closed starting PR is rejected'] = function()
+  eq(in_child([[
+    local ok, err = pcall(H.command, 'ReviewStack 42 103')
+    return { ok, err:find('not open', 1, true) ~= nil, H.current() == nil }
+  ]]), { false, true, true })
+end
+
+T['workflow']['completion restores the original layout and removes only the current review'] = function()
+  eq(in_child([[
+    vim.cmd('vsplit ' .. vim.fn.fnameescape(H.repo .. '/deleted.txt'))
+    H.command('ReviewStack 42')
+    local path = H.current().path
+    H.command('ReviewStackNext')
+    local removed = H.current().path
+    H.command('ReviewDone')
+    return { require('config.worktrees').canonical(vim.uv.cwd()) == H.repo,
+      #vim.api.nvim_tabpage_list_wins(0), vim.fs.basename(vim.api.nvim_buf_get_name(0)),
+      vim.fn.filereadable(path .. '/added.txt'), H.state().stacks['42'].current_pr,
+      vim.fn.isdirectory(removed), H.state().reviews['141'] == nil,
+      vim.fn.filereadable(require('config.worktrees').session_file(removed)),
+      H.git('branch', '--list', 'review-pr-141') }
+  ]]), { true, 2, 'deleted.txt', 1, 141, 0, true, 0, '' })
+end
+
+T['workflow']['revisiting a review restores its layout and preserves personal edits'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local path = H.current().path
+    vim.cmd.edit(path .. '/added.txt')
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'personal experiment' })
+    vim.cmd.write()
+    vim.cmd('vsplit ' .. vim.fn.fnameescape(path .. '/a.txt'))
+    assert(require('config.worktrees').switch(H.repo))
+    H.command('ReviewPR 125')
+    return { vim.fn.readfile(path .. '/added.txt'), #vim.api.nvim_tabpage_list_wins(0),
+      vim.fs.basename(vim.api.nvim_buf_get_name(0)) }
+  ]]), { { 'personal experiment' }, 2, 'a.txt' })
+end
+
+T['workflow']['unsaved buffers block navigation without advancing saved progress'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    vim.cmd.edit(H.current().path .. '/a.txt')
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { 'unsaved' })
+    local ok, err = pcall(H.command, 'ReviewStackNext')
+    return { ok, err:find('unsaved buffers', 1, true) ~= nil,
+      H.current().number, H.state().stacks['42'].current_pr, vim.bo.modified }
+  ]]), { false, true, 125, 125, true })
+end
+
+T['workflow']['API failure keeps the current workspace and resume point'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    vim.fn.writefile({'stacks/42'}, H.fixtures .. '/fail')
+    local ok, err = pcall(H.command, 'ReviewStackNext')
+    return { ok, err:find('injected GitHub failure', 1, true) ~= nil,
+      H.current().number, H.state().stacks['42'].current_pr }
+  ]]), { false, true, 125, 125 })
+end
+
+T['workflow']['fetch failure does not switch or advance'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    local pr = H.read_json('pr-141.json')
+    pr.head.sha = string.rep('f', 40)
+    H.json('pr-141.json', pr)
+    local ok = pcall(H.command, 'ReviewStackNext')
+    return { ok, H.current().number, H.state().stacks['42'].current_pr,
+      vim.fn.isdirectory(H.path(141)) }
+  ]]), { false, 125, 125, 0 })
+end
+
+T['workflow']['GraphQL errors are not treated as an empty stack'] = function()
+  eq(in_child([[
+    H.json('page1.json', {errors={{message='unavailable'}}})
+    local ok, err = pcall(H.command, 'ReviewStack 42')
+    return { ok, err:find('GraphQL returned errors', 1, true) ~= nil, H.current() == nil }
+  ]]), { false, true, true })
+end
+
+T['workflow']['repeated pagination cursors fail without switching'] = function()
+  eq(in_child([[
+    local page = H.read_json('page2.json')
+    page.data.node.entries.pageInfo = {hasNextPage=true, endCursor='second-page'}
+    H.json('page2.json', page)
+    local ok, err = pcall(H.command, 'ReviewStack 42')
+    return { ok, err:find('invalid stack cursor', 1, true) ~= nil, H.current() == nil }
+  ]]), { false, true, true })
+end
+
+T['workflow']['end of stack keeps the current review and reports completion'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42 112')
+    H.command('ReviewStackNext')
+    return { H.current().number, H.state().stacks['42'].current_pr,
+      H.notifications[#H.notifications].message }
+  ]]), { 112, 112, 'end of review stack' })
+end
+
+T['workflow']['switching through Worktrees also updates the stack resume point'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    local first = H.current().path
+    H.command('ReviewStackNext')
+    assert(require('config.worktrees').switch(first))
+    vim.wait(30, function() return false end, 10)
+    return H.state().stacks['42'].current_pr
+  ]]), 125)
+end
+
+T['workflow']['numeric command arguments are validated before work begins'] = function()
+  eq(in_child([[
+    local result = {}
+    for _, cmd in ipairs({'ReviewPR -1', 'ReviewStack 0', 'ReviewStack 42 xyz', 'ReviewPR 1 2', 'ReviewStack 1 2 3'}) do
+      local ok = pcall(H.command, cmd)
+      result[#result + 1] = ok
+    end
+    return result
+  ]]), { false, false, false, false, false })
+end
+
+T['workflow']['editing during asynchronous discovery cancels the switch'] = function()
+  eq(in_child([[
+    vim.cmd('ReviewStack 42')
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { 'edited while fetching' })
+    vim.wait(20000, function() return not require('config.review').busy end, 10)
+    return { H.current() == nil, vim.bo.modified,
+      require('config.worktrees').canonical(vim.uv.cwd()) == H.repo,
+      H.notifications[#H.notifications].message:find('unsaved buffers', 1, true) ~= nil }
+  ]]), { true, true, true, true })
+end
+
+T['workflow']['changing workspace during discovery does not pull the user back'] = function()
+  eq(in_child([[
+    vim.fn.mkdir(H.base .. '/elsewhere', 'p')
+    vim.cmd('ReviewStack 42')
+    vim.cmd.cd(H.base .. '/elsewhere')
+    vim.wait(20000, function() return not require('config.review').busy end, 10)
+    return { vim.fs.basename(vim.uv.cwd()),
+      H.notifications[#H.notifications].message:find('workspace changed', 1, true) ~= nil }
+  ]]), { 'elsewhere', true })
+end
+
+T['workflow']['overlapping commands do not start a second review'] = function()
+  eq(in_child([[
+    vim.cmd('ReviewStack 42')
+    vim.cmd('ReviewPR 141')
+    vim.wait(20000, function() return not require('config.review').busy end, 10)
+    return { H.current().number, H.notifications[1].message }
+  ]]), { 125, 'a review command is already running' })
+end
+
+T['workflow']['an occupied review path is preserved and rejected'] = function()
+  eq(in_child([[
+    local path = H.path(125)
+    vim.fn.mkdir(path, 'p')
+    vim.fn.writefile({'keep me'}, path .. '/sentinel')
+    local ok, err = pcall(H.command, 'ReviewPR 125')
+    return { ok, type(err) == 'string',
+      vim.fn.readfile(path .. '/sentinel'), H.current() == nil }
+  ]]), { false, true, { 'keep me' }, true })
+end
+
+T['workflow']['incomplete reviews are preserved rather than reset'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local path = H.current().path
+    assert(require('config.worktrees').switch(H.repo))
+    local data = H.state()
+    data.reviews['125'].ready = false
+    vim.fn.writefile({vim.json.encode(data)}, H.state_dir .. '/state.json')
+    vim.fn.writefile({'keep this experiment'}, path .. '/added.txt')
+    local ok, err = pcall(H.command, 'ReviewPR 125')
+    return { ok, err:find('preparation is incomplete', 1, true) ~= nil,
+      vim.fn.readfile(path .. '/added.txt'), H.current() == nil }
+  ]]), { false, true, { 'keep this experiment' }, true })
+end
+
+T['workflow']['malformed JSON does not create review state'] = function()
+  eq(in_child([[
+    vim.fn.writefile({'not json'}, H.fixtures .. '/stack.json')
+    local ok, err = pcall(H.command, 'ReviewStack 42')
+    return { ok, err:find('invalid JSON response', 1, true) ~= nil,
+      vim.fn.filereadable(H.state_dir .. '/state.json') }
+  ]]), { false, true, 0 })
+end
+
+T['workflow']['stack size changes between pages are rejected'] = function()
+  eq(in_child([[
+    local page = H.read_json('page2.json')
+    page.data.node.size = 5
+    H.json('page2.json', page)
+    local ok, err = pcall(H.command, 'ReviewStack 42')
+    return { ok, err:find('stack changed while fetching', 1, true) ~= nil, H.current() == nil }
+  ]]), { false, true, true })
+end
+
+T['workflow']['a PR removed from the stack cannot advance using stale membership'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    local page = H.read_json('page1.json')
+    page.data.node.entries.nodes[2].pullRequest.number = 999
+    H.json('page1.json', page)
+    local ok, err = pcall(H.command, 'ReviewStackNext')
+    return { ok, err:find('no longer belongs', 1, true) ~= nil,
+      H.current().number, H.state().stacks['42'].current_pr }
+  ]]), { false, true, 125, 125 })
+end
+
+T['workflow']['the existing diff gutter sees a PR change against the reset index'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    vim.cmd.edit(H.current().path .. '/a.txt')
+    local diff = require('mini.diff')
+    local ready = vim.wait(10000, function()
+      local data = diff.get_buf_data(0)
+      return data and data.hunks and #data.hunks > 0
+    end, 20)
+    local data = diff.get_buf_data(0)
+    return { ready, data and data.hunks[1].buf_start, data and data.hunks[1].type }
+  ]]), { true, 1, 'change' })
+end
+
+T['workflow']['first entry opens the real file picker at the review root including new files'] = function()
+  eq(in_child([[
+    require('config.worktrees').on_first_visit = function() require('config.pickers').files() end
+    H.command('ReviewPR 125')
+    local picker = vim.bo.filetype == 'fzf'
+    local includes_added = vim.wait(10000, function()
+      return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n'):find('added.txt', 1, true) ~= nil
+    end, 20)
+    local number = H.current().number
+    if vim.bo.buftype == 'terminal' then vim.api.nvim_chan_send(vim.bo.channel, '\003') end
+    vim.wait(1000, function() return vim.bo.filetype ~= 'fzf' end, 10)
+    return { picker, includes_added, number }
+  ]]), { true, true, 125 })
+end
+
+T['workflow']['Worktrunk creates the review beside the main worktree with its own branch'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local current = H.current()
+    return { current.path == H.path(125), current.branch,
+      vim.fn.isdirectory(H.state_dir .. '/worktrees') }
+  ]]), { true, 'review-pr-125', 0 })
+end
+
+T['workflow']['Worktrunk custom paths are honored including spaces'] = function()
+  eq(in_child([[
+    local template = H.base .. '/custom trees/{{ repo }}/{{ branch | sanitize }}'
+    vim.fn.writefile({'worktree-path = ' .. vim.json.encode(template)}, H.base .. '/worktrunk.toml')
+    H.command('ReviewPR 125')
+    local path = H.current().path
+    local expected = require('config.worktrees').canonical(H.base .. '/custom trees/source/review-pr-125')
+    H.command('ReviewDone')
+    return { path == expected, vim.fn.isdirectory(path), H.state().reviews['125'] == nil }
+  ]]), { true, 0, true })
+end
+
+T['workflow']['Worktrunk is required before review preparation starts'] = function()
+  eq(in_child([[
+    vim.env.PATH = H.bin
+    local ok, err = pcall(H.command, 'ReviewPR 125')
+    return { ok, err:find('Worktrunk (wt) is required', 1, true) ~= nil,
+      vim.fn.isdirectory(H.path(125)) }
+  ]]), { false, true, 0 })
+end
+
+T['workflow']['completion refuses to remove a worktree switched to an unrelated branch'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local path = H.current().path
+    local out = vim.system({'git', '-C', path, '-c', 'core.hooksPath=/dev/null',
+      'switch', '--create', 'unrelated-branch'}, {text=true}):wait()
+    assert(out.code == 0, out.stderr)
+    local ok, err = pcall(H.command, 'ReviewDone')
+    return { ok, err:find('different branch', 1, true) ~= nil,
+      vim.fn.isdirectory(path), H.state().reviews['125'] ~= nil }
+  ]]), { false, true, 1, true })
+end
+
+T['workflow']['legacy state-directory reviews relocate with their files and saved layout'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local path = H.current().path
+    vim.cmd.edit(path .. '/added.txt')
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, {'saved experiment'})
+    vim.cmd.write()
+    vim.cmd('vsplit ' .. vim.fn.fnameescape(path .. '/a.txt'))
+    assert(require('config.worktrees').switch(H.repo))
+    local old = H.state_dir .. '/worktrees/pr-125'
+    vim.fn.mkdir(vim.fs.dirname(old), 'p')
+    H.git('worktree', 'move', path, old)
+    local detached = vim.system({'git', '-C', old, '-c', 'core.hooksPath=/dev/null',
+      'switch', '--detach'}, {text=true}):wait()
+    assert(detached.code == 0, detached.stderr)
+    H.git('branch', '-D', 'review-pr-125')
+    local wt = require('config.worktrees')
+    local session = table.concat(vim.fn.readfile(wt.session_file(path)), '\n')
+    session = session:gsub(path:gsub('(%W)', '%%%1'), function() return old end)
+    vim.fn.writefile(vim.split(session, '\n', {plain=true}), wt.session_file(old))
+    vim.fn.delete(wt.session_file(path))
+    local data = H.state()
+    data.reviews['125'].path, data.reviews['125'].branch = old, nil
+    vim.fn.writefile({vim.json.encode(data)}, H.state_dir .. '/state.json')
+    H.command('ReviewPR 125')
+    return { H.current().path == path, vim.fn.isdirectory(old),
+      vim.fn.readfile(path .. '/added.txt'), #vim.api.nvim_tabpage_list_wins(0),
+      vim.fs.basename(vim.api.nvim_buf_get_name(0)) }
+  ]]), { true, 0, {'saved experiment'}, 2, 'a.txt' })
+end
+
+T['workflow']['a normal editor exit saves the active session and a fresh editor resumes it'] = function()
+  -- Keep only filesystem locations across processes. No module globals or
+  -- Neovim buffers survive the normal :qall and fresh child startup.
+  local saved = in_child([[
+    H.command('ReviewStack 42 141')
+    local path = H.current().path
+    vim.cmd.edit(path .. '/a.txt')
+    vim.cmd('vsplit ' .. vim.fn.fnameescape(path .. '/added.txt'))
+    vim.api.nvim_win_set_cursor(0, {1, 3})
+    return { base=H.base, repo=H.repo, remote=H.remote, fixtures=H.fixtures, bin=H.bin,
+      state_dir=H.state_dir, old_path=H.old_path, path=path }
+  ]])
+  child.lua([[vim.defer_fn(function() vim.cmd('qall') end, 20)]])
+  eq(vim.fn.jobwait({ child.job.id }, 5000), { 0 })
+  child.stop()
+  child.restart({ '-u', 'init.lua' })
+  child.lua([[
+    _G.review_helper = dofile('tests/helpers/review.lua')
+    local H, saved = _G.review_helper, ...
+    for key, value in pairs(saved) do H[key] = value end
+    H.notifications = {}
+    H.old_notify = vim.notify
+    vim.notify = H.capture_notice
+    vim.env.PATH = H.bin .. ':' .. H.old_path
+    vim.env.NVIM_REVIEW_FIXTURES = H.fixtures
+    H.configure_worktrunk()
+    require('config.worktrees').on_first_visit = function() end
+    vim.cmd.cd(H.repo)
+    vim.cmd('ReviewStack 42')
+    assert(vim.wait(20000, function() return not require('config.review').busy end, 10))
+  ]], { saved })
+  eq(in_child([[
+    return { H.current().number, #vim.api.nvim_tabpage_list_wins(0),
+      vim.fs.basename(vim.api.nvim_buf_get_name(0)), vim.api.nvim_win_get_cursor(0),
+      H.current().context.return_root == H.repo }
+  ]]), { 141, 2, 'added.txt', { 1, 3 }, true })
+end
+
+return T

@@ -1,0 +1,439 @@
+-- Local PR reviews: preserve the PR's files while moving HEAD/index to its
+-- merge base. GitHub owns stack membership/order; worktrees owns sessions.
+local M = { busy = false }
+local workspaces = require('config.worktrees')
+
+M.stack_query = [[query($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequestStack {
+      number size
+      entries(first: 100, after: $after) {
+        nodes { position pullRequest { number state } }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}]]
+
+local function check(ok, message)
+  if not ok then error(message, 0) end
+  return ok
+end
+
+local function integer(n)
+  return type(n) == 'number' and n > 0 and n % 1 == 0
+end
+
+local function decode(raw)
+  local ok, value = pcall(vim.json.decode, raw, { luanil = { object = true, array = true } })
+  check(ok and type(value) == 'table', 'invalid JSON response')
+  return value
+end
+
+local function git_sync(root, ...)
+  local out = vim.system({ 'git', '-C', root, ... }, { text = true }):wait()
+  if out.code == 0 then return vim.trim(out.stdout or '') end
+  return nil, vim.trim(out.stderr or 'git failed')
+end
+
+-- Only used inside a review task. Network commands yield, so editing remains
+-- responsive. The task's xpcall handles errors after each scheduled resume.
+local function command(argv, cwd, allow_failure)
+  local thread = coroutine.running()
+  vim.system(argv, { cwd = cwd, text = true }, function(result)
+    vim.schedule(function() coroutine.resume(thread, result) end)
+  end)
+  local out = coroutine.yield()
+  if not allow_failure then
+    check(out.code == 0, argv[1] .. ': ' .. vim.trim(out.stderr or 'command failed'))
+  end
+  return vim.trim(out.stdout or ''), out
+end
+
+local function git(root, ...)
+  return command({ 'git', '-C', root, ... })
+end
+
+local function directory(common)
+  return vim.fn.stdpath('state') .. '/reviews/' .. vim.fn.sha256(common)
+end
+
+local function read(root)
+  local common, err = git_sync(root, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+  check(common, err or 'not in a git repository')
+  common = workspaces.canonical(common)
+  local path = directory(common) .. '/state.json'
+  if vim.fn.filereadable(path) == 0 then
+    return { version = 1, common_dir = common, reviews = {}, stacks = {} }
+  end
+  local data = decode(table.concat(vim.fn.readfile(path), '\n'))
+  check(data.version == 1 and data.common_dir == common
+    and type(data.reviews) == 'table' and type(data.stacks) == 'table',
+    'invalid review state: ' .. path)
+  return data
+end
+
+local function save(data)
+  local dir = directory(data.common_dir)
+  vim.fn.mkdir(dir, 'p')
+  local tmp = dir .. '/state.' .. vim.uv.os_getpid() .. '.tmp'
+  check(vim.fn.writefile({ vim.json.encode(data) }, tmp) == 0, 'cannot write review state')
+  local ok, err = vim.uv.fs_rename(tmp, dir .. '/state.json')
+  check(ok, err or 'cannot save review state')
+end
+
+local function at_root(data, root)
+  root = workspaces.canonical(root)
+  for _, review in pairs(data.reviews) do
+    if review.ready and workspaces.canonical(review.path) == root then return review end
+  end
+end
+
+-- Review identity is available without gh, including after an editor restart.
+function M.current()
+  local root = workspaces.canonical(workspaces.current_root())
+  local ok, data = pcall(read, root)
+  if ok then return at_root(data, root), data end
+end
+
+-- Canonicalize raw GraphQL entries. Positions apply before closed/merged PRs
+-- are skipped; PR numbers and the order of pages never imply stack order.
+function M.order_entries(nodes, size)
+  check(type(size) == 'number' and size >= 0 and size % 1 == 0
+    and type(nodes) == 'table' and #nodes == size, 'incomplete stack response')
+  local ordered, numbers = {}, {}
+  for _, entry in ipairs(nodes) do
+    local pr = entry.pullRequest
+    check(integer(entry.position) and entry.position <= size and not ordered[entry.position],
+      'invalid or duplicate stack position')
+    check(type(pr) == 'table' and integer(pr.number) and not numbers[pr.number],
+      'missing or duplicate PR in stack')
+    check(pr.state == 'OPEN' or pr.state == 'CLOSED' or pr.state == 'MERGED', 'invalid PR state')
+    ordered[entry.position] = { number = pr.number, state = pr.state }
+    numbers[pr.number] = true
+  end
+  return ordered
+end
+
+function M.starting_pr(entries, requested, saved)
+  local wanted = requested or saved
+  ---@type integer?
+  local start = 1
+  if wanted then
+    start = nil
+    for i, pr in ipairs(entries) do
+      if pr.number == wanted then start = i; break end
+    end
+    check(start, 'PR #' .. wanted .. ' does not belong to this stack; choose a starting PR')
+    if requested then check(entries[assert(start)].state == 'OPEN', 'starting PR is not open') end
+  end
+  for i = assert(start), #entries do
+    if entries[i].state == 'OPEN' then return entries[i].number end
+  end
+end
+
+local function repository(data, root)
+  if data.github then return data.github end
+  local remote = git(root, 'remote', 'get-url', 'origin')
+  -- Give gh the origin explicitly: its default repo may be a fork's upstream.
+  local repo = decode(command({ 'gh', 'repo', 'view', remote, '--json', 'nameWithOwner,url' }, root))
+  local host = type(repo.url) == 'string' and repo.url:match('^https?://([^/]+)')
+  check(host and type(repo.nameWithOwner) == 'string'
+    and repo.nameWithOwner:match('^[%w_.-]+/[%w_.-]+$'), 'invalid GitHub repository response')
+  data.github = { host = host, name = repo.nameWithOwner }
+  return data.github
+end
+
+local function api(repo, endpoint, root)
+  return decode(command({ 'gh', 'api', '--hostname', repo.host,
+    '-H', 'Accept: application/vnd.github+json', '-H', 'X-GitHub-Api-Version: 2026-03-10',
+    'repos/' .. repo.name .. '/' .. endpoint }, root))
+end
+
+local function stack(data, root, number)
+  local repo = repository(data, root)
+  local info = api(repo, 'stacks/' .. number, root)
+  check(info.number == number and type(info.node_id) == 'string', 'invalid stack response')
+  local nodes, seen, cursor, size = {}, {}, nil, nil
+  repeat
+    local argv = { 'gh', 'api', '--hostname', repo.host, 'graphql',
+      '-f', 'query=' .. M.stack_query, '-f', 'id=' .. info.node_id }
+    if cursor then vim.list_extend(argv, { '-f', 'after=' .. cursor }) end
+    local page = decode(command(argv, root))
+    check(not page.errors, 'GitHub GraphQL returned errors')
+    local value = page.data and page.data.node
+    check(type(value) == 'table' and value.number == number and type(value.entries) == 'table',
+      'invalid stack entries response')
+    check(not size or size == value.size, 'stack changed while fetching; retry the command')
+    size = value.size
+    check(type(value.entries.nodes) == 'table', 'missing stack entries')
+    vim.list_extend(nodes, value.entries.nodes)
+    local paging = value.entries.pageInfo
+    check(type(paging) == 'table' and type(paging.hasNextPage) == 'boolean', 'invalid stack pagination')
+    cursor = paging.hasNextPage and paging.endCursor or nil
+    if paging.hasNextPage then
+      check(type(cursor) == 'string' and cursor ~= '' and not seen[cursor], 'invalid stack cursor')
+      seen[assert(cursor)] = true
+    end
+  until not cursor
+  return M.order_entries(nodes, size)
+end
+
+local function unchanged(root)
+  check(workspaces.canonical(workspaces.current_root()) == root,
+    'workspace changed while preparing the review; run the command again')
+  check(#workspaces.modified_buffers() == 0,
+    'unsaved buffers — write or discard them before switching worktrees')
+end
+
+local function sha(value)
+  return type(value) == 'string' and (#value == 40 or #value == 64) and value:match('^%x+$')
+end
+
+local function worktrunk(root, ...)
+  return command({ 'wt', '-C', root, ... })
+end
+
+local function check_worktree(data, review)
+  local common = git(review.path, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+  check(workspaces.canonical(common) == data.common_dir, 'review worktree belongs to another repository')
+  local branch = git(review.path, 'rev-parse', '--abbrev-ref', 'HEAD')
+  check(branch == (review.branch or 'HEAD'), 'review worktree is now on a different branch')
+end
+
+local function move_session(old, new)
+  local source, target = workspaces.session_file(old), workspaces.session_file(new)
+  if vim.fn.filereadable(source) == 0 then return end
+  local content = table.concat(vim.fn.readfile(source), '\n')
+  local pairs_to_replace = {
+    { vim.fn.fnameescape(old), vim.fn.fnameescape(new) },
+    { old, new },
+    { vim.fn.fnameescape(vim.fn.fnamemodify(old, ':~')), vim.fn.fnameescape(vim.fn.fnamemodify(new, ':~')) },
+  }
+  for _, pair in ipairs(pairs_to_replace) do
+    content = content:gsub(pair[1]:gsub('(%W)', '%%%1'), function() return pair[2] end)
+  end
+  check(vim.fn.writefile(vim.split(content, '\n', { plain = true }), target) == 0,
+    'cannot relocate review session')
+  vim.fn.delete(source)
+end
+
+local function relocate_legacy(data, root, review)
+  local legacy = directory(data.common_dir) .. '/worktrees/pr-' .. review.number
+  if review.path ~= legacy then return end
+  -- Moving an active editor's cwd would invalidate its buffers. Once the user
+  -- leaves (Worktrees or ReviewDone), the next visit can relocate safely.
+  if workspaces.canonical(review.path) == root then return end
+  local branch = 'review-pr-' .. review.number
+  if not review.branch then
+    git(review.path, '-c', 'core.hooksPath=/dev/null', 'switch', '--create', branch)
+    review.branch = branch
+    save(data)
+  end
+  local result = decode(worktrunk(root, 'step', 'relocate', branch, '--yes', '--format=json'))
+  local entry = result.entries and result.entries[1]
+  if not entry and type(result.skipped) == 'table' and #result.skipped == 0 then return end
+  check(entry and entry.branch == branch and type(entry.to) == 'string',
+    'cannot relocate review worktree; its target may be occupied')
+  local old = review.path
+  review.path = workspaces.canonical(entry.to)
+  save(data)
+  move_session(old, review.path)
+end
+
+local function prepare(data, root, number)
+  local key = tostring(number)
+  local existing = data.reviews[key]
+  if existing and vim.fn.isdirectory(existing.path) == 1 then
+    check(existing.ready, 'review preparation is incomplete: ' .. existing.path)
+    check_worktree(data, existing)
+    unchanged(root)
+    relocate_legacy(data, root, existing)
+    return existing
+  end
+  local repo = repository(data, root)
+  local pr = api(repo, 'pulls/' .. number, root)
+  check(pr.number == number and type(pr.head) == 'table' and type(pr.base) == 'table'
+    and sha(pr.head.sha) and sha(pr.base.sha), 'invalid PR response')
+  -- Fetch immutable commits, so a concurrent push cannot change the snapshot
+  -- between metadata lookup and worktree creation. This also works for forks.
+  git(root, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', pr.head.sha, pr.base.sha)
+  local base = git(root, 'merge-base', pr.base.sha, pr.head.sha)
+  unchanged(root)
+  local branch = 'review-pr-' .. number
+  local raw, outcome = command({ 'wt', '-C', root, 'switch', '--create', branch,
+    '--base', pr.head.sha, '--no-cd', '--no-hooks', '--yes', '--format=json' }, nil, true)
+  local ok, created = pcall(decode, raw)
+  if not ok then
+    check(outcome.code == 0, 'wt: ' .. vim.trim(outcome.stderr or 'worktree creation failed'))
+    error('invalid Worktrunk creation response', 0)
+  end
+  check(created.created_branch == true and created.branch == branch and type(created.path) == 'string',
+    'Worktrunk did not create an isolated review branch')
+  local path = workspaces.canonical(created.path)
+  local review = { number = number, path = path, branch = branch, head_sha = pr.head.sha,
+    base_sha = pr.base.sha, merge_base = base, ready = false }
+  data.reviews[key] = review
+  save(data)
+  check(outcome.code == 0, 'wt: ' .. vim.trim(outcome.stderr or 'worktree creation failed'))
+  -- Keep the original head reachable after HEAD/index move to the merge base.
+  git(root, 'update-ref', 'refs/nvim-review/' .. pr.head.sha, pr.head.sha)
+  git(path, 'reset', '--mixed', '--quiet', base)
+  review.ready = true
+  save(data)
+  return review
+end
+
+local function origin(data, root)
+  local current = at_root(data, root)
+  return current and current.context and current.context.return_root or root
+end
+
+local function enter(data, root, number, stack_number)
+  local return_root = origin(data, root)
+  local review = prepare(data, root, number)
+  unchanged(root)
+  check(workspaces.switch(review.path), 'could not enter review workspace')
+  review.context = { return_root = return_root, stack = stack_number }
+  if stack_number then data.stacks[tostring(stack_number)] = { current_pr = number } end
+  save(data)
+end
+
+local function task(fn)
+  if M.busy then return vim.notify('a review command is already running', vim.log.levels.WARN) end
+  M.busy = true
+  coroutine.resume(coroutine.create(function()
+    local ok, err = xpcall(function()
+      local root = workspaces.canonical(workspaces.current_root())
+      unchanged(root)
+      check(vim.fn.executable('wt') == 1, 'Worktrunk (wt) is required for PR reviews')
+      local help = command({ 'wt', '--help' }, root)
+      check(help:find('worktrunk.dev', 1, true), 'the installed wt is not Worktrunk')
+      fn(read(root), root)
+    end, function(err) return tostring(err) end)
+    M.busy = false
+    if not ok then vim.notify('review: ' .. err, vim.log.levels.ERROR) end
+  end))
+end
+
+function M.review_pr(number)
+  task(function(data, root) enter(data, root, number) end)
+end
+
+function M.review_stack(number, from)
+  task(function(data, root)
+    local entries = stack(data, root, number)
+    local saved = data.stacks[tostring(number)]
+    local pr = M.starting_pr(entries, from, saved and saved.current_pr)
+    check(pr, 'no open PRs remain in this stack')
+    enter(data, root, pr, number)
+  end)
+end
+
+function M.stack_next()
+  task(function(data, root)
+    local current = at_root(data, root)
+    local number = current and current.context and current.context.stack
+    check(number, 'this workspace is not a stack review')
+    local entries = stack(data, root, number)
+    local found = false
+    for _, pr in ipairs(entries) do
+      if found and pr.state == 'OPEN' then return enter(data, root, pr.number, number) end
+      if pr.number == current.number then found = true end
+    end
+    check(found, 'current PR no longer belongs to this stack; choose a starting PR')
+    vim.notify('end of review stack', vim.log.levels.INFO)
+  end)
+end
+
+function M.done()
+  task(function(data, root)
+    local current = at_root(data, root)
+    local target = current and current.context and current.context.return_root
+    check(target and vim.fn.isdirectory(target) == 1, 'original review workspace is unavailable')
+    check_worktree(data, current)
+    check(workspaces.switch(target), 'could not return to original workspace')
+    worktrunk(target, 'remove', '--foreground', '--force', '--force-delete', '--delete-branch',
+      '--no-hooks', '--yes', '--format=json', current.path)
+    check(vim.uv.fs_lstat(current.path) == nil, 'Worktrunk did not remove the review worktree')
+    data.reviews[tostring(current.number)] = nil
+    save(data)
+    vim.fn.delete(workspaces.session_file(current.path))
+    local retained = false
+    for _, other in pairs(data.reviews) do
+      if other.head_sha == current.head_sha then retained = true end
+    end
+    if not retained then
+      local ref = 'refs/nvim-review/' .. current.head_sha
+      if git_sync(target, 'rev-parse', '--verify', ref) == current.head_sha then
+        git(target, 'update-ref', '-d', ref, current.head_sha)
+      end
+    end
+  end)
+end
+
+-- A normal workspace switch into an existing review also updates its stack's
+-- resume point. Scheduling lets the review command finish persisting context.
+function M.remember()
+  local review, data = M.current()
+  local number = review and review.context and review.context.stack
+  if number then
+    data.stacks[tostring(number)] = { current_pr = review.number }
+    save(data)
+  end
+end
+
+function M.save_session()
+  local review = M.current()
+  if review then
+    -- Same treatment of nvim-tree scratch buffers as worktrees.switch().
+    require('nvim-tree.api').tree.close_in_all_tabs()
+    vim.cmd('mksession! ' .. vim.fn.fnameescape(workspaces.session_file(review.path)))
+    M.remember()
+  end
+end
+
+function M.setup()
+  local function arguments(opts, count)
+    if #opts.fargs < 1 or #opts.fargs > count then
+      vim.notify('expected ' .. (count == 1 and 'a PR number' or 'a stack number and optional PR number'),
+        vim.log.levels.ERROR)
+      return
+    end
+    local values = {}
+    for _, arg in ipairs(opts.fargs) do
+      local number = tonumber(arg)
+      if not arg:match('^%d+$') or not integer(number) then
+        vim.notify('review numbers must be positive integers', vim.log.levels.ERROR)
+        return
+      end
+      values[#values + 1] = number
+    end
+    return values
+  end
+  vim.api.nvim_create_user_command('ReviewPR', function(opts)
+    local args = arguments(opts, 1)
+    if args then M.review_pr(args[1]) end
+  end, { nargs = '+', desc = 'Review a GitHub PR as uncommitted changes' })
+  vim.api.nvim_create_user_command('ReviewStack', function(opts)
+    local args = arguments(opts, 2)
+    if args then M.review_stack(args[1], args[2]) end
+  end, { nargs = '+', desc = 'Review a GitHub stack, optionally starting at a PR' })
+  vim.api.nvim_create_user_command('ReviewStackNext', M.stack_next,
+    { desc = 'Save this review and open the next open PR in its stack' })
+  vim.api.nvim_create_user_command('ReviewDone', M.done,
+    { desc = 'Return to the original workspace and remove this PR review worktree' })
+  local group = vim.api.nvim_create_augroup('review_sessions', { clear = true })
+  vim.api.nvim_create_autocmd('DirChanged', { group = group, callback = function()
+    vim.schedule(function()
+      local ok, err = pcall(M.remember)
+      if not ok then vim.notify('review: ' .. tostring(err), vim.log.levels.ERROR) end
+    end)
+  end })
+  vim.api.nvim_create_autocmd('VimLeavePre', { group = group, callback = function()
+    local ok, err = pcall(M.save_session)
+    if not ok then vim.notify('review: ' .. tostring(err), vim.log.levels.ERROR) end
+  end })
+end
+
+return M

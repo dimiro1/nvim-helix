@@ -1,0 +1,15 @@
+{
+  "data": {
+    "node": {
+      "number": 42,
+      "size": 4,
+      "entries": {
+        "nodes": [
+          {"position": 4, "pullRequest": {"number": 112, "state": "OPEN"}},
+          {"position": 2, "pullRequest": {"number": 103, "state": "CLOSED"}}
+        ],
+        "pageInfo": {"hasNextPage": false, "endCursor": "last-page"}
+      }
+    }
+  }
+}
