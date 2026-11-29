@@ -20,7 +20,9 @@ M.specs = {
   -- Claude Code IDE integration: the WebSocket MCP server the claude CLI
   -- connects to for selections, diagnostics, and diff proposals
   { src = 'https://github.com/coder/claudecode.nvim' },
-  -- Modules used: mini.clue (infobox), mini.pairs, mini.diff, mini.ai,
+  -- prefix-key infobox with built-in help for Vim's grammar
+  { src = 'https://github.com/folke/which-key.nvim' },
+  -- Modules used: mini.pairs, mini.diff, mini.ai,
   -- mini.indentscope, mini.test. Nothing else.
   { src = 'https://github.com/nvim-mini/mini.nvim' },
   -- incremental search-with-labels jump: type to narrow and labels update
@@ -172,31 +174,27 @@ function M.setup()
   -- appeared on the runtimepath. Commands only, like Fugitive (ADR 0010).
   require('claudecode').setup({ terminal = { provider = 'native' } })
 
-  local clue = require('mini.clue')
-  clue.setup({
-    window = {
-      delay = 250, -- Helix infobox feel: show promptly
-      config = { width = 'auto' }, -- fit the longest clue; default truncates
+  require('which-key').setup({
+    preset = 'classic',
+    delay = 250,
+    icons = { mappings = false },
+    plugins = {
+      marks = false,
+      spelling = { enabled = false },
     },
+    -- Keep the infobox on the same prefixes; editing operators stay stock.
     triggers = {
-      { mode = 'n', keys = '<Leader>' },
-      { mode = 'x', keys = '<Leader>' },
-      { mode = 'n', keys = '<C-w>' },
-      { mode = 'n', keys = 'g' },
-      { mode = 'x', keys = 'g' },
-      { mode = 'n', keys = 'z' },
-      { mode = 'x', keys = 'z' },
-      { mode = 'n', keys = ']' },
-      { mode = 'n', keys = '[' },
-      { mode = 'n', keys = '"' },
-      { mode = 'i', keys = '<C-r>' },
+      { '<Leader>', mode = { 'n', 'x' } },
+      { '<C-w>', mode = 'n' },
+      { 'g', mode = { 'n', 'x' } },
+      { 'z', mode = { 'n', 'x' } },
+      { ']', mode = 'n' },
+      { '[', mode = 'n' },
+      { '"', mode = 'n' },
+      { '<C-r>', mode = 'i' },
     },
-    clues = {
-      clue.gen_clues.g(),
-      clue.gen_clues.windows(),
-      clue.gen_clues.z(),
-      clue.gen_clues.registers(),
-      { mode = 'n', keys = '<Leader>w', desc = '+window' },
+    spec = {
+      { '<Leader>w', group = 'window', proxy = '<C-w>' },
     },
   })
 

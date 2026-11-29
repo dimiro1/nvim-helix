@@ -63,6 +63,8 @@ machine gets the same ones.
 
 Everything starts from `Space`. Press it and wait — a menu shows what each
 next key does. The same help appears after `g`, `z`, `[`, `]`, and `Ctrl-w`.
+The infobox uses [which-key.nvim](https://github.com/folke/which-key.nvim)
+with its standard wide layout and a 250 ms delay.
 
 | Key | Opens |
 |---|---|

@@ -25,6 +25,7 @@ T['exactly the configured plugins are active'] = function()
     'nvim-tree.lua',
     'nvim-treesitter', 'nvim-treesitter-context',
     'nvim-treesitter-textobjects', 'rose-pine', 'vim-fugitive', 'vim-repeat', 'vim-surround',
+    'which-key.nvim',
   })
 end
 
@@ -101,14 +102,11 @@ T['opening a typescriptreact file starts the tsx highlighter'] = function()
   eq(lang, 'tsx')
 end
 
-T['mini.clue, mini.pairs, mini.diff, mini.ai, mini.indentscope are set up'] = function()
-  eq(child.lua_get([[type(_G.MiniClue)]]), 'table')
-  eq(child.lua_get([[type(_G.MiniPairs)]]), 'table')
-  eq(child.lua_get([[type(_G.MiniDiff)]]), 'table')
-  eq(child.lua_get([[type(_G.MiniAi)]]), 'table')
-  eq(child.lua_get([[type(_G.MiniIndentscope)]]), 'table')
-  -- jumping moved to flash.nvim, so mini.jump2d is deliberately not set up
-  eq(child.lua_get([[_G.MiniJump2d == nil]]), true)
+T['mini.pairs inserts a closing bracket and skips over it when typed'] = function()
+  child.type_keys('i(')
+  eq(child.api.nvim_buf_get_lines(0, 0, -1, false), { '()' })
+  child.type_keys(')<Esc>')
+  eq(child.api.nvim_buf_get_lines(0, 0, -1, false), { '()' })
 end
 
 T['claudecode runs Claude in the native terminal, never snacks'] = function()
@@ -354,9 +352,9 @@ T['the path tail is rendered ahead of its parent'] = function()
   eq(rendered, 'competition\t/Users/me/DevPersonal/Saldo')
 end
 
-T['the infobox window fits clue descriptions'] = function()
-  eq(child.lua_get([[MiniClue.config.window.config.width]]), 'auto')
-  eq(child.lua_get([[MiniClue.config.window.delay]]), 250)
+T['the infobox uses the standard wide layout and a short delay'] = function()
+  eq(child.lua_get([[require('which-key.config').options.preset]]), 'classic')
+  eq(child.lua_get([[require('which-key.config').options.delay]]), 250)
 end
 
 T['hunk navigation uses helix keys'] = function()

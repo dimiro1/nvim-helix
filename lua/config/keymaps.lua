@@ -137,7 +137,7 @@ M.specs = {
     'Toggle floating terminal',
   },
   { 't', '<Esc><Esc>', '<C-\\><C-n>', 'Leave terminal mode' },
-  -- remap so mini.clue's <C-w> trigger shows the window infobox
+  -- remap so which-key's <C-w> trigger shows the window infobox
   { 'n', '<Leader>w', '<C-w>', 'Window mode', remap = true },
   { 'n', '<C-w><', resize_width('<'), 'Move vertical separator left' },
   { 'n', '<C-w>>', resize_width('>'), 'Move vertical separator right' },

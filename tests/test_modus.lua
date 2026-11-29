@@ -147,7 +147,7 @@ T['palette semantics land on the matching groups'] = function()
       undercurl = hl('DiagnosticUnderlineWarn').sp == n(p.underline_warning),
       hint = hl('DiagnosticHint').fg == n(p.info),
       reference = { hl('LspReferenceText').underline, hl('LspReferenceText').sp == n(p.border) },
-      key = hl('MiniClueNextKey').fg == n(p.keybind),
+      key = hl('WhichKey').fg == n(p.keybind),
       heading = hl('@markup.heading.2').fg == n(p.fg_heading_2),
     }
   end)()]])

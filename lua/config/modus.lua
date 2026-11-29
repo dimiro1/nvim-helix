@@ -248,9 +248,9 @@ function M.highlights(p)
     FzfLuaFzfMatch = { fg = p.fg_completion_match_0 },
     FzfLuaFzfPrompt = { fg = p.fg_prompt },
     FzfLuaFzfPointer = { fg = p.fg_prompt },
-    MiniClueDescGroup = { fg = p.type },
-    MiniClueNextKey = { fg = p.keybind, bold = true },
-    MiniClueNextKeyWithPostkeys = { fg = p.err, bold = true },
+    WhichKeyGroup = { fg = p.type },
+    WhichKey = { fg = p.keybind, bold = true },
+    WhichKeySeparator = { fg = p.fg_dim },
     MiniIndentscopeSymbol = { fg = p.border },
     -- diff-hl's solid fringe bars become the sign glyph's color.
     MiniDiffSignAdd = { fg = p.bg_added_fringe },
