@@ -1,45 +1,13 @@
 -- Worktree workspaces: each git worktree owns a saved editing
 -- state — buffers, windows, tabs (a Workspace, see CONTEXT.md). Switching
 -- saves the current workspace via :mksession and restores the target's;
--- first visit opens the file picker. Switch-only by design: creating and
--- deleting worktrees stays in the terminal, like the rest of git. With
--- Worktrunk (`wt`) installed, the list also shows each worktree's status.
+-- first visit opens the file picker. Ordinary worktree creation/deletion
+-- stays in the terminal; config.review owns isolated review worktrees.
+-- Worktrunk (`wt`) is required for worktree listing and review lifecycle.
 local M = {}
 
--- Parse `git worktree list --porcelain` output: blocks separated by blank
--- lines with fields `worktree <path>`, `branch refs/heads/<name>`,
--- `HEAD <sha>`, `bare`, `detached`.
-function M.parse(lines)
-  local out, current = {}, nil
-  for _, line in ipairs(lines) do
-    if line == '' then
-      current = nil
-    elseif vim.startswith(line, 'worktree ') then
-      current = { path = line:sub(#'worktree ' + 1) }
-      out[#out + 1] = current
-    elseif current then
-      local branch = line:match('^branch refs/heads/(.+)$')
-      if branch then
-        current.branch = branch
-      elseif line == 'bare' then
-        current.bare = true
-      elseif line == 'detached' then
-        current.detached = true
-      else
-        local head = line:match('^HEAD (%x+)')
-        if head then
-          current.head = head:sub(1, 7)
-        end
-      end
-    end
-  end
-  return out
-end
-
--- Parse `wt list --format=json` into parse()'s shape plus status: the
--- uncommitted diff (`added`/`deleted` lines) and commits `ahead`/`behind`
--- the default branch, named in `base`. Entries without a worktree (branch
--- rows) are skipped.
+-- Parse Worktrunk JSON into workspace entries with line counts and branch
+-- divergence. Branch rows without a worktree are skipped.
 function M.parse_wt(text)
   local ok, data = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
   if not ok or type(data) ~= 'table' or type(data.items) ~= 'table' then
@@ -73,24 +41,22 @@ function M.wt_available()
   return vim.fn.executable('wt') == 1
 end
 
--- Worktrees of the repository at `dir` (cwd by default): Worktrunk's list
--- when `wt` is installed and succeeds, else git's.
+-- Worktrunk is authoritative; dependency/invocation/schema failures are
+-- reported so a missing tool never looks like an empty worktree list.
 function M.list(dir)
   dir = dir or assert(vim.uv.cwd())
-  if M.wt_available() then
-    -- vim.system raises when the binary vanished from PATH after the check
-    local ok, proc = pcall(vim.system, { 'wt', '-C', dir, 'list', '--format=json' }, { text = true })
-    local out = ok and proc:wait()
-    local entries = out and out.code == 0 and M.parse_wt(out.stdout or '')
-    if entries then
-      return entries
-    end
+  if not M.wt_available() then
+    return {}, 'Worktrunk (wt) is required for worktrees; install worktrunk and add wt to PATH'
   end
-  local lines = vim.fn.systemlist({ 'git', '-C', dir, 'worktree', 'list', '--porcelain' })
-  if vim.v.shell_error ~= 0 then
-    return {}
+  local ok, proc = pcall(vim.system, { 'wt', '-C', dir, 'list', '--format=json' }, { text = true })
+  if not ok then return {}, 'cannot start Worktrunk: ' .. tostring(proc) end
+  local out = proc:wait()
+  if out.code ~= 0 then
+    return {}, 'Worktrunk failed: ' .. vim.trim(out.stderr or out.stdout or '')
   end
-  return M.parse(lines)
+  local entries = M.parse_wt(out.stdout or '')
+  if not entries then return {}, 'invalid Worktrunk JSON response; check the installed wt version' end
+  return entries
 end
 
 -- The status a list entry carries, in words: uncommitted lines
@@ -239,9 +205,11 @@ function M.switch(target)
 end
 
 function M.pick()
+  local listed, err = M.list()
+  if err then return vim.notify(err, vim.log.levels.ERROR) end
   local entries = vim.tbl_filter(function(wt)
     return not wt.bare
-  end, M.list())
+  end, listed)
   if #entries == 0 then
     return vim.notify('no git worktrees here', vim.log.levels.WARN)
   end

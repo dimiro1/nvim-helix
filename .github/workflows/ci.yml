@@ -25,4 +25,7 @@ jobs:
           sudo apt-get install -y -q fzf ripgrep
           npm install -g tree-sitter-cli
 
+      - name: Install Worktrunk for review integration tests
+        run: cargo install --locked worktrunk --version 0.83.0
+
       - run: make test

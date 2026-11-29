@@ -6,38 +6,6 @@ local T = MiniTest.new_set()
 
 local eq = MiniTest.expect.equality
 
-T['parse'] = MiniTest.new_set()
-
-T['parse']['reads branches, bare and detached worktrees'] = function()
-  local parsed = wt.parse({
-    'worktree /repos/app',
-    'HEAD abc123def4567890abc123def4567890abc123de',
-    'branch refs/heads/main',
-    '',
-    'worktree /repos/app-feat',
-    'HEAD def456abc1237890def456abc1237890def456ab',
-    'branch refs/heads/feature/login',
-    '',
-    'worktree /repos/app.bare',
-    'bare',
-    '',
-    'worktree /repos/app-detached',
-    'HEAD 0123abc4567890def0123abc4567890def0123ab',
-    'detached',
-    '',
-  })
-  eq(#parsed, 4)
-  eq(parsed[1], { path = '/repos/app', head = 'abc123d', branch = 'main' })
-  eq(parsed[2].branch, 'feature/login')
-  eq(parsed[3], { path = '/repos/app.bare', bare = true })
-  eq(parsed[4].detached, true)
-  eq(parsed[4].branch, nil)
-end
-
-T['parse']['handles empty input'] = function()
-  eq(wt.parse({}), {})
-end
-
 -- Shaped like `wt list --format=json` (schema 2), trimmed to what is read.
 local WT_JSON = vim.json.encode({
   schema = 2,
@@ -106,7 +74,7 @@ T['status']['leaves out zero counts'] = function()
   eq(wt.status({ added = 0, deleted = 0, ahead = 0, behind = 1, base = 'main' }), '1 behind main')
 end
 
-T['status']['is empty for git entries and clean worktrees'] = function()
+T['status']['is empty for entries without counts and clean worktrees'] = function()
   eq(wt.status({ path = '/r', branch = 'main' }), '')
   eq(wt.status({ added = 0, deleted = 0, ahead = 0, behind = 0, base = 'main' }), '')
 end
@@ -134,7 +102,7 @@ T['labels']['line up name and path columns, then marker and status'] = function(
   )
 end
 
-T['labels']['match git entries without a root as plain columns'] = function()
+T['labels']['match entries without a root as plain columns'] = function()
   eq(
     wt.labels({ { path = '/a', branch = 'main' }, { path = '/a.long', branch = 'f' } }),
     { 'main  /a', 'f     /a.long' }
@@ -269,55 +237,48 @@ T['in a live instance']['list uses Worktrunk when wt is installed'] = function()
   })
 end
 
-T['in a live instance']['list falls back to git when wt fails'] = function()
+T['in a live instance']['list reports a Worktrunk failure'] = function()
   setup_repo_with_fake_wt('boom', 1)
-  eq(listed(), { { branch = 'main', ahead = false }, { branch = 'feat', ahead = false } })
+  eq(child.lua_get([[(function()
+    local entries, err = require('config.worktrees').list(_G.repo)
+    return { #entries, err:find('Worktrunk failed', 1, true) ~= nil }
+  end)()]]), { 0, true })
 end
 
-T['in a live instance']['list falls back to git when wt prints something unreadable'] = function()
+T['in a live instance']['list reports unreadable Worktrunk output'] = function()
   setup_repo_with_fake_wt('not json', 0)
-  eq(listed(), { { branch = 'main', ahead = false }, { branch = 'feat', ahead = false } })
+  eq(child.lua_get([[(function()
+    local entries, err = require('config.worktrees').list(_G.repo)
+    return { #entries, err:find('invalid Worktrunk JSON', 1, true) ~= nil }
+  end)()]]), { 0, true })
 end
 
-T['in a live instance']['list uses git when wt is not installed'] = function()
+T['in a live instance']['missing Worktrunk is an explicit dependency error'] = function()
   setup_repo_with_fake_wt(nil)
   child.lua([[require('config.worktrees').wt_available = function() return false end]])
-  eq(listed(), { { branch = 'main', ahead = false }, { branch = 'feat', ahead = false } })
+  eq(child.lua_get([[(function()
+    local entries, err = require('config.worktrees').list(_G.repo)
+    return { #entries, err:find('Worktrunk (wt) is required', 1, true) ~= nil }
+  end)()]]), { 0, true })
 end
 
-T['in a live instance']['list uses the installed wt when supported and git otherwise'] = function()
-  if vim.fn.executable('wt') == 0 then
-    MiniTest.skip('wt not on PATH')
-  end
-  setup_repo_with_fake_wt(nil)
-  -- Several unrelated programs are named wt. Only expect Worktrunk's
-  -- status when the installed command accepts its invocation; a rejected
-  -- command must still leave us with a usable Git worktree list.
-  local supported = child.lua([[
-    local result = vim.system({ 'wt', '-C', _G.repo, 'list', '--format=json' }, { text = true }):wait()
-    return result.code == 0
-  ]])
-  local got = child.lua_get([[vim.tbl_map(function(e)
-    return { branch = e.branch, added = e.added or false, deleted = e.deleted or false }
-  end, require('config.worktrees').list(_G.repo))]])
-  local count = supported and 0 or false
-  eq(got, {
-    { branch = 'main', added = count, deleted = count },
-    { branch = 'feat', added = count, deleted = count },
-  })
+T['in a live instance']['picker surfaces the missing dependency'] = function()
+  eq(child.lua_get([[(function()
+    local notice
+    vim.notify = function(message, level) notice = { message, level } end
+    require('config.worktrees').wt_available = function() return false end
+    require('config.worktrees').pick()
+    return { notice[1]:find('Worktrunk (wt) is required', 1, true) ~= nil, notice[2] }
+  end)()]]), { true, vim.log.levels.ERROR })
 end
 
 T['in a live instance']['real Worktrunk reports uncommitted lines and branch divergence'] = function()
-  if vim.fn.executable('wt') == 0 then
-    MiniTest.skip('Worktrunk wt not on PATH')
-  end
+  eq(vim.fn.executable('wt'), 1, 'Worktrunk is required')
   -- Identify the dependency before running the test: other worktree tools
   -- also install a wt command. Once identified, errors must fail the test.
   local help = vim.system({ 'wt', '--help' }, { text = true }):wait()
   local help_text = (help.stdout or '') .. (help.stderr or '')
-  if not help_text:find('worktrunk.dev', 1, true) then
-    MiniTest.skip('wt on PATH is not Worktrunk')
-  end
+  eq(help_text:find('worktrunk.dev', 1, true) ~= nil, true, 'wt must be Worktrunk')
   eq(help.code, 0, help.stderr)
 
   setup_repo_with_fake_wt(nil)
