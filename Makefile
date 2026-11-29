@@ -12,7 +12,7 @@ export _ZO_DATA_DIR := $(XDG)/zoxide
 # isolated state dir: workspace sessions from tests stay out of ~/.local/state
 export XDG_STATE_HOME := $(XDG)/state
 
-.PHONY: bootstrap test run check palettes clean
+.PHONY: bootstrap test test-review-live run check palettes clean
 
 $(XDG)/config/nvim:
 	mkdir -p $(XDG)/config $(XDG)/zoxide
@@ -29,6 +29,12 @@ bootstrap: $(XDG)/config/nvim
 test: export CLAUDE_CONFIG_DIR := $(XDG)/claude
 test: bootstrap
 	nvim --headless -c "lua require('mini.test').setup()" -c "lua MiniTest.run()"
+
+# Optional real GitHub compatibility check; the default suite mocks gh only.
+# Supply a repo, stack number, and the known open PR order (comma-separated).
+test-review-live: export CLAUDE_CONFIG_DIR := $(XDG)/claude
+test-review-live: bootstrap
+	nvim --headless -c "luafile scripts/test_review_live.lua"
 
 # Interactive session against this repo without touching ~/.config
 run: $(XDG)/config/nvim
