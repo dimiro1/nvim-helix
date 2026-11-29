@@ -117,6 +117,28 @@ Text objects work with any operator (`d`, `c`, `y`, `v`, …):
 
 `ys`, `cs`, and `ds` add, change, and delete surrounding pairs.
 
+Text operations from mini.nvim:
+
+| Key | Does |
+|---|---|
+| `gS` | toggle bracketed arguments or a list between one line and multiple lines |
+| `Space q` | close the current buffer, keeping the split layout |
+| `Alt-h/j/k/l` | move the current line or visual selection left/down/up/right |
+| `Space o a` | align a motion, text object, or selection with a live preview |
+| `Space o x` | exchange two text regions: use it with a motion or text object for each region |
+| `Space o d` | duplicate a motion, text object, or selection |
+| `Space o r` | replace a region with text from a register |
+| `Space o s` | sort a region, including comma-separated items on one line |
+| `Space o =` | evaluate a region as Lua and replace it with the result |
+
+For example, `Space o d iw` duplicates a word, and `Space o d d` duplicates
+a line. Operators also work on visual selections and support dot-repeat.
+To align assignments, select the lines, press `Space o a`, then `=` and
+`Enter` to accept the preview. `Esc` cancels it.
+
+`TODO`, `FIXME`, `HACK`, and `NOTE` are highlighted as whole words. Hex colors
+such as `#87c3ff` get a small color swatch beside them.
+
 A few things happen on their own. Resting the cursor on a symbol highlights
 its other uses. When you scroll past the top of a long function, its
 signature sticks to the top of the window. Completion pops up as you type —

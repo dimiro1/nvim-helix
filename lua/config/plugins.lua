@@ -22,8 +22,8 @@ M.specs = {
   { src = 'https://github.com/coder/claudecode.nvim' },
   -- prefix-key infobox with built-in help for Vim's grammar
   { src = 'https://github.com/folke/which-key.nvim' },
-  -- Modules used: mini.pairs, mini.diff, mini.ai,
-  -- mini.indentscope, mini.test. Nothing else.
+  -- Independent editing and highlighting modules; only the ones explicitly
+  -- set up below are enabled. mini.test powers the test suite.
   { src = 'https://github.com/nvim-mini/mini.nvim' },
   -- incremental search-with-labels jump: type to narrow and labels update
   -- live, a form native search lacks
@@ -99,6 +99,34 @@ function M.setup()
   require('fzf-lua').register_ui_select()
 
   require('mini.pairs').setup()
+
+  require('mini.splitjoin').setup() -- gS toggles single/multiline arguments
+  require('mini.bufremove').setup()
+  require('mini.move').setup() -- Alt-h/j/k/l move a line or visual selection
+
+  -- Space o contains text operations. Keep ga/gm/gx and the LSP gr intact;
+  -- module-created mappings supply operator-pending and dot-repeat support.
+  require('mini.align').setup({
+    mappings = { start = '', start_with_preview = '<Leader>oa' },
+  })
+  require('mini.operators').setup({
+    evaluate = { prefix = '<Leader>o=' },
+    exchange = { prefix = '<Leader>ox' },
+    multiply = { prefix = '<Leader>od' },
+    replace = { prefix = '<Leader>or' },
+    sort = { prefix = '<Leader>os' },
+  })
+
+  local hipatterns = require('mini.hipatterns')
+  hipatterns.setup({
+    highlighters = {
+      fixme = { pattern = '%f[%w]()FIXME()%f[%W]', group = 'MiniHipatternsFixme' },
+      hack = { pattern = '%f[%w]()HACK()%f[%W]', group = 'MiniHipatternsHack' },
+      todo = { pattern = '%f[%w]()TODO()%f[%W]', group = 'MiniHipatternsTodo' },
+      note = { pattern = '%f[%w]()NOTE()%f[%W]', group = 'MiniHipatternsNote' },
+      hex_color = hipatterns.gen_highlighter.hex_color({ style = 'inline' }),
+    },
+  })
 
   -- Indent guide: a vertical line marking only the scope at the cursor,
   -- drawn instantly (no animation). Visualization only — the textobjects
@@ -195,6 +223,7 @@ function M.setup()
     },
     spec = {
       { '<Leader>w', group = 'window', proxy = '<C-w>' },
+      { '<Leader>o', group = 'text operations', mode = { 'n', 'x' } },
     },
   })
 

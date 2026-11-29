@@ -100,6 +100,14 @@ M.specs = {
   { 'n', '<Esc><Esc>', '<Cmd>nohlsearch<CR>', 'Clear search highlights' },
 
   -- Space mode: misc
+  {
+    'n',
+    '<Leader>q',
+    function()
+      require('mini.bufremove').delete()
+    end,
+    'Close buffer (keep splits)',
+  },
   { 'n', '<Leader>c', 'gcc', 'Toggle comment', remap = true },
   { 'x', '<Leader>c', 'gc', 'Toggle comment', remap = true },
   {

@@ -357,6 +357,36 @@ T['the infobox uses the standard wide layout and a short delay'] = function()
   eq(child.lua_get([[require('which-key.config').options.delay]]), 250)
 end
 
+T['which-key shows the text operations after Space o'] = function()
+  -- Capture the panel while which-key waits for its next key, then cancel
+  -- before reading through RPC so the child is no longer blocked.
+  child.lua([[
+    vim.defer_fn(function()
+      local text = {}
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local buf = vim.api.nvim_win_get_buf(win)
+        if vim.bo[buf].filetype == 'wk' then
+          vim.list_extend(text, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+        end
+      end
+      _G.infobox_text = table.concat(text, '\n')
+      vim.api.nvim_input('<Esc>')
+    end, 600)
+  ]])
+  child.type_keys('<Space>o')
+  local captured = vim.wait(2000, function()
+    return not child.is_blocked() and child.lua_get([[_G.infobox_text ~= nil]])
+  end)
+  eq(captured, true)
+  local text = child.lua_get([[_G.infobox_text]])
+  eq(text:find('Align', 1, true) ~= nil, true)
+  eq(text:find('Exchange', 1, true) ~= nil, true)
+  eq(text:find('Multiply', 1, true) ~= nil, true)
+  eq(text:find('Replace', 1, true) ~= nil, true)
+  eq(text:find('Sort', 1, true) ~= nil, true)
+  eq(text:find('Evaluate', 1, true) ~= nil, true)
+end
+
 T['hunk navigation uses helix keys'] = function()
   eq(child.lua_get([[vim.fn.maparg(']g', 'n') ~= '']]), true)
   eq(child.lua_get([[vim.fn.maparg('[g', 'n') ~= '']]), true)
