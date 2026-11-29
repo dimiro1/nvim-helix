@@ -36,3 +36,9 @@ The chain of named scopes enclosing the cursor (`Type › method`), rendered in 
 **Workspace**:
 A git worktree root plus its saved editing state (buffers, windows, tabs). Pickers operate at the workspace root; switching worktrees swaps workspaces — leaving saves the state, returning restores it.
 _Avoid_: session (that's the persistence mechanism, not the concept), project
+
+**Review workspace**:
+An isolated Worktrunk-managed workspace whose files retain a GitHub PR's head snapshot while
+HEAD and the index point to its merge base with the PR's target. The PR reads
+as uncommitted changes. Review metadata retains the original head and base
+commits, return workspace, and optional GitHub stack membership.

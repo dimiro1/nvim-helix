@@ -18,7 +18,7 @@ on its own.
 You need Neovim 0.12.2 or newer, plus a few command-line tools:
 
 ```sh
-brew install neovim fzf ripgrep tree-sitter-cli
+brew install neovim fzf ripgrep tree-sitter-cli worktrunk gh
 ```
 
 Then clone and launch:
@@ -50,7 +50,6 @@ when it's on your `PATH`:
 |---|---|---|
 | `zoxide` | jump to recently visited directories (`Space z`) | `brew install zoxide` |
 | `claude` | Claude Code inside the editor (`:ClaudeCode`) | `brew install --cask claude-code` |
-| `wt` ([Worktrunk](https://worktrunk.dev)) | worktree status in the `Space W` list | `brew install worktrunk` |
 | `lsof` | `:KillPort` | already on macOS and most Linux systems |
 
 ### Updating plugins
@@ -185,13 +184,58 @@ restores the ones for the worktree you're entering — like separate editor
 windows, one per branch. The first visit to a worktree opens the file picker.
 Save your changes first; switching is blocked while buffers are unsaved.
 
-With Worktrunk (`wt`) installed, each worktree in the list also says what
-it holds: `+12 -3 uncommitted` (lines added and deleted since the last
-commit) and `2 ahead, 5 behind main` (commits its branch has that `main`
-doesn't, and the reverse). Creating and removing worktrees stays in the
-terminal.
-If another program named `wt` is installed, or Worktrunk fails, the picker
-uses Git's worktree list without those status counts.
+Worktrunk (`wt`, version 0.83 or newer) is required for worktree listing and
+PR review workspaces. Each row shows uncommitted line counts and commits
+against the default branch, such as `+12 -3 uncommitted` and `2 ahead of main`.
+The picker reports a dependency or command error if Worktrunk is unavailable.
+Ordinary worktree creation and removal stay in the terminal.
+
+### Reviewing pull requests
+
+With GitHub CLI (`gh`) installed and authenticated, review a PR as
+uncommitted changes in a separate worktree:
+
+```vim
+:ReviewPR 123
+:ReviewStack 42
+:ReviewStack 42 125
+:ReviewStackNext
+:ReviewDone
+```
+
+`ReviewStack` takes GitHub's stack number and an optional starting PR number.
+Without a starting PR, it resumes your last position or starts at the first
+open PR. The starting PR must belong to the stack and be open.
+`ReviewStackNext` follows GitHub's stack order, skipping closed and merged
+PRs; at the end it reports that no PRs remain.
+
+Each PR gets its own worktree, with its changes shown against the merge base
+with its target branch. Your normal Git tools work there: `Space g` lists
+changed files (including new and deleted files), and `]g` / `[g` navigate
+changes in tracked files. Save unsaved buffers before entering or leaving.
+
+Switching saves the list of open files and window layout, and a normal
+Neovim exit saves the active review's layout too. Each PR uses a dedicated
+`review-pr-<number>` branch. Worktrunk chooses the directory using your
+configured path template; by default, reviewing PR #123 from `~/code/app`
+creates `~/code/app.review-pr-123`. Sessions and review metadata stay in
+Neovim's state directory.
+
+To pause a review and preserve its files, switch away with `Space W` or exit
+Neovim. Returning restores its session and saved experiments. Advancing with
+`ReviewStackNext` also preserves the previous PR's worktree.
+
+`ReviewDone` returns to the original workspace, removes the current PR's
+review worktree and branch through Worktrunk, and clears its saved session.
+Earlier PR worktrees in the stack remain available. Revisiting a preserved
+review uses its original snapshot; opening a removed review prepares a new one.
+Reviews previously created inside Neovim's state directory relocate through
+Worktrunk on their next visit after leaving that workspace, preserving files
+and the saved layout.
+
+The commands require Git, GitHub CLI (`gh`), and Worktrunk (`wt`). GitHub
+access is read-only. Worktrunk aliases and the `gh stack` extension are not
+needed. Review creation and removal skip development hooks.
 
 ## The command line
 
@@ -315,9 +359,15 @@ make check      # type-check the Lua
 make bootstrap  # install plugins and wait for parsers to compile
 ```
 
-When Worktrunk's `wt` is on `PATH`, its integration test creates a temporary
-repository and checks real diff counts and branch divergence. It skips when
-Worktrunk is unavailable, including when another program named `wt` is installed.
+The review tests use Python 3 for a fixture-backed `gh` executable. Git,
+Worktrunk, and Neovim run normally against temporary repositories; GitHub credentials and
+network access are not needed for those tests. An optional real GitHub check
+is available through `make test-review-live`; see
+[`tests/fixtures/review/`](tests/fixtures/review/README.md) for its inputs.
+
+Worktrunk is required for the integration tests and installed in CI. Tests
+check its actual worktree paths, custom path templates, cleanup, diff counts,
+and branch divergence. Missing Worktrunk is a test failure.
 
 Why things are the way they are — the choice of each plugin, the keybinding
 boundary between Helix and Vim — is written up in [`docs/adr/`](docs/adr/).

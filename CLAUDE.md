@@ -30,7 +30,7 @@ plugins or shadow Vim grammar keys need to clear those bars, not just work.
 
 - `init.lua` — entry; makes itself location-independent (tests boot
   `nvim --clean -u init.lua`)
-- `lua/config/{options,plugins,anysphere,modus,lsp,keymaps,pickers,explorer,tree,zoxide,everything,commands,worktrees,permalink,processes,statusline,breadcrumbs,terminal,termbg}.lua`
+- `lua/config/{options,plugins,anysphere,modus,lsp,keymaps,pickers,explorer,tree,zoxide,everything,commands,worktrees,review,permalink,processes,statusline,breadcrumbs,terminal,termbg}.lua`
 - `colors/anysphere.lua` — native `:colorscheme anysphere` entry point
 - `lua/config/modus.lua` + `colors/{modus,standard}-*.lua` — one builder
   for all Modus/Standard variants; `lua/config/modus_palettes.lua` is
@@ -51,5 +51,8 @@ fzf, rg, lsof, tree-sitter (CLI, parser builds), gopls,
 typescript-language-server, pyright, jdtls, lua-language-server. CI installs
 all but gopls, jdtls, and lua-language-server (those integration tests
 self-skip); lsof ships preinstalled on macOS and the ubuntu runner image.
-Optional: `wt` (Worktrunk) enriches the worktree list; without it the
-list falls back to git, and the real-`wt` test self-skips.
+Worktrunk (`wt`, 0.83+) is required for worktree listing, PR review creation,
+and cleanup. The integration tests run real Worktrunk and CI installs it;
+missing Worktrunk is a failure, not a skip. PR reviews also require `gh`.
+Their automated tests replace gh with a Python 3 fixture executable;
+`make test-review-live` is an explicitly configured, read-only GitHub check.
