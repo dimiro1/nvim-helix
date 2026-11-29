@@ -81,6 +81,23 @@ function H.setup(base)
   end
   H.git('remote', 'add', 'origin', H.remote)
   H.git('push', '-q', '--all', 'origin')
+  local builder = H.repo
+  function H.advance_pr(number, edit)
+    local branch = 'layer-' .. number
+    local function git(...)
+      return run({ 'git', '-C', builder, ... })
+    end
+    git('checkout', '-q', branch)
+    edit(builder)
+    git('add', '-A')
+    git('commit', '-qm', 'update PR ' .. number)
+    git('push', '-q', 'origin', branch)
+    local fixture = 'pr-' .. number .. '.json'
+    local pr = H.read_json(fixture)
+    pr.head.sha = git('rev-parse', 'HEAD')
+    H.json(fixture, pr)
+    return pr.head.sha
+  end
   H.repo = H.base .. '/source'
   run({ 'git', '-c', 'core.hooksPath=/dev/null', 'clone', '-q', '--template=',
     '--no-local', '--single-branch', '--branch', 'main', H.remote, H.repo })

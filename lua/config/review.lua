@@ -30,10 +30,16 @@ local function decode(raw)
   return value
 end
 
+local function git_sync_with_env(root, env, ...)
+  local out = vim.system({ 'git', '-C', root, ... }, { env = env }):wait()
+  if out.code == 0 then return out.stdout or '' end
+  local err = vim.trim(out.stderr or '')
+  return nil, err ~= '' and err or 'git ' .. select(1, ...) .. ' failed'
+end
+
 local function git_sync(root, ...)
-  local out = vim.system({ 'git', '-C', root, ... }, { text = true }):wait()
-  if out.code == 0 then return vim.trim(out.stdout or '') end
-  return nil, vim.trim(out.stderr or 'git failed')
+  local out, err = git_sync_with_env(root, nil, ...)
+  return out and vim.trim(out), err
 end
 
 -- Only used inside a review task. Network commands yield, so editing remains
@@ -209,10 +215,35 @@ local function worktrunk(root, ...)
 end
 
 local function check_worktree(data, review)
-  local common = git(review.path, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+  local common = assert(git_sync(review.path, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
   check(workspaces.canonical(common) == data.common_dir, 'review worktree belongs to another repository')
-  local branch = git(review.path, 'rev-parse', '--abbrev-ref', 'HEAD')
+  local branch = assert(git_sync(review.path, 'rev-parse', '--abbrev-ref', 'HEAD'))
   check(branch == (review.branch or 'HEAD'), 'review worktree is now on a different branch')
+end
+
+local function pr_snapshot(data, root, number)
+  local repo = repository(data, root)
+  local pr = api(repo, 'pulls/' .. number, root)
+  check(pr.number == number and type(pr.head) == 'table' and type(pr.base) == 'table'
+    and sha(pr.head.sha) and sha(pr.base.sha), 'invalid PR response')
+  return { head_sha = pr.head.sha, base_sha = pr.base.sha }
+end
+
+local function fetch_snapshot(root, snapshot)
+  -- Fetch immutable commits, so a concurrent push cannot change the snapshot
+  -- between metadata lookup and worktree creation. This also works for forks.
+  git(root, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', snapshot.head_sha, snapshot.base_sha)
+  return git(root, 'merge-base', snapshot.base_sha, snapshot.head_sha)
+end
+
+local function release_head(data, root, head)
+  for _, other in pairs(data.reviews) do
+    if other.head_sha == head then return end
+  end
+  local ref = 'refs/nvim-review/' .. head
+  if git_sync(root, 'rev-parse', '--verify', ref) == head then
+    git_sync(root, 'update-ref', '-d', ref, head)
+  end
 end
 
 local function move_session(old, new)
@@ -265,18 +296,12 @@ local function prepare(data, root, number)
     relocate_legacy(data, root, existing)
     return existing
   end
-  local repo = repository(data, root)
-  local pr = api(repo, 'pulls/' .. number, root)
-  check(pr.number == number and type(pr.head) == 'table' and type(pr.base) == 'table'
-    and sha(pr.head.sha) and sha(pr.base.sha), 'invalid PR response')
-  -- Fetch immutable commits, so a concurrent push cannot change the snapshot
-  -- between metadata lookup and worktree creation. This also works for forks.
-  git(root, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', pr.head.sha, pr.base.sha)
-  local base = git(root, 'merge-base', pr.base.sha, pr.head.sha)
+  local snapshot = pr_snapshot(data, root, number)
+  local base = fetch_snapshot(root, snapshot)
   unchanged(root)
   local branch = 'review-pr-' .. number
   local raw, outcome = command({ 'wt', '-C', root, 'switch', '--create', branch,
-    '--base', pr.head.sha, '--no-cd', '--no-hooks', '--yes', '--format=json' }, nil, true)
+    '--base', snapshot.head_sha, '--no-cd', '--no-hooks', '--yes', '--format=json' }, nil, true)
   local ok, created = pcall(decode, raw)
   if not ok then
     check(outcome.code == 0, 'wt: ' .. vim.trim(outcome.stderr or 'worktree creation failed'))
@@ -285,13 +310,13 @@ local function prepare(data, root, number)
   check(created.created_branch == true and created.branch == branch and type(created.path) == 'string',
     'Worktrunk did not create an isolated review branch')
   local path = workspaces.canonical(created.path)
-  local review = { number = number, path = path, branch = branch, head_sha = pr.head.sha,
-    base_sha = pr.base.sha, merge_base = base, ready = false }
+  local review = { number = number, path = path, branch = branch, head_sha = snapshot.head_sha,
+    base_sha = snapshot.base_sha, merge_base = base, ready = false }
   data.reviews[key] = review
   save(data)
   check(outcome.code == 0, 'wt: ' .. vim.trim(outcome.stderr or 'worktree creation failed'))
   -- Keep the original head reachable after HEAD/index move to the merge base.
-  git(root, 'update-ref', 'refs/nvim-review/' .. pr.head.sha, pr.head.sha)
+  git(root, 'update-ref', 'refs/nvim-review/' .. snapshot.head_sha, snapshot.head_sha)
   git(path, 'reset', '--mixed', '--quiet', base)
   review.ready = true
   save(data)
@@ -360,6 +385,111 @@ function M.stack_next()
   end)
 end
 
+local function refresh_files(data, root, current, snapshot)
+  unchanged(root)
+  check_worktree(data, current)
+  check(git_sync(root, 'rev-parse', 'HEAD') == current.merge_base,
+    'review has local commits; restore its merge base before refreshing')
+  check(git_sync(root, 'diff', '--cached', '--quiet', '--no-ext-diff',
+    '--ignore-submodules=none', '--ita-visible-in-index', current.merge_base, '--'),
+    'review has staged changes; unstage them before refreshing')
+
+  -- The real index tracks the base, so PR additions look untracked. Compare
+  -- and replace files using a temporary index that tracks the old PR head.
+  local index = vim.fn.tempname()
+  local function with_index(...)
+    return git_sync_with_env(root, { GIT_INDEX_FILE = index }, ...)
+  end
+
+  local old_head = current.head_sha
+  local old_base = current.merge_base
+  local ok, err = pcall(function()
+    assert(with_index('read-tree', old_head))
+    assert(with_index('update-index', '-q', '--refresh'))
+
+    -- Git can overwrite ignored files when a new tracked path takes their
+    -- place. Check those additions against untracked files in the PR index.
+    local paths = assert(with_index('diff', '--name-only', '--no-renames',
+      '--diff-filter=A', '-z', old_head, snapshot.head_sha, '--'))
+    if paths ~= '' then
+      local untracked = assert(with_index('ls-files', '--others', '-z'))
+      local new_paths, new_dirs = {}, {}
+      for path in paths:gmatch('[^%z]+') do
+        new_paths[path] = true
+        for parent in vim.fs.parents(path) do new_dirs[parent] = true end
+      end
+      for entry in untracked:gmatch('[^%z]+') do
+        local path = entry:gsub('/$', '')
+        check(not new_paths[path] and not new_dirs[path], 'local file blocks refresh: ' .. path)
+        for parent in vim.fs.parents(path) do
+          check(not new_paths[parent], 'local file blocks refresh: ' .. path)
+        end
+      end
+    end
+    local new_ref = 'refs/nvim-review/' .. snapshot.head_sha
+    assert(git_sync(root, 'update-ref', new_ref, snapshot.head_sha))
+
+    -- Two-tree checkout refuses to overwrite modified tracked files.
+    local updated, update_error = with_index('read-tree', '-m', '-u', '--no-sparse-checkout',
+      old_head, snapshot.head_sha)
+    if not updated then
+      release_head(data, root, snapshot.head_sha)
+      error(update_error, 0)
+    end
+
+    local reset, reset_error = git_sync(root, 'reset', '--mixed', '--quiet', snapshot.merge_base)
+    local saved, save_error
+    if reset then
+      local replacement = vim.tbl_extend('force', current, snapshot)
+      data.reviews[tostring(current.number)] = replacement
+      saved, save_error = pcall(save, data)
+    end
+    if not saved then
+      assert(with_index('read-tree', '-m', '-u', '--no-sparse-checkout', snapshot.head_sha, old_head))
+      if reset then assert(git_sync(root, 'reset', '--mixed', '--quiet', old_base)) end
+      data.reviews[tostring(current.number)] = current
+      release_head(data, root, snapshot.head_sha)
+      error(reset_error or save_error, 0)
+    end
+    release_head(data, root, old_head)
+  end)
+  vim.uv.fs_unlink(index)
+  if not ok then error(err, 0) end
+end
+
+function M.refresh()
+  task(function(data, root)
+    local current = at_root(data, root)
+    check(current, 'this workspace is not a PR review')
+    local snapshot = pr_snapshot(data, root, current.number)
+    if snapshot.head_sha == current.head_sha and snapshot.base_sha == current.base_sha then
+      return vim.notify('PR #' .. current.number .. ' is already up to date')
+    end
+    snapshot.merge_base = fetch_snapshot(root, snapshot)
+
+    -- Keep the latest stack progress and detect review changes made while
+    -- GitHub and git fetch were running.
+    data = read(root)
+    local latest = at_root(data, root)
+    check(latest and latest.number == current.number and latest.head_sha == current.head_sha
+      and latest.base_sha == current.base_sha and latest.merge_base == current.merge_base,
+      'review changed while fetching; run ReviewRefresh again')
+    local buffers = {}
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == ''
+        and vim.startswith(vim.api.nvim_buf_get_name(buf), root .. '/') then
+        check(not vim.bo[buf].modified, 'unsaved review buffers — write or discard them before refreshing')
+        buffers[#buffers + 1] = buf
+      end
+    end
+    refresh_files(data, root, latest, snapshot)
+    for _, buf in ipairs(buffers) do
+      vim.cmd.checktime({ args = { tostring(buf) } })
+    end
+    vim.notify('Refreshed PR #' .. latest.number .. ' to ' .. snapshot.head_sha:sub(1, 7))
+  end)
+end
+
 function M.done()
   task(function(data, root)
     local current = at_root(data, root)
@@ -373,16 +503,7 @@ function M.done()
     data.reviews[tostring(current.number)] = nil
     save(data)
     vim.fn.delete(workspaces.session_file(current.path))
-    local retained = false
-    for _, other in pairs(data.reviews) do
-      if other.head_sha == current.head_sha then retained = true end
-    end
-    if not retained then
-      local ref = 'refs/nvim-review/' .. current.head_sha
-      if git_sync(target, 'rev-parse', '--verify', ref) == current.head_sha then
-        git(target, 'update-ref', '-d', ref, current.head_sha)
-      end
-    end
+    release_head(data, target, current.head_sha)
   end)
 end
 
@@ -437,6 +558,8 @@ function M.setup()
     { desc = 'Save this review and open the next open PR in its stack' })
   vim.api.nvim_create_user_command('ReviewOpen', M.open,
     { desc = 'Open the current review pull request in the browser' })
+  vim.api.nvim_create_user_command('ReviewRefresh', M.refresh,
+    { desc = 'Fetch and refresh the current PR review snapshot' })
   vim.api.nvim_create_user_command('ReviewDone', M.done,
     { desc = 'Return to the original workspace and remove this PR review worktree' })
   local group = vim.api.nvim_create_augroup('review_sessions', { clear = true })

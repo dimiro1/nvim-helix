@@ -165,6 +165,122 @@ T['workflow']['ReviewOpen reports browser-launch failures'] = function()
   ]]), { false, true })
 end
 
+T['workflow']['ReviewRefresh updates files and the merge base in the current stack workspace'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    local old = H.current()
+    vim.cmd.edit(old.path .. '/a.txt')
+    local buf = vim.api.nvim_get_current_buf()
+    local head = H.advance_pr(125, function(path)
+      vim.fn.writefile({'new version', 'two', 'three'}, path .. '/a.txt')
+      vim.fn.delete(path .. '/added.txt')
+      vim.fn.writefile({'newly added'}, path .. '/new.txt')
+    end)
+    -- Move the PR's target to its previous head to exercise a new merge base.
+    local pr = H.read_json('pr-125.json')
+    pr.base.sha = old.head_sha
+    H.json('pr-125.json', pr)
+    vim.fn.writefile({'unrelated file'}, old.path .. '/local.txt')
+    H.command('ReviewRefresh')
+    local current = H.current()
+    local disk_base = vim.fn.system({'git', '-C', current.path, 'rev-parse', 'HEAD'}):gsub('%s+$', '')
+    local staged = vim.fn.system({'git', '-C', current.path, 'diff', '--cached', '--name-only'})
+    local reloaded = vim.wait(1000, function()
+      return vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == 'new version'
+    end)
+    return { current.path == old.path, current.head_sha == head, current.merge_base == old.head_sha,
+      disk_base == old.head_sha, staged, vim.fn.filereadable(old.path .. '/added.txt'),
+      vim.fn.readfile(old.path .. '/new.txt'), current.context.stack,
+      H.state().stacks['42'].current_pr, vim.api.nvim_get_current_buf() == buf, reloaded,
+      H.git('rev-parse', 'HEAD') == H.main, vim.fn.readfile(old.path .. '/local.txt') }
+  ]]), { true, true, true, true, '', 0, { 'newly added' }, 42, 125, true, true, true, { 'unrelated file' } })
+end
+
+T['workflow']['ReviewRefresh reports when the saved head and base are current'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current()
+    H.command('ReviewRefresh')
+    return { H.current().head_sha == old.head_sha, H.notifications[1].message }
+  ]]), { true, 'PR #125 is already up to date' })
+end
+
+T['workflow']['ReviewRefresh preserves local edits to files added by the PR'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current()
+    H.advance_pr(125, function(path)
+      vim.fn.writefile({'upstream change'}, path .. '/added.txt')
+    end)
+    vim.fn.writefile({'local experiment'}, old.path .. '/added.txt')
+    local ok, err = pcall(H.command, 'ReviewRefresh')
+    return { ok, err:find('added.txt', 1, true) ~= nil,
+      H.current().head_sha == old.head_sha, vim.fn.readfile(old.path .. '/added.txt') }
+  ]]), { false, true, true, { 'local experiment' } })
+end
+
+T['workflow']['ReviewRefresh preserves a staged version even when the files match the PR'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current()
+    H.advance_pr(125, function(path)
+      vim.fn.writefile({'upstream change'}, path .. '/a.txt')
+    end)
+    vim.fn.system({'git', '-C', old.path, 'add', '--', 'a.txt'})
+    assert(vim.v.shell_error == 0)
+    local ok, err = pcall(H.command, 'ReviewRefresh')
+    local staged = vim.fn.system({'git', '-C', old.path, 'diff', '--cached', '--name-only'})
+    return { ok, err:find('staged changes', 1, true) ~= nil,
+      H.current().head_sha == old.head_sha, staged }
+  ]]), { false, true, true, 'a.txt\n' })
+end
+
+T['workflow']['ReviewRefresh refuses to overwrite an ignored file'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current()
+    H.advance_pr(125, function(path)
+      vim.fn.writefile({'upstream version'}, path .. '/scratch.txt')
+    end)
+    vim.fn.mkdir(H.repo .. '/.git/info', 'p')
+    vim.fn.writefile({'scratch.txt'}, H.repo .. '/.git/info/exclude', 'a')
+    vim.fn.writefile({'local scratch'}, old.path .. '/scratch.txt')
+    local ok, err = pcall(H.command, 'ReviewRefresh')
+    return { ok, err:find('scratch.txt', 1, true) ~= nil,
+      H.current().head_sha == old.head_sha, vim.fn.readfile(old.path .. '/scratch.txt') }
+  ]]), { false, true, true, { 'local scratch' } })
+end
+
+T['workflow']['ReviewRefresh keeps the snapshot if fetching fails'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current()
+    local pr = H.read_json('pr-125.json')
+    pr.head.sha = string.rep('f', 40)
+    H.json('pr-125.json', pr)
+    local ok = pcall(H.command, 'ReviewRefresh')
+    return { ok, H.current().head_sha == old.head_sha, vim.fn.readfile(old.path .. '/a.txt') }
+  ]]), { false, true, { 'layer one', 'two', 'three' } })
+end
+
+T['workflow']['ReviewRefresh restores prior files if updating the real index fails'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current()
+    H.advance_pr(125, function(path)
+      vim.fn.writefile({'upstream version'}, path .. '/a.txt')
+    end)
+    local index = vim.trim(vim.fn.system({'git', '-C', old.path, 'rev-parse',
+      '--path-format=absolute', '--git-path', 'index'}))
+    assert(vim.v.shell_error == 0)
+    vim.fn.writefile({}, index .. '.lock')
+    local ok, err = pcall(H.command, 'ReviewRefresh')
+    vim.fn.delete(index .. '.lock')
+    return { ok, err:find('index.lock', 1, true) ~= nil,
+      H.current().head_sha == old.head_sha, vim.fn.readfile(old.path .. '/a.txt') }
+  ]]), { false, true, true, { 'layer one', 'two', 'three' } })
+end
+
 T['workflow']['starting at a middle PR shows only that layer including deletions'] = function()
   local got = in_child([[
     H.command('ReviewStack 42 141')

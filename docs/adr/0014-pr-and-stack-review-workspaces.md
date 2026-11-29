@@ -55,6 +55,12 @@ A changed branch or repository identity blocks cleanup. Worktrunk's standard
 backup behavior applies. To pause without removal, use Worktrees or exit
 Neovim. Preserved worktrees are never silently reset or refreshed.
 
+`ReviewRefresh` fetches the current PR's latest head and target explicitly.
+It applies the change between PR snapshots through a temporary index, since
+the actual index describes the merge base. Git refuses to overwrite
+conflicting local files. The review then records the new head, base, and
+merge base.
+
 Legacy detached reviews under Neovim state are adopted onto a review branch
 and relocated with `wt step relocate` when revisited from another workspace.
 Files and native sessions move with them. An active legacy workspace stays
