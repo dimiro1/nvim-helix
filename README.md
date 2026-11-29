@@ -200,6 +200,7 @@ uncommitted changes in a separate worktree:
 :ReviewStack 42
 :ReviewStack 42 125
 :ReviewStackNext
+:ReviewOpen
 :ReviewDone
 ```
 
@@ -208,6 +209,8 @@ Without a starting PR, it resumes your last position or starts at the first
 open PR. The starting PR must belong to the stack and be open.
 `ReviewStackNext` follows GitHub's stack order, skipping closed and merged
 PRs; at the end it reports that no PRs remain.
+`ReviewOpen` opens the current review's PR in your browser using its saved
+GitHub identity. It also follows the current PR as you advance through a stack.
 
 Each PR gets its own worktree, with its changes shown against the merge base
 with its target branch. Your normal Git tools work there: `Space g` lists

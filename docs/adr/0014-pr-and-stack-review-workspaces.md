@@ -28,6 +28,10 @@ An explicit start must be an open member. Resume state stores PR numbers,
 not positions; if a saved PR left the stack, the user must choose a start.
 If the saved PR closed, resume selects the next open PR after it.
 
+`ReviewOpen` opens the current PR on demand through `vim.ui.open`, using the
+saved GitHub host/repository and PR number. It makes no GitHub request and
+does not use the reset HEAD as the PR identity.
+
 ## Persistence and lifecycle
 
 State is keyed by canonical Git common directory under `stdpath('state') /

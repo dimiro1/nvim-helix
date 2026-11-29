@@ -96,6 +96,20 @@ function M.current()
   if ok then return at_root(data, root), data end
 end
 
+function M.open()
+  local current, data = M.current()
+  if not current then
+    return vim.notify('review: this workspace is not a PR review', vim.log.levels.ERROR)
+  end
+  local repo = data.github
+  if not repo or type(repo.host) ~= 'string' or type(repo.name) ~= 'string' then
+    return vim.notify('review: GitHub repository metadata is unavailable', vim.log.levels.ERROR)
+  end
+  local url = 'https://' .. repo.host .. '/' .. repo.name .. '/pull/' .. current.number
+  local _, err = vim.ui.open(url)
+  if err then vim.notify('review: cannot open pull request: ' .. err, vim.log.levels.ERROR) end
+end
+
 -- Canonicalize raw GraphQL entries. Positions apply before closed/merged PRs
 -- are skipped; PR numbers and the order of pages never imply stack order.
 function M.order_entries(nodes, size)
@@ -421,6 +435,8 @@ function M.setup()
   end, { nargs = '+', desc = 'Review a GitHub stack, optionally starting at a PR' })
   vim.api.nvim_create_user_command('ReviewStackNext', M.stack_next,
     { desc = 'Save this review and open the next open PR in its stack' })
+  vim.api.nvim_create_user_command('ReviewOpen', M.open,
+    { desc = 'Open the current review pull request in the browser' })
   vim.api.nvim_create_user_command('ReviewDone', M.done,
     { desc = 'Return to the original workspace and remove this PR review worktree' })
   local group = vim.api.nvim_create_augroup('review_sessions', { clear = true })

@@ -123,6 +123,48 @@ T['workflow']['fetches all stack pages and skips closed PRs while advancing'] = 
   ]]), { 125, 141, 141, true })
 end
 
+T['workflow']['ReviewOpen opens the current PR using saved metadata without a GitHub request'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local opened
+    vim.ui.open = function(url) opened = url; return {} end
+    -- An API call here would fail; the browser URL comes from saved identity.
+    vim.fn.writefile({'api'}, H.fixtures .. '/fail')
+    H.command('ReviewOpen')
+    return opened
+  ]]), 'https://github.com/review-tests/demo/pull/125')
+end
+
+T['workflow']['ReviewOpen follows the current PR while advancing a stack'] = function()
+  eq(in_child([[
+    local opened = {}
+    vim.ui.open = function(url) opened[#opened + 1] = url; return {} end
+    H.command('ReviewStack 42')
+    H.command('ReviewOpen')
+    H.command('ReviewStackNext')
+    H.command('ReviewOpen')
+    return opened
+  ]]), { 'https://github.com/review-tests/demo/pull/125', 'https://github.com/review-tests/demo/pull/141' })
+end
+
+T['workflow']['ReviewOpen outside a review reports an error without launching the browser'] = function()
+  eq(in_child([[
+    local opened = false
+    vim.ui.open = function() opened = true; return {} end
+    local ok, err = pcall(H.command, 'ReviewOpen')
+    return { ok, err:find('not a PR review', 1, true) ~= nil, opened }
+  ]]), { false, true, false })
+end
+
+T['workflow']['ReviewOpen reports browser-launch failures'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    vim.ui.open = function() return nil, 'no browser available' end
+    local ok, err = pcall(H.command, 'ReviewOpen')
+    return { ok, err:find('no browser available', 1, true) ~= nil }
+  ]]), { false, true })
+end
+
 T['workflow']['starting at a middle PR shows only that layer including deletions'] = function()
   local got = in_child([[
     H.command('ReviewStack 42 141')
