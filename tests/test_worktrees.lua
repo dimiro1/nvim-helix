@@ -285,15 +285,69 @@ T['in a live instance']['list uses git when wt is not installed'] = function()
   eq(listed(), { { branch = 'main', ahead = false }, { branch = 'feat', ahead = false } })
 end
 
-T['in a live instance']['the real wt lists this repo with status'] = function()
+T['in a live instance']['list uses the installed wt when supported and git otherwise'] = function()
   if vim.fn.executable('wt') == 0 then
     MiniTest.skip('wt not on PATH')
   end
   setup_repo_with_fake_wt(nil)
+  -- Several unrelated programs are named wt. Only expect Worktrunk's
+  -- status when the installed command accepts its invocation; a rejected
+  -- command must still leave us with a usable Git worktree list.
+  local supported = child.lua([[
+    local result = vim.system({ 'wt', '-C', _G.repo, 'list', '--format=json' }, { text = true }):wait()
+    return result.code == 0
+  ]])
   local got = child.lua_get([[vim.tbl_map(function(e)
-    return { branch = e.branch, counted = type(e.added) == 'number' }
+    return { branch = e.branch, added = e.added or false, deleted = e.deleted or false }
   end, require('config.worktrees').list(_G.repo))]])
-  eq(got, { { branch = 'main', counted = true }, { branch = 'feat', counted = true } })
+  local count = supported and 0 or false
+  eq(got, {
+    { branch = 'main', added = count, deleted = count },
+    { branch = 'feat', added = count, deleted = count },
+  })
+end
+
+T['in a live instance']['real Worktrunk reports uncommitted lines and branch divergence'] = function()
+  if vim.fn.executable('wt') == 0 then
+    MiniTest.skip('Worktrunk wt not on PATH')
+  end
+  -- Identify the dependency before running the test: other worktree tools
+  -- also install a wt command. Once identified, errors must fail the test.
+  local help = vim.system({ 'wt', '--help' }, { text = true }):wait()
+  local help_text = (help.stdout or '') .. (help.stderr or '')
+  if not help_text:find('worktrunk.dev', 1, true) then
+    MiniTest.skip('wt on PATH is not Worktrunk')
+  end
+  eq(help.code, 0, help.stderr)
+
+  setup_repo_with_fake_wt(nil)
+  local got = child.lua([[
+    local feat = vim.fs.dirname(_G.repo) .. '/feat'
+    local path = feat .. '/tracked.txt'
+    local function git(...)
+      local cmd = { 'git', '-C', feat, '-c', 'user.email=t@t', '-c', 'user.name=t' }
+      vim.list_extend(cmd, { ... })
+      local result = vim.system(cmd, { text = true }):wait()
+      assert(result.code == 0, result.stderr)
+    end
+    vim.fn.writefile({ 'first', 'second', 'third' }, path)
+    git('add', 'tracked.txt')
+    git('commit', '-q', '-m', 'feature commit')
+    vim.fn.writefile({ 'FIRST', 'second', 'third', 'fourth' }, path)
+
+    local out = {}
+    for _, entry in ipairs(require('config.worktrees').list(_G.repo)) do
+      out[entry.branch] = {
+        added = entry.added, deleted = entry.deleted,
+        ahead = entry.ahead, behind = entry.behind, base = entry.base,
+      }
+    end
+    return out
+  ]])
+  eq(got, {
+    main = { added = 0, deleted = 0 },
+    feat = { added = 2, deleted = 1, ahead = 1, behind = 0, base = 'main' },
+  })
 end
 
 T['in a live instance'][':Worktrees command is registered'] = function()

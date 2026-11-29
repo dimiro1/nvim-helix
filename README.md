@@ -190,6 +190,8 @@ it holds: `+12 -3 uncommitted` (lines added and deleted since the last
 commit) and `2 ahead, 5 behind main` (commits its branch has that `main`
 doesn't, and the reverse). Creating and removing worktrees stays in the
 terminal.
+If another program named `wt` is installed, or Worktrunk fails, the picker
+uses Git's worktree list without those status counts.
 
 ## The command line
 
@@ -312,6 +314,10 @@ make test       # run the test suite
 make check      # type-check the Lua
 make bootstrap  # install plugins and wait for parsers to compile
 ```
+
+When Worktrunk's `wt` is on `PATH`, its integration test creates a temporary
+repository and checks real diff counts and branch divergence. It skips when
+Worktrunk is unavailable, including when another program named `wt` is installed.
 
 Why things are the way they are — the choice of each plugin, the keybinding
 boundary between Helix and Vim — is written up in [`docs/adr/`](docs/adr/).
