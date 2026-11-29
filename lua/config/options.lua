@@ -41,6 +41,10 @@ for _, side in ipairs({ 'top', 'bottom', 'left', 'right' }) do
   vim.g['neovide_padding_' .. side] = 15
 end
 
+-- Send Option chords as Meta mappings on macOS (for example mini.move's
+-- Alt-h/j/k/l), rather than composing special characters.
+vim.g.neovide_input_macos_option_key_is_meta = 'both'
+
 -- Indent guides are drawn by mini.indentscope (config.plugins), which marks
 -- only the scope at the cursor rather than every level.
 

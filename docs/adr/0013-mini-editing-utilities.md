@@ -11,6 +11,9 @@ operators that compose with motions and text objects.
 - `gS` toggles single/multiline arguments; `Space q` closes a buffer while
   preserving the window layout and prompts before discarding unsaved text.
 - `Alt-h/j/k/l` moves lines or visual selections with reindentation.
+  `Space o m h/j/k/l` provides the same actions through ordinary keys, so
+  movement also works in terminals that use Option for composed characters.
+  Neovide explicitly sends both Option keys as Meta.
 - `Space o` groups text operations in normal and visual modes: `a` aligns
   with preview, `x` exchanges, `d` duplicates, `r` replaces from a register,
   `s` sorts, and `=` evaluates Lua. Module-created mappings retain native

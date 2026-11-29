@@ -66,6 +66,33 @@ T['Alt movement preserves the selection and groups moves for undo'] = function()
   eq(lines(), original)
 end
 
+T['Space o m moves lines without Alt keys'] = function()
+  set_lines({ 'alpha', 'beta', 'gamma' })
+  child.type_keys('<Space>omj')
+  eq(lines(), { 'beta', 'alpha', 'gamma' })
+  child.type_keys('<Space>omk')
+  eq(lines(), { 'alpha', 'beta', 'gamma' })
+end
+
+T['Space o m moves a selection horizontally and keeps it selected'] = function()
+  set_lines({ 'abcde' }, 1)
+  child.type_keys('vl<Space>oml')
+  eq(lines(), { 'adbce' })
+  eq(child.lua_get([[vim.fn.mode()]]), 'v')
+  child.type_keys('<Space>omh')
+  eq(lines(), { 'abcde' })
+end
+
+T['Space o m groups consecutive selection moves into one undo step'] = function()
+  local original = { 'alpha', 'beta', 'gamma' }
+  set_lines(original)
+  child.type_keys('V<Space>omj<Space>omj')
+  eq(lines(), { 'beta', 'gamma', 'alpha' })
+  eq(child.lua_get([[vim.fn.mode()]]), 'V')
+  child.type_keys('<Esc>u')
+  eq(lines(), original)
+end
+
 T['exchange swaps two text objects'] = function()
   set_lines({ 'one two' })
   child.type_keys('<Space>oxiw', 'w', '<Space>oxiw')

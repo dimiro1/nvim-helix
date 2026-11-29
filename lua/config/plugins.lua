@@ -224,6 +224,7 @@ function M.setup()
     spec = {
       { '<Leader>w', group = 'window', proxy = '<C-w>' },
       { '<Leader>o', group = 'text operations', mode = { 'n', 'x' } },
+      { '<Leader>om', group = 'move text', mode = { 'n', 'x' } },
     },
   })
 

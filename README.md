@@ -124,6 +124,7 @@ Text operations from mini.nvim:
 | `gS` | toggle bracketed arguments or a list between one line and multiple lines |
 | `Space q` | close the current buffer, keeping the split layout |
 | `Alt-h/j/k/l` | move the current line or visual selection left/down/up/right |
+| `Space o m h/j/k/l` | move text using ordinary keys, in any terminal |
 | `Space o a` | align a motion, text object, or selection with a live preview |
 | `Space o x` | exchange two text regions: use it with a motion or text object for each region |
 | `Space o d` | duplicate a motion, text object, or selection |
@@ -138,6 +139,10 @@ To align assignments, select the lines, press `Space o a`, then `=` and
 
 `TODO`, `FIXME`, `HACK`, and `NOTE` are highlighted as whole words. Hex colors
 such as `#87c3ff` get a small color swatch beside them.
+
+On macOS, Neovide is configured to send Option as Alt. In Rex, the Alt
+shortcuts require the Option Key setting to be **Sends Alt**. The `Space o m`
+bindings work with either Option-key setting.
 
 A few things happen on their own. Resting the cursor on a symbol highlights
 its other uses. When you scroll past the top of a long function, its

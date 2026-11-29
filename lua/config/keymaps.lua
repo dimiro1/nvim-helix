@@ -22,6 +22,13 @@ local function move(dir, query)
   end
 end
 
+local function move_text(direction)
+  return function()
+    local action = vim.fn.mode() == 'n' and 'move_line' or 'move_selection'
+    require('mini.move')[action](direction)
+  end
+end
+
 -- mini.ai textobject with its module-wide i/a remap disabled, so
 -- the operator-pending plumbing its own mappings would do is replicated
 -- here: pass the forced-motion mode (v/V/<C-v> typed after an operator) and
@@ -100,6 +107,12 @@ M.specs = {
   { 'n', '<Esc><Esc>', '<Cmd>nohlsearch<CR>', 'Clear search highlights' },
 
   -- Space mode: misc
+  -- Portable alternatives to Alt-h/j/k/l, which need the terminal to send
+  -- Option as Alt on macOS. Both routes use mini.move's undo grouping.
+  { { 'n', 'x' }, '<Leader>omh', move_text('left'), 'Move text left' },
+  { { 'n', 'x' }, '<Leader>omj', move_text('down'), 'Move text down' },
+  { { 'n', 'x' }, '<Leader>omk', move_text('up'), 'Move text up' },
+  { { 'n', 'x' }, '<Leader>oml', move_text('right'), 'Move text right' },
   {
     'n',
     '<Leader>q',
