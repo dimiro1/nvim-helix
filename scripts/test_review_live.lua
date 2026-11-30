@@ -50,7 +50,7 @@ local ok, err = xpcall(function()
   execute('ReviewStackNext')
   assert(review.current().number == tonumber(expected[#expected]), 'expected the end of the stack')
   execute('ReviewDone')
-  assert(workspaces.canonical(vim.uv.cwd()) == workspaces.canonical(root), 'return workspace mismatch')
+  assert(workspaces.canonical(assert(vim.uv.cwd())) == workspaces.canonical(root), 'return workspace mismatch')
 end, debug.traceback)
 
 -- All local paths belong to this throwaway clone. GitHub is never modified.

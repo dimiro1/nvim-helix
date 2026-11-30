@@ -1,4 +1,6 @@
 local wt = require('config.worktrees')
+local worktrunk = require('config.worktrunk')
+local pickers = require('config.pickers')
 
 local child = MiniTest.new_child_neovim()
 
@@ -36,10 +38,10 @@ local WT_JSON = vim.json.encode({
   },
 })
 
-T['parse_wt'] = MiniTest.new_set()
+T['Worktrunk results'] = MiniTest.new_set()
 
-T['parse_wt']['reads worktrees with their status, skipping branch rows'] = function()
-  eq(wt.parse_wt(WT_JSON), {
+T['Worktrunk results']['reads worktrees with their status, skipping branch rows'] = function()
+  eq(worktrunk.parse_list(WT_JSON), {
     { path = '/repos/app', branch = 'main', head = 'abc123d', added = 0, deleted = 0 },
     {
       path = '/repos/app.feat', branch = 'feature/login', head = 'def456a',
@@ -52,42 +54,52 @@ T['parse_wt']['reads worktrees with their status, skipping branch rows'] = funct
   })
 end
 
-T['parse_wt']['rejects output it cannot read'] = function()
-  eq(wt.parse_wt(''), nil)
-  eq(wt.parse_wt('not json'), nil)
-  eq(wt.parse_wt('{"schema": 2}'), nil)
+T['Worktrunk results']['rejects output it cannot read'] = function()
+  eq(worktrunk.parse_list(''), nil)
+  eq(worktrunk.parse_list('not json'), nil)
+  eq(worktrunk.parse_list('{"schema": 2}'), nil)
+end
+
+T['Worktrunk results']['preserves both a created path and its failure'] = function()
+  local result, err = worktrunk.switch_result({
+    code = 1,
+    stdout = '{"path": "/repos/app.feat", "created_branch": true}',
+    stderr = 'setup failed',
+  })
+  eq(result, { path = '/repos/app.feat', created_branch = true })
+  eq(err, 'Worktrunk failed: setup failed')
 end
 
 T['status'] = MiniTest.new_set()
 
 T['status']['spells out uncommitted lines and commits against the default branch'] = function()
   eq(
-    wt.status({ added = 12, deleted = 3, ahead = 2, behind = 5, base = 'main' }),
+    pickers.worktree_status({ added = 12, deleted = 3, ahead = 2, behind = 5, base = 'main' }),
     '+12 -3 uncommitted · 2 ahead, 5 behind main'
   )
 end
 
 T['status']['leaves out zero counts'] = function()
-  eq(wt.status({ added = 0, deleted = 4, ahead = 0, behind = 0, base = 'main' }), '-4 uncommitted')
-  eq(wt.status({ added = 7, deleted = 0 }), '+7 uncommitted')
-  eq(wt.status({ added = 0, deleted = 0, ahead = 3, behind = 0, base = 'main' }), '3 ahead of main')
-  eq(wt.status({ added = 0, deleted = 0, ahead = 0, behind = 1, base = 'main' }), '1 behind main')
+  eq(pickers.worktree_status({ added = 0, deleted = 4, ahead = 0, behind = 0, base = 'main' }), '-4 uncommitted')
+  eq(pickers.worktree_status({ added = 7, deleted = 0 }), '+7 uncommitted')
+  eq(pickers.worktree_status({ added = 0, deleted = 0, ahead = 3, behind = 0, base = 'main' }), '3 ahead of main')
+  eq(pickers.worktree_status({ added = 0, deleted = 0, ahead = 0, behind = 1, base = 'main' }), '1 behind main')
 end
 
 T['status']['is empty for entries without counts and clean worktrees'] = function()
-  eq(wt.status({ path = '/r', branch = 'main' }), '')
-  eq(wt.status({ added = 0, deleted = 0, ahead = 0, behind = 0, base = 'main' }), '')
+  eq(pickers.worktree_status({ path = '/r', branch = 'main' }), '')
+  eq(pickers.worktree_status({ added = 0, deleted = 0, ahead = 0, behind = 0, base = 'main' }), '')
 end
 
 T['status']['names the default branch generically when wt did not'] = function()
-  eq(wt.status({ ahead = 1 }), '1 ahead of the default branch')
+  eq(pickers.worktree_status({ ahead = 1 }), '1 ahead of the default branch')
 end
 
 T['labels'] = MiniTest.new_set()
 
 T['labels']['line up name and path columns, then marker and status'] = function()
   eq(
-    wt.labels({
+    pickers.worktree_labels({
       { path = '/repos/app', branch = 'main', added = 226, deleted = 10, ahead = 0, behind = 0 },
       { path = '/repos/app.feature', branch = 'feature/login', ahead = 2, behind = 5, base = 'main' },
       { path = '/r', head = 'abc123d', detached = true },
@@ -104,7 +116,7 @@ end
 
 T['labels']['match entries without a root as plain columns'] = function()
   eq(
-    wt.labels({ { path = '/a', branch = 'main' }, { path = '/a.long', branch = 'f' } }),
+    pickers.worktree_labels({ { path = '/a', branch = 'main' }, { path = '/a.long', branch = 'f' } }),
     { 'main  /a', 'f     /a.long' }
   )
 end
@@ -117,6 +129,21 @@ T['session_file']['is stable and distinct per root'] = function()
   eq(a ~= b, true)
   eq(a, wt.session_file('/repos/app'))
   eq(vim.fs.basename(a):find('/', 1, true), nil)
+end
+
+T['session_file']['relocation rewrites escaped paths and preserves a session moved to itself'] = function()
+  local base = vim.fn.tempname()
+  local old, new = base .. '/old directory', base .. '/new directory'
+  local source, target = wt.session_file(old), wt.session_file(new)
+  local function command(root) return 'cd ' .. vim.fn.fnameescape(root) end
+  eq(vim.fn.writefile({ command(old) }, source), 0)
+  eq(wt.move_session(old, old), true)
+  eq(vim.fn.readfile(source), { command(old) })
+  eq(wt.move_session(old, new), true)
+  eq(vim.fn.filereadable(source), 0)
+  eq(vim.fn.readfile(target), { command(new) })
+  wt.delete_session(new)
+  eq(vim.fn.filereadable(target), 0)
 end
 
 T['in a live instance'] = MiniTest.new_set({
@@ -224,12 +251,12 @@ end
 local function listed()
   return child.lua_get([[vim.tbl_map(function(e)
     return { branch = e.branch, ahead = e.ahead or false }
-  end, require('config.worktrees').list(_G.repo))]])
+  end, require('config.worktrunk').list(_G.repo))]])
 end
 
 T['in a live instance']['list uses Worktrunk when wt is installed'] = function()
   setup_repo_with_fake_wt(WT_JSON, 0)
-  eq(child.lua_get([[require('config.worktrees').wt_available()]]), true)
+  eq(child.lua_get([[require('config.worktrunk').available()]]), true)
   eq(listed(), {
     { branch = 'main', ahead = false },
     { branch = 'feature/login', ahead = 2 },
@@ -240,34 +267,34 @@ end
 T['in a live instance']['list reports a Worktrunk failure'] = function()
   setup_repo_with_fake_wt('boom', 1)
   eq(child.lua_get([[(function()
-    local entries, err = require('config.worktrees').list(_G.repo)
-    return { #entries, err:find('Worktrunk failed', 1, true) ~= nil }
-  end)()]]), { 0, true })
+    local entries, err = require('config.worktrunk').list(_G.repo)
+    return { entries == nil, err:find('Worktrunk failed', 1, true) ~= nil }
+  end)()]]), { true, true })
 end
 
 T['in a live instance']['list reports unreadable Worktrunk output'] = function()
   setup_repo_with_fake_wt('not json', 0)
   eq(child.lua_get([[(function()
-    local entries, err = require('config.worktrees').list(_G.repo)
-    return { #entries, err:find('invalid Worktrunk JSON', 1, true) ~= nil }
-  end)()]]), { 0, true })
+    local entries, err = require('config.worktrunk').list(_G.repo)
+    return { entries == nil, err:find('invalid Worktrunk JSON', 1, true) ~= nil }
+  end)()]]), { true, true })
 end
 
 T['in a live instance']['missing Worktrunk is an explicit dependency error'] = function()
   setup_repo_with_fake_wt(nil)
-  child.lua([[require('config.worktrees').wt_available = function() return false end]])
+  child.lua([[require('config.worktrunk').available = function() return false end]])
   eq(child.lua_get([[(function()
-    local entries, err = require('config.worktrees').list(_G.repo)
-    return { #entries, err:find('Worktrunk (wt) is required', 1, true) ~= nil }
-  end)()]]), { 0, true })
+    local entries, err = require('config.worktrunk').list(_G.repo)
+    return { entries == nil, err:find('Worktrunk (wt) is required', 1, true) ~= nil }
+  end)()]]), { true, true })
 end
 
 T['in a live instance']['picker surfaces the missing dependency'] = function()
   eq(child.lua_get([[(function()
     local notice
     vim.notify = function(message, level) notice = { message, level } end
-    require('config.worktrees').wt_available = function() return false end
-    require('config.worktrees').pick()
+    require('config.worktrunk').available = function() return false end
+    require('config.pickers').worktrees()
     return { notice[1]:find('Worktrunk (wt) is required', 1, true) ~= nil, notice[2] }
   end)()]]), { true, vim.log.levels.ERROR })
 end
@@ -297,7 +324,7 @@ T['in a live instance']['real Worktrunk reports uncommitted lines and branch div
     vim.fn.writefile({ 'FIRST', 'second', 'third', 'fourth' }, path)
 
     local out = {}
-    for _, entry in ipairs(require('config.worktrees').list(_G.repo)) do
+    for _, entry in ipairs(require('config.worktrunk').list(_G.repo)) do
       out[entry.branch] = {
         added = entry.added, deleted = entry.deleted,
         ahead = entry.ahead, behind = entry.behind, base = entry.base,
@@ -313,6 +340,188 @@ end
 
 T['in a live instance'][':Worktrees command is registered'] = function()
   eq(child.lua_get([[vim.api.nvim_get_commands({})['Worktrees'] ~= nil]]), true)
+end
+
+local function setup_wt_command()
+  setup_repo_with_fake_wt(nil)
+  child.lua([[
+    local base = vim.fs.dirname(_G.repo)
+    vim.env.WORKTRUNK_CONFIG_PATH = base .. '/worktrunk.toml'
+    vim.env.WORKTRUNK_SYSTEM_CONFIG_PATH = base .. '/no-system.toml'
+    vim.env.WORKTRUNK_WORKTREE_PATH = nil
+    vim.fn.writefile({ 'worktree-path = "../extra trees/{{ branch | sanitize }}"' },
+      vim.env.WORKTRUNK_CONFIG_PATH)
+    vim.cmd.cd(_G.repo)
+    _G.repo = vim.uv.cwd()
+    require('config.worktrees').on_first_visit = function() _G.first_visit = vim.uv.cwd() end
+  ]])
+end
+
+T['in a live instance']['Worktrunk commands complete subcommands, flags, branches, and bases'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local function has(line, candidate)
+      return vim.tbl_contains(vim.fn.getcompletion(line, 'cmdline'), candidate)
+    end
+    return {
+      has('Wt sw', 'switch'),
+      has('Wt switch --cr', '--create'),
+      has('Wt switch f', 'feat'),
+      has('Wt switch -c new --base ', 'feat'),
+      has('Wt switch -c new --base=ma', '--base=main'),
+      has('Wt switch -c f', 'feat'),
+      has('WtCreate new --ba', '--base'),
+      has('WtCreate new --base ', 'feat'),
+      has('WtCreate new --base=ma', '--base=main'),
+      has('WtCreate f', 'feat'),
+    }
+  ]]), { true, true, true, true, true, false, true, true, true, false })
+end
+
+T['in a live instance'][':Wt switch completes existing checkouts and accepts an escaped detached path'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local function git(root, ...)
+      local cmd = { 'git', '-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t' }
+      local result = vim.system(vim.list_extend(cmd, { ... }), { text = true }):wait()
+      assert(result.code == 0, result.stderr)
+    end
+    local base = vim.fs.dirname(_G.repo)
+    local detached = base .. '/detached worktree'
+    local escaped = vim.fn.fnameescape(detached)
+    git(_G.repo, 'branch', 'feat-unchecked')
+    git(_G.repo, 'worktree', 'add', '-q', '--detach', detached)
+    local other = base .. '/other repo'
+    vim.fn.mkdir(other, 'p')
+    git(other, 'init', '-q', '-b', 'other')
+    git(other, 'commit', '-q', '--allow-empty', '-m', 'init')
+    local function complete(line)
+      return vim.fn.getcompletion(line, 'cmdline')
+    end
+    local targets = complete('Wt switch ')
+    table.sort(targets)
+    local expected = { 'main', 'feat', escaped }
+    table.sort(expected)
+    local selected = complete('Wt switch ' .. vim.fn.fnameescape(base .. '/detached wor'))
+    assert(selected[1] == escaped, vim.inspect(selected))
+    local explicit = complete('Wt -C ' .. vim.fn.fnameescape(other) .. ' switch ')
+    local flags = complete('Wt switch --no-hooks ')
+    table.sort(flags)
+    local fuzzy = complete('Wt switch eat')
+    local branches = complete('Wt switch --branches feat-un')
+    local bases = complete('WtCreate new --base feat-un')
+    vim.cmd('Wt switch ' .. selected[1])
+    assert(vim.wait(5000, function() return _G.first_visit ~= nil end))
+    return {
+      vim.deep_equal(targets, expected),
+      explicit,
+      vim.deep_equal(flags, expected),
+      vim.tbl_contains(fuzzy, 'feat'),
+      vim.tbl_contains(branches, 'feat-unchecked'),
+      vim.tbl_contains(bases, 'feat-unchecked'),
+      vim.uv.cwd() == detached,
+    }
+  ]]), { true, { 'other' }, true, true, true, true, true })
+end
+
+T['in a live instance'][':Wt creates and enters a worktree at the configured path after hook approval'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local function git(root, ...)
+      local cmd = { 'git', '-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t' }
+      local result = vim.system(vim.list_extend(cmd, { ... }), { text = true }):wait()
+      assert(result.code == 0, result.stderr)
+      return vim.trim(result.stdout)
+    end
+    local worktrees = require('config.worktrees')
+    local base = vim.fs.dirname(_G.repo)
+    git(base .. '/feat', 'commit', '-q', '--allow-empty', '-m', 'a different base')
+    local head = git(base .. '/feat', 'rev-parse', 'HEAD')
+    vim.fn.mkdir(_G.repo .. '/.config', 'p')
+    vim.fn.writefile({ '[pre-start]', 'test = "echo approved > marker"' }, _G.repo .. '/.config/wt.toml')
+    vim.cmd('Wt switch -c topic --base feat')
+    local term = vim.api.nvim_get_current_buf()
+    assert(vim.wait(5000, function()
+      return table.concat(vim.api.nvim_buf_get_lines(term, 0, -1, false), '\n'):find('Allow and remember')
+    end))
+    vim.api.nvim_chan_send(vim.bo[term].channel, 'y\r')
+    assert(vim.wait(5000, function() return _G.first_visit ~= nil end))
+    local target = base .. '/extra trees/topic'
+    return {
+      vim.uv.cwd() == target,
+      _G.first_visit == target,
+      vim.fn.filereadable(worktrees.session_file(_G.repo)),
+      git(target, 'rev-parse', 'HEAD') == head,
+      vim.fn.readfile(target .. '/marker')[1],
+    }
+  ]]), { true, true, 1, true, 'approved' })
+end
+
+T['in a live instance'][':WtCreate enters the new workspace and the picker can restore the previous one'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local source = _G.repo .. '/keep.txt'
+    vim.fn.writefile({ 'restore me' }, source)
+    vim.cmd.edit(source)
+    vim.cmd('WtCreate topic --base feat')
+    assert(vim.wait(5000, function() return _G.first_visit ~= nil end))
+    local target = vim.fs.dirname(_G.repo) .. '/extra trees/topic'
+    local entered = vim.uv.cwd() == target and _G.first_visit == target
+
+    require('fzf-lua').fzf_exec = function(rows, opts)
+      for _, row in ipairs(rows) do
+        if vim.startswith(row, 'main ') then
+          opts.actions.default({ row })
+          return
+        end
+      end
+      error('main workspace missing from the picker')
+    end
+    vim.cmd('Worktrees')
+    return { entered, vim.uv.cwd() == _G.repo, vim.api.nvim_buf_get_name(0) == source }
+  ]]), { true, true, true })
+end
+
+T['in a live instance'][':Wt reports a partially created worktree and stays in the workspace'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local notice
+    vim.notify = function(message) notice = message end
+    vim.cmd('Wt switch --no-hooks -c incomplete --execute false')
+    assert(vim.wait(5000, function() return notice ~= nil end))
+    local target = vim.fs.dirname(_G.repo) .. '/extra trees/incomplete'
+    return { vim.uv.cwd() == _G.repo, vim.fn.isdirectory(target), notice:find(target, 1, true) ~= nil }
+  ]]), { true, 1, true })
+end
+
+T['in a live instance'][':Wt closes a cancelled Worktrunk picker'] = function()
+  setup_repo_with_fake_wt('', 0)
+  eq(child.lua([[
+    vim.cmd.cd(_G.repo)
+    local root = vim.uv.cwd()
+    local notice
+    vim.notify = function(message) notice = message end
+    vim.cmd('Wt switch --branches')
+    local term = vim.api.nvim_get_current_buf()
+    assert(vim.wait(5000, function() return not vim.api.nvim_buf_is_valid(term) end))
+    return { vim.uv.cwd() == root, notice == nil }
+  ]]), { true, true })
+end
+
+T['in a live instance'][':Wt leaves unsaved changes in place before creating a worktree'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local notice
+    vim.notify = function(message) notice = message end
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unsaved' })
+    vim.cmd('Wt switch -c blocked')
+    return {
+      vim.api.nvim_get_current_line(),
+      vim.uv.cwd() == _G.repo,
+      vim.fn.isdirectory(vim.fs.dirname(_G.repo) .. '/extra trees/blocked'),
+      notice:find('unsaved buffers', 1, true) ~= nil,
+    }
+  ]]), { 'unsaved', true, 0, true })
 end
 
 T['in a live instance']['the picker reads its prompt from the shared standard'] = function()
@@ -333,7 +542,7 @@ T['in a live instance']['the picker reads its prompt from the shared standard'] 
 
     local last
     require('fzf-lua').fzf_exec = function(_, opts) last = opts end
-    require('config.worktrees').pick()
+    require('config.pickers').worktrees()
     return last and last.prompt
   end)()]])
   eq(got, child.lua_get([[require('config.pickers').PROMPTS.worktrees]]))

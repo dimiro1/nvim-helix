@@ -39,9 +39,17 @@ function M.toggle()
     M.state.buf = vim.api.nvim_create_buf(false, true)
   end
 
+  M.state.win = M.open(M.state.buf)
+  if vim.bo[M.state.buf].buftype ~= 'terminal' then
+    vim.fn.jobstart(vim.o.shell, { term = true })
+  end
+  vim.cmd.startinsert()
+end
+
+function M.open(buf)
   local height = math.floor(vim.o.lines * 0.8)
   local width = math.floor(vim.o.columns * 0.8)
-  M.state.win = vim.api.nvim_open_win(M.state.buf, true, {
+  return vim.api.nvim_open_win(buf, true, {
     relative = 'editor',
     row = math.max(math.floor((vim.o.lines - height) / 2) - 1, 0),
     col = math.floor((vim.o.columns - width) / 2),
@@ -49,11 +57,6 @@ function M.toggle()
     height = height,
     border = 'single',
   })
-
-  if vim.bo[M.state.buf].buftype ~= 'terminal' then
-    vim.fn.jobstart(vim.o.shell, { term = true })
-  end
-  vim.cmd.startinsert()
 end
 
 return M

@@ -2,6 +2,7 @@
 -- merge base. GitHub owns stack membership/order; worktrees owns sessions.
 local M = { busy = false }
 local workspaces = require('config.worktrees')
+local worktrunk = require('config.worktrunk')
 
 M.stack_query = [[query($id: ID!, $after: String) {
   node(id: $id) {
@@ -44,16 +45,14 @@ end
 
 -- Only used inside a review task. Network commands yield, so editing remains
 -- responsive. The task's xpcall handles errors after each scheduled resume.
-local function command(argv, cwd, allow_failure)
+local function command(argv, cwd)
   local thread = coroutine.running()
   vim.system(argv, { cwd = cwd, text = true }, function(result)
     vim.schedule(function() coroutine.resume(thread, result) end)
   end)
   local out = coroutine.yield()
-  if not allow_failure then
-    check(out.code == 0, argv[1] .. ': ' .. vim.trim(out.stderr or 'command failed'))
-  end
-  return vim.trim(out.stdout or ''), out
+  check(out.code == 0, argv[1] .. ': ' .. vim.trim(out.stderr or 'command failed'))
+  return vim.trim(out.stdout or '')
 end
 
 local function git(root, ...)
@@ -66,7 +65,7 @@ end
 
 local function read(root)
   local common, err = git_sync(root, 'rev-parse', '--path-format=absolute', '--git-common-dir')
-  check(common, err or 'not in a git repository')
+  if not common then error(err or 'not in a git repository', 0) end
   common = workspaces.canonical(common)
   local path = directory(common) .. '/state.json'
   if vim.fn.filereadable(path) == 0 then
@@ -210,10 +209,6 @@ local function sha(value)
   return type(value) == 'string' and (#value == 40 or #value == 64) and value:match('^%x+$')
 end
 
-local function worktrunk(root, ...)
-  return command({ 'wt', '-C', root, ... })
-end
-
 local function check_worktree(data, review)
   local common = assert(git_sync(review.path, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
   check(workspaces.canonical(common) == data.common_dir, 'review worktree belongs to another repository')
@@ -246,23 +241,6 @@ local function release_head(data, root, head)
   end
 end
 
-local function move_session(old, new)
-  local source, target = workspaces.session_file(old), workspaces.session_file(new)
-  if vim.fn.filereadable(source) == 0 then return end
-  local content = table.concat(vim.fn.readfile(source), '\n')
-  local pairs_to_replace = {
-    { vim.fn.fnameescape(old), vim.fn.fnameescape(new) },
-    { old, new },
-    { vim.fn.fnameescape(vim.fn.fnamemodify(old, ':~')), vim.fn.fnameescape(vim.fn.fnamemodify(new, ':~')) },
-  }
-  for _, pair in ipairs(pairs_to_replace) do
-    content = content:gsub(pair[1]:gsub('(%W)', '%%%1'), function() return pair[2] end)
-  end
-  check(vim.fn.writefile(vim.split(content, '\n', { plain = true }), target) == 0,
-    'cannot relocate review session')
-  vim.fn.delete(source)
-end
-
 local function relocate_legacy(data, root, review)
   local legacy = directory(data.common_dir) .. '/worktrees/pr-' .. review.number
   if review.path ~= legacy then return end
@@ -275,7 +253,8 @@ local function relocate_legacy(data, root, review)
     review.branch = branch
     save(data)
   end
-  local result = decode(worktrunk(root, 'step', 'relocate', branch, '--yes', '--format=json'))
+  local result, err = worktrunk.relocate(root, branch)
+  if not result then error(err, 0) end
   local entry = result.entries and result.entries[1]
   if not entry and type(result.skipped) == 'table' and #result.skipped == 0 then return end
   check(entry and entry.branch == branch and type(entry.to) == 'string',
@@ -283,7 +262,8 @@ local function relocate_legacy(data, root, review)
   local old = review.path
   review.path = workspaces.canonical(entry.to)
   save(data)
-  move_session(old, review.path)
+  local moved, move_err = workspaces.move_session(old, review.path)
+  check(moved, move_err)
 end
 
 local function prepare(data, root, number)
@@ -300,21 +280,16 @@ local function prepare(data, root, number)
   local base = fetch_snapshot(root, snapshot)
   unchanged(root)
   local branch = 'review-pr-' .. number
-  local raw, outcome = command({ 'wt', '-C', root, 'switch', '--create', branch,
-    '--base', snapshot.head_sha, '--no-cd', '--no-hooks', '--yes', '--format=json' }, nil, true)
-  local ok, created = pcall(decode, raw)
-  if not ok then
-    check(outcome.code == 0, 'wt: ' .. vim.trim(outcome.stderr or 'worktree creation failed'))
-    error('invalid Worktrunk creation response', 0)
-  end
-  check(created.created_branch == true and created.branch == branch and type(created.path) == 'string',
+  local created, err = worktrunk.create(root, { branch = branch, base = snapshot.head_sha, hooks = false })
+  if not created then error(err, 0) end
+  check(created.created_branch == true and created.branch == branch,
     'Worktrunk did not create an isolated review branch')
   local path = workspaces.canonical(created.path)
   local review = { number = number, path = path, branch = branch, head_sha = snapshot.head_sha,
     base_sha = snapshot.base_sha, merge_base = base, ready = false }
   data.reviews[key] = review
   save(data)
-  check(outcome.code == 0, 'wt: ' .. vim.trim(outcome.stderr or 'worktree creation failed'))
+  if err then error(err, 0) end
   -- Keep the original head reachable after HEAD/index move to the merge base.
   git(root, 'update-ref', 'refs/nvim-review/' .. snapshot.head_sha, snapshot.head_sha)
   git(path, 'reset', '--mixed', '--quiet', base)
@@ -345,9 +320,8 @@ local function task(fn)
     local ok, err = xpcall(function()
       local root = workspaces.canonical(workspaces.current_root())
       unchanged(root)
-      check(vim.fn.executable('wt') == 1, 'Worktrunk (wt) is required for PR reviews')
-      local help = command({ 'wt', '--help' }, root)
-      check(help:find('worktrunk.dev', 1, true), 'the installed wt is not Worktrunk')
+      local available, wt_err = worktrunk.check(root)
+      check(available, wt_err)
       fn(read(root), root)
     end, function(err) return tostring(err) end)
     M.busy = false
@@ -497,12 +471,13 @@ function M.done()
     check(target and vim.fn.isdirectory(target) == 1, 'original review workspace is unavailable')
     check_worktree(data, current)
     check(workspaces.switch(target), 'could not return to original workspace')
-    worktrunk(target, 'remove', '--foreground', '--force', '--force-delete', '--delete-branch',
-      '--no-hooks', '--yes', '--format=json', current.path)
+    local removed, err = worktrunk.remove(target,
+      { '--force', '--force-delete', '--delete-branch', '--no-hooks', '--yes', current.path })
+    check(removed, err)
     check(vim.uv.fs_lstat(current.path) == nil, 'Worktrunk did not remove the review worktree')
     data.reviews[tostring(current.number)] = nil
     save(data)
-    vim.fn.delete(workspaces.session_file(current.path))
+    workspaces.delete_session(current.path)
     release_head(data, target, current.head_sha)
   end)
 end
@@ -521,9 +496,7 @@ end
 function M.save_session()
   local review = M.current()
   if review then
-    -- Same treatment of nvim-tree scratch buffers as worktrees.switch().
-    require('nvim-tree.api').tree.close_in_all_tabs()
-    vim.cmd('mksession! ' .. vim.fn.fnameescape(workspaces.session_file(review.path)))
+    workspaces.save_session(review.path)
     M.remember()
   end
 end

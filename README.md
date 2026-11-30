@@ -184,11 +184,29 @@ restores the ones for the worktree you're entering — like separate editor
 windows, one per branch. The first visit to a worktree opens the file picker.
 Save your changes first; switching is blocked while buffers are unsaved.
 
-Worktrunk (`wt`, version 0.83 or newer) is required for worktree listing and
-PR review workspaces. Each row shows uncommitted line counts and commits
+Worktrunk (`wt`, version 0.83 or newer) is required for worktrees and
+PR review workspaces. Each picker row shows uncommitted line counts and commits
 against the default branch, such as `+12 -3 uncommitted` and `2 ahead of main`.
-The picker reports a dependency or command error if Worktrunk is unavailable.
-Ordinary worktree creation and removal stay in the terminal.
+
+`:Wt` opens the same picker. Type a Worktrunk subcommand to run it from
+Neovim. The command-line popup suggests subcommands and flags. After
+`:Wt switch` it suggests existing worktrees, including paths for detached
+checkouts. Add `--branches` to complete branches that still need a worktree.
+
+Use `:WtCreate` to create a branch and enter its worktree. It accepts the
+same flags as `:Wt switch -c`, with branch completion after `--base`.
+
+```vim
+:WtCreate feature/auth
+:WtCreate hotfix/login --base release
+:Wt switch existing-branch
+```
+
+Worktrunk chooses the path and shows any hook approval prompt in a floating
+terminal. On success Neovim opens the workspace. If setup fails after creation,
+Neovim reports the path and keeps the current workspace open. Other Worktrunk
+subcommands show their output in the terminal. Use `Esc Esc` then `q` to
+close it.
 
 ### Reviewing pull requests
 

@@ -1,128 +1,20 @@
 -- Worktree workspaces: each git worktree owns a saved editing
 -- state — buffers, windows, tabs (a Workspace, see CONTEXT.md). Switching
 -- saves the current workspace via :mksession and restores the target's;
--- first visit opens the file picker. Ordinary worktree creation/deletion
--- stays in the terminal; config.review owns isolated review worktrees.
--- Worktrunk (`wt`) is required for worktree listing and review lifecycle.
+-- first visit opens the file picker.
 local M = {}
 
--- Parse Worktrunk JSON into workspace entries with line counts and branch
--- divergence. Branch rows without a worktree are skipped.
-function M.parse_wt(text)
-  local ok, data = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
-  if not ok or type(data) ~= 'table' or type(data.items) ~= 'table' then
-    return nil
-  end
-  local out = {}
-  local default = data.repo and data.repo.default_branch
-  for _, item in ipairs(data.items) do
-    local tree = item.worktree
-    if tree and tree.path then
-      local diff = tree.changes and tree.changes.diff or {}
-      local base = item.default_branch or {}
-      out[#out + 1] = {
-        path = tree.path,
-        branch = item.branch,
-        head = item.head and item.head.short_sha,
-        detached = tree.detached or nil,
-        added = diff.added,
-        deleted = diff.deleted,
-        ahead = base.ahead,
-        behind = base.behind,
-        base = item.default_branch and default or nil,
-      }
-    end
-  end
-  return out
-end
-
--- Overridable for tests.
-function M.wt_available()
-  return vim.fn.executable('wt') == 1
-end
-
--- Worktrunk is authoritative; dependency/invocation/schema failures are
--- reported so a missing tool never looks like an empty worktree list.
-function M.list(dir)
-  dir = dir or assert(vim.uv.cwd())
-  if not M.wt_available() then
-    return {}, 'Worktrunk (wt) is required for worktrees; install worktrunk and add wt to PATH'
-  end
-  local ok, proc = pcall(vim.system, { 'wt', '-C', dir, 'list', '--format=json' }, { text = true })
-  if not ok then return {}, 'cannot start Worktrunk: ' .. tostring(proc) end
-  local out = proc:wait()
-  if out.code ~= 0 then
-    return {}, 'Worktrunk failed: ' .. vim.trim(out.stderr or out.stdout or '')
-  end
-  local entries = M.parse_wt(out.stdout or '')
-  if not entries then return {}, 'invalid Worktrunk JSON response; check the installed wt version' end
-  return entries
-end
-
--- The status a list entry carries, in words: uncommitted lines
--- (`+12 -3 uncommitted`) and commits against the default branch (`2 ahead,
--- 5 behind main`). Zero counts are left out; '' when there is nothing.
-function M.status(wt)
-  local parts = {}
-  local diff = {}
-  if (wt.added or 0) > 0 then
-    diff[#diff + 1] = '+' .. wt.added
-  end
-  if (wt.deleted or 0) > 0 then
-    diff[#diff + 1] = '-' .. wt.deleted
-  end
-  if #diff > 0 then
-    parts[#parts + 1] = table.concat(diff, ' ') .. ' uncommitted'
-  end
-  local ahead, behind = wt.ahead or 0, wt.behind or 0
-  local base = wt.base or 'the default branch'
-  if ahead > 0 and behind > 0 then
-    parts[#parts + 1] = ('%d ahead, %d behind %s'):format(ahead, behind, base)
-  elseif ahead > 0 then
-    parts[#parts + 1] = ('%d ahead of %s'):format(ahead, base)
-  elseif behind > 0 then
-    parts[#parts + 1] = ('%d behind %s'):format(behind, base)
-  end
-  return table.concat(parts, ' · ')
-end
-
--- Picker rows: name (branch, else short sha), path, then current marker and
--- status, with the name and path columns padded to line up.
-function M.labels(entries, root)
-  local rows, widths = {}, { 0, 0 }
-  for i, wt in ipairs(entries) do
-    rows[i] = { wt.branch or wt.head or 'detached', vim.fn.fnamemodify(wt.path, ':~') }
-    for col = 1, 2 do
-      widths[col] = math.max(widths[col], vim.fn.strdisplaywidth(rows[i][col]))
-    end
-  end
-  local out = {}
-  for i, wt in ipairs(entries) do
-    local cells = {}
-    for col = 1, 2 do
-      cells[col] = rows[i][col] .. (' '):rep(widths[col] - vim.fn.strdisplaywidth(rows[i][col]))
-    end
-    if root and M.canonical(wt.path) == root then
-      cells[#cells + 1] = '(current)'
-    end
-    local status = M.status(wt)
-    if status ~= '' then
-      cells[#cells + 1] = status
-    end
-    out[i] = vim.trim(table.concat(cells, '  '))
-  end
-  return out
-end
-
--- The directory a buffer's file lives in; cwd for a nameless buffer.
+---Return the directory of a named buffer or the process cwd for a nameless buffer.
+---@param buf? integer Buffer handle. Defaults to the current buffer.
+---@return string directory
 function M.buffer_dir(buf)
   local name = vim.api.nvim_buf_get_name(buf or 0)
   return name ~= '' and vim.fs.dirname(name) or assert(vim.uv.cwd())
 end
 
--- The workspace the current buffer belongs to: VCS root of its file, else
--- cwd. Pickers, the explorer, and the tree anchor here, so a buffer from
--- another repository searches that repository.
+---Return the workspace root for the focused buffer or file tree.
+---Pickers and the explorer use this to follow the focused file's repository.
+---@return string root Git root, tree root, or process cwd.
 function M.workspace_root()
   -- A tree buffer's name is synthetic. Its actual root still anchors
   -- pickers when the sidebar is focused and cwd belongs somewhere else.
@@ -135,40 +27,85 @@ function M.workspace_root()
   return vim.fs.root(M.buffer_dir(), '.git') or assert(vim.uv.cwd())
 end
 
--- The workspace cwd is in: what a switch saves and leaves. Differs from
--- workspace_root() while the focused buffer belongs to another repository.
+---Return the workspace root that a switch will save and leave.
+---@return string root Git root containing the process cwd, or the cwd itself.
 function M.current_root()
   local cwd = assert(vim.uv.cwd())
   return vim.fs.root(cwd, '.git') or cwd
 end
 
--- One root, one identity: resolve symlinks (macOS reports /private/var for
--- a /var cwd; symlinked project dirs are common) so the same worktree never
--- forks into two workspace keys.
+---Normalize paths and resolve symlinks so a worktree has one workspace identity.
+---@param path string
+---@return string path Normalized path when it cannot be resolved on disk.
 function M.canonical(path)
   local normalized = vim.fs.normalize(path)
   return vim.uv.fs_realpath(normalized) or normalized
 end
 
--- One session file per worktree root, same %-encoding scheme as undofiles.
+---Return the path for a workspace's session, creating its state directory as needed.
+---@param root string Worktree directory.
+---@return string path Session file path, including for a first visit.
 function M.session_file(root)
   local dir = vim.fn.stdpath('state') .. '/worktrees'
   vim.fn.mkdir(dir, 'p')
   return dir .. '/' .. M.canonical(root):gsub('[/\\:]', '%%') .. '.vim'
 end
 
+---Save the current layout for its workspace.
+---Close the tree first because Neovim sessions cannot restore its scratch buffers.
+---@param root string Root of the workspace being saved.
+function M.save_session(root)
+  require('nvim-tree.api').tree.close_in_all_tabs()
+  vim.cmd('mksession! ' .. vim.fn.fnameescape(M.session_file(root)))
+end
+
+---Move a saved session and update its file paths after a worktree has moved.
+---@param old string Previous workspace root.
+---@param new string New workspace root.
+---@return true? moved True if the session moved or there was nothing to move.
+---@return string? err
+function M.move_session(old, new)
+  local source, target = M.session_file(old), M.session_file(new)
+  if source == target or vim.fn.filereadable(source) == 0 then return true end
+  local content = table.concat(vim.fn.readfile(source), '\n')
+  local pairs_to_replace = {
+    { vim.fn.fnameescape(old), vim.fn.fnameescape(new) },
+    { old, new },
+    { vim.fn.fnameescape(vim.fn.fnamemodify(old, ':~')), vim.fn.fnameescape(vim.fn.fnamemodify(new, ':~')) },
+  }
+  for _, pair in ipairs(pairs_to_replace) do
+    content = content:gsub(pair[1]:gsub('(%W)', '%%%1'), function() return pair[2] end)
+  end
+  if vim.fn.writefile(vim.split(content, '\n', { plain = true }), target) ~= 0 then
+    return nil, 'cannot relocate workspace session'
+  end
+  vim.fn.delete(source)
+  return true
+end
+
+---Delete the saved session for a workspace.
+---@param root string Workspace root.
+function M.delete_session(root)
+  vim.fn.delete(M.session_file(root))
+end
+
+---Find the listed buffers that would block a workspace switch.
+---@return integer[] buffers Handles of listed, modified buffers.
 function M.modified_buffers()
   return vim.tbl_filter(function(buf)
     return vim.bo[buf].buflisted and vim.bo[buf].modified
   end, vim.api.nvim_list_bufs())
 end
 
--- Overridable for tests; default lands in the file picker at the new root.
+---Run after entering a workspace that has no saved session.
+---The default action opens the file picker at the new root.
 function M.on_first_visit()
   require('config.pickers').files()
 end
 
----@return boolean switched
+---Save the current workspace and restore the target workspace, or open the file picker on its first visit.
+---@param target string Existing worktree directory.
+---@return boolean switched True if entered or already current, false if unsaved buffers blocked the switch.
 function M.switch(target)
   target = M.canonical(target)
   local current = M.canonical(M.current_root())
@@ -183,12 +120,10 @@ function M.switch(target)
     return false
   end
 
-  -- On Neovim 0.12, sessions cannot restore nvim-tree's scratch buffers.
-  -- Save the editing windows, then reopen the sidebar at the new root.
+  -- Reopen the sidebar at the new root if it was visible before saving.
   local tree = require('nvim-tree.api').tree
   local tree_visible = tree.is_visible({ any_tabpage = true })
-  tree.close_in_all_tabs()
-  vim.cmd('mksession! ' .. vim.fn.fnameescape(M.session_file(current)))
+  M.save_session(current)
   vim.cmd('silent! %bdelete')
   vim.cmd.cd(vim.fn.fnameescape(target)) -- feeds zoxide, refreshes branch
 
@@ -202,38 +137,6 @@ function M.switch(target)
     tree.toggle({ path = target, find_file = true, focus = false })
   end
   return true
-end
-
-function M.pick()
-  local listed, err = M.list()
-  if err then return vim.notify(err, vim.log.levels.ERROR) end
-  local entries = vim.tbl_filter(function(wt)
-    return not wt.bare
-  end, listed)
-  if #entries == 0 then
-    return vim.notify('no git worktrees here', vim.log.levels.WARN)
-  end
-  local root = M.canonical(M.current_root())
-  local lines, by_line = M.labels(entries, root), {}
-  for i, wt in ipairs(entries) do
-    by_line[lines[i]] = wt.path
-  end
-  require('fzf-lua').fzf_exec(lines, {
-    prompt = require('config.pickers').PROMPTS.worktrees,
-    actions = {
-      default = function(selected)
-        if selected[1] then
-          M.switch(by_line[selected[1]])
-        end
-      end,
-    },
-  })
-end
-
-function M.setup()
-  vim.api.nvim_create_user_command('Worktrees', M.pick, {
-    desc = 'Switch git worktree (swaps workspaces)',
-  })
 end
 
 return M

@@ -1,7 +1,5 @@
--- The picker registry: thin fzf-lua wrappers for the core set, plus re-exports
--- of the pickers implemented in their own modules (config.explorer,
--- config.zoxide, config.everything, config.worktrees), so every picker is
--- reachable uniformly through config.pickers and the keymap `pick` helper.
+-- Picker entry points and shared fzf-lua configuration. The keymap `pick`
+-- helper reaches both the pickers defined here and those re-exported below.
 local M = {}
 
 local function fzf()
@@ -32,7 +30,7 @@ end
 
 -- Prompt labels: every name-driven picker announces itself with a `Name> `
 -- prompt so the surface reads the same everywhere. The modules that build their
--- own fzf calls (everything, commands, zoxide, worktrees) read their label from
+-- own fzf calls (everything, commands, zoxide) read their label from
 -- here too, so this table is the one place the standard lives. Contextual
 -- pickers opt out — the explorer shows its directory and the port picker its
 -- port — and `resume` inherits the prompt of whatever it reopens.
@@ -79,12 +77,96 @@ function M.type_definitions() fzf().lsp_typedefs({ jump1 = true, prompt = M.PROM
 function M.implementations() fzf().lsp_implementations({ jump1 = true, prompt = M.PROMPTS.implementations }) end
 function M.references() fzf().lsp_references({ jump1 = false, prompt = M.PROMPTS.references }) end
 
+---Format uncommitted line counts and divergence from the default branch.
+---@param wt WorktrunkStatus
+---@return string status Empty when there are no nonzero counts.
+function M.worktree_status(wt)
+  local parts = {}
+  local diff = {}
+  if (wt.added or 0) > 0 then
+    diff[#diff + 1] = '+' .. wt.added
+  end
+  if (wt.deleted or 0) > 0 then
+    diff[#diff + 1] = '-' .. wt.deleted
+  end
+  if #diff > 0 then
+    parts[#parts + 1] = table.concat(diff, ' ') .. ' uncommitted'
+  end
+  local ahead, behind = wt.ahead or 0, wt.behind or 0
+  local base = wt.base or 'the default branch'
+  if ahead > 0 and behind > 0 then
+    parts[#parts + 1] = ('%d ahead, %d behind %s'):format(ahead, behind, base)
+  elseif ahead > 0 then
+    parts[#parts + 1] = ('%d ahead of %s'):format(ahead, base)
+  elseif behind > 0 then
+    parts[#parts + 1] = ('%d behind %s'):format(behind, base)
+  end
+  return table.concat(parts, ' · ')
+end
+
+---Format one picker row per entry, preserving order and aligning the columns.
+---@param entries WorktrunkEntry[]
+---@param current? string Canonical root to mark as the current workspace.
+---@return string[] labels
+function M.worktree_labels(entries, current)
+  local workspaces = require('config.worktrees')
+  local rows, widths = {}, { 0, 0 }
+  for i, wt in ipairs(entries) do
+    rows[i] = { wt.branch or wt.head or 'detached', vim.fn.fnamemodify(wt.path, ':~') }
+    for col = 1, 2 do
+      widths[col] = math.max(widths[col], vim.fn.strdisplaywidth(rows[i][col]))
+    end
+  end
+  local out = {}
+  for i, wt in ipairs(entries) do
+    local cells = {}
+    for col = 1, 2 do
+      cells[col] = rows[i][col] .. (' '):rep(widths[col] - vim.fn.strdisplaywidth(rows[i][col]))
+    end
+    if current and workspaces.canonical(wt.path) == current then
+      cells[#cells + 1] = '(current)'
+    end
+    local status = M.worktree_status(wt)
+    if status ~= '' then
+      cells[#cells + 1] = status
+    end
+    out[i] = vim.trim(table.concat(cells, '  '))
+  end
+  return out
+end
+
+---Open the worktree picker and switch workspaces when an entry is selected.
+function M.worktrees()
+  local workspaces = require('config.worktrees')
+  local listed, err = require('config.worktrunk').list(assert(vim.uv.cwd()))
+  if not listed then return vim.notify(err or 'cannot list worktrees', vim.log.levels.ERROR) end
+  local entries = vim.tbl_filter(function(wt)
+    return not wt.bare
+  end, listed)
+  if #entries == 0 then
+    return vim.notify('no git worktrees here', vim.log.levels.WARN)
+  end
+  local current = workspaces.canonical(workspaces.current_root())
+  local lines, by_line = M.worktree_labels(entries, current), {}
+  for i, wt in ipairs(entries) do
+    by_line[lines[i]] = wt.path
+  end
+  fzf().fzf_exec(lines, {
+    prompt = M.PROMPTS.worktrees,
+    actions = {
+      default = function(selected)
+        local target = by_line[selected[1]]
+        if target then workspaces.switch(target) end
+      end,
+    },
+  })
+end
+
 -- Pickers implemented in their own modules, re-exported under their picker name
 -- so the keymap `pick` helper reaches them the same way it reaches the core set.
 function M.everything() require('config.everything').pick() end
 function M.directories() require('config.explorer').directories() end
 function M.explorer_buffer_dir() require('config.explorer').explorer_buffer_dir() end
 function M.zoxide() require('config.zoxide').pick() end
-function M.worktrees() require('config.worktrees').pick() end
 
 return M
