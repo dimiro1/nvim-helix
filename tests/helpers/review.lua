@@ -101,6 +101,11 @@ function H.setup(base)
   H.repo = H.base .. '/source'
   run({ 'git', '-c', 'core.hooksPath=/dev/null', 'clone', '-q', '--template=',
     '--no-local', '--single-branch', '--branch', 'main', H.remote, H.repo })
+  -- Worktrunk commits a backup of the dirty review worktree before removing it;
+  -- CI runners have no global identity to fall back on.
+  H.git('config', 'user.name', 'Review tests')
+  H.git('config', 'user.email', 'review@example.invalid')
+  H.git('config', 'commit.gpgsign', 'false')
   -- The review source starts with only main. PR commits must really be fetched.
   assert(vim.system({ 'git', '-C', H.repo, 'cat-file', '-e', H.heads['125'] }):wait().code ~= 0)
   for _, name in ipairs({ 'stack.json', 'page1.json', 'page2.json' }) do
