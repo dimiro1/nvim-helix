@@ -13,6 +13,7 @@
 ---@field head? string Abbreviated HEAD commit.
 ---@field detached? boolean Whether HEAD is detached.
 ---@field bare? boolean Whether the entry represents a bare repository.
+---@field main? boolean Whether Worktrunk treats this as the main worktree.
 
 ---@class WorktrunkSwitchResult
 ---@field path string Directory selected or created by Worktrunk.
@@ -105,6 +106,7 @@ function M.parse_list(raw)
         branch = item.branch,
         head = item.head and item.head.short_sha,
         detached = tree.detached or nil,
+        main = tree.main or nil,
         added = diff.added,
         deleted = diff.deleted,
         ahead = base.ahead,
@@ -245,27 +247,46 @@ local function switch_target_root(root, args)
   if switch then return root end
 end
 
-local function checkout_targets(root)
+---@class WorktreeCheckout
+---@field path string Worktree directory.
+---@field branch? string Checked-out branch.
+
+---List live checkouts from Git's worktree registry.
+---Worktrunk deregisters a worktree before it finishes deleting the directory
+---in the background, so the registry is the reliable signal for removal.
+---@param root string Directory inside the repository.
+---@param timeout? integer Milliseconds to wait for Git. Waits indefinitely when omitted.
+---@return WorktreeCheckout[]? checkouts Existing, non-bare, non-prunable worktrees. Nil if Git fails or times out.
+---@return string? primary First registry entry: the main worktree, or the bare repository.
+function M.checkouts(root, timeout)
   -- The Git registry provides paths and branch names without computing
   -- the status and divergence that the worktree picker displays.
   local ok, process = pcall(vim.system, { 'git', 'worktree', 'list', '--porcelain', '-z' }, { cwd = root })
-  if not ok then return {} end
-  local out = process:wait(150)
-  if out.code ~= 0 then return {} end
-  local entries, branches = {}, {}
+  if not ok then return nil end
+  local out = process:wait(timeout)
+  if out.code ~= 0 then return nil end
+  local checkouts, primary = {}, nil
   for _, record in ipairs(vim.split(out.stdout or '', '\0\0', { plain = true, trimempty = true })) do
     local path = record:match('^worktree ([^%z]+)')
+    primary = primary or path
     if path and not record:find('\0bare', 1, true) and not record:find('\0prunable', 1, true)
       and vim.fn.isdirectory(path) == 1 then
-      local branch = record:match('%zbranch refs/heads/([^%z]+)')
-      entries[#entries + 1] = { path = path, branch = branch }
-      if branch then branches[branch] = (branches[branch] or 0) + 1 end
+      checkouts[#checkouts + 1] = { path = path, branch = record:match('%zbranch refs/heads/([^%z]+)') }
     end
+  end
+  return checkouts, primary
+end
+
+local function checkout_targets(root)
+  local checkouts = M.checkouts(root, 150) or {}
+  local branches = {}
+  for _, entry in ipairs(checkouts) do
+    if entry.branch then branches[entry.branch] = (branches[entry.branch] or 0) + 1 end
   end
   return vim.tbl_map(function(entry)
     if entry.branch and branches[entry.branch] == 1 then return entry.branch end
     return entry.path
-  end, entries)
+  end, checkouts)
 end
 
 ---Complete existing switch targets from Git and other arguments from Worktrunk.

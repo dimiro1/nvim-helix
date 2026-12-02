@@ -103,27 +103,19 @@ function M.on_first_visit()
   require('config.pickers').files()
 end
 
----Save the current workspace and restore the target workspace, or open the file picker on its first visit.
----@param target string Existing worktree directory.
----@return boolean switched True if entered or already current, false if unsaved buffers blocked the switch.
-function M.switch(target)
-  target = M.canonical(target)
-  local current = M.canonical(M.current_root())
-  if target == current then
-    return true
-  end
-  if #M.modified_buffers() > 0 then
-    vim.notify(
-      'unsaved buffers — write or discard them before switching worktrees',
-      vim.log.levels.ERROR
-    )
-    return false
-  end
+local function blocked()
+  if #M.modified_buffers() == 0 then return false end
+  vim.notify('unsaved buffers — write or discard them before switching worktrees', vim.log.levels.ERROR)
+  return true
+end
 
-  -- Reopen the sidebar at the new root if it was visible before saving.
+-- Leave the current workspace with `leave`, then restore the target's
+-- session, or open the file picker on its first visit.
+local function enter(target, leave)
+  -- Reopen the sidebar at the new root if it was visible before leaving.
   local tree = require('nvim-tree.api').tree
   local tree_visible = tree.is_visible({ any_tabpage = true })
-  M.save_session(current)
+  leave()
   vim.cmd('silent! %bdelete')
   vim.cmd.cd(vim.fn.fnameescape(target)) -- feeds zoxide, refreshes branch
 
@@ -136,6 +128,33 @@ function M.switch(target)
   if tree_visible then
     tree.toggle({ path = target, find_file = true, focus = false })
   end
+end
+
+---Save the current workspace and restore the target workspace, or open the file picker on its first visit.
+---@param target string Existing worktree directory.
+---@return boolean switched True if entered or already current, false if unsaved buffers blocked the switch.
+function M.switch(target)
+  target = M.canonical(target)
+  local current = M.canonical(M.current_root())
+  if target == current then
+    return true
+  end
+  if blocked() then return false end
+  enter(target, function() M.save_session(current) end)
+  return true
+end
+
+---Enter another workspace after the current worktree was removed.
+---The removed workspace's layout is discarded instead of saved.
+---@param gone string Root of the removed workspace.
+---@param target string Existing worktree directory.
+---@return boolean entered False if unsaved buffers blocked leaving.
+function M.evacuate(gone, target)
+  if blocked() then return false end
+  enter(M.canonical(target), function()
+    require('nvim-tree.api').tree.close_in_all_tabs()
+    M.delete_session(gone)
+  end)
   return true
 end
 

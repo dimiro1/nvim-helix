@@ -42,7 +42,7 @@ T['Worktrunk results'] = MiniTest.new_set()
 
 T['Worktrunk results']['reads worktrees with their status, skipping branch rows'] = function()
   eq(worktrunk.parse_list(WT_JSON), {
-    { path = '/repos/app', branch = 'main', head = 'abc123d', added = 0, deleted = 0 },
+    { path = '/repos/app', branch = 'main', head = 'abc123d', main = true, added = 0, deleted = 0 },
     {
       path = '/repos/app.feat', branch = 'feature/login', head = 'def456a',
       added = 12, deleted = 3, ahead = 2, behind = 5, base = 'main',
@@ -374,8 +374,10 @@ T['in a live instance']['Worktrunk commands complete subcommands, flags, branche
       has('WtCreate new --base ', 'feat'),
       has('WtCreate new --base=ma', '--base=main'),
       has('WtCreate f', 'feat'),
+      has('WtRemove f', 'feat'),
+      has('WtRemove! --force-d', '--force-delete'),
     }
-  ]]), { true, true, true, true, true, false, true, true, true, false })
+  ]]), { true, true, true, true, true, false, true, true, true, false, true, true })
 end
 
 T['in a live instance'][':Wt switch completes existing checkouts and accepts an escaped detached path'] = function()
@@ -522,6 +524,156 @@ T['in a live instance'][':Wt leaves unsaved changes in place before creating a w
       notice:find('unsaved buffers', 1, true) ~= nil,
     }
   ]]), { 'unsaved', true, 0, true })
+end
+
+-- Enter the `feat` worktree after saving a session for it and for main,
+-- each with a file open, so removal has state to discard and restore.
+local function setup_inside_feature()
+  setup_wt_command()
+  child.lua([[
+    local worktrees = require('config.worktrees')
+    _G.feat = worktrees.canonical(vim.fs.dirname(_G.repo) .. '/feat')
+    _G.git = function(root, ...)
+      local cmd = { 'git', '-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t' }
+      local result = vim.system(vim.list_extend(cmd, { ... }), { text = true }):wait()
+      assert(result.code == 0, result.stderr)
+      return vim.trim(result.stdout)
+    end
+    _G.registered = function(path)
+      for _, entry in ipairs(require('config.worktrunk').checkouts(_G.repo)) do
+        if worktrees.canonical(entry.path) == path then return true end
+      end
+      return false
+    end
+    vim.fn.writefile({ 'main' }, _G.repo .. '/keep.txt')
+    vim.cmd.edit(_G.repo .. '/keep.txt')
+    assert(worktrees.switch(_G.feat))
+    vim.fn.writefile({ 'feat' }, _G.feat .. '/feat.txt')
+    _G.git(_G.feat, 'add', 'feat.txt')
+    _G.git(_G.feat, 'commit', '-q', '-m', 'feature file')
+    vim.cmd.edit(_G.feat .. '/feat.txt')
+    assert(worktrees.switch(_G.repo))
+    assert(worktrees.switch(_G.feat))
+    assert(vim.fn.filereadable(worktrees.session_file(_G.feat)) == 1)
+  ]])
+end
+
+T['in a live instance'][':WtRemove leaves the removed workspace for main and keeps Worktrunk output'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    local notice
+    vim.notify = function(message) notice = message end
+    vim.cmd('WtRemove')
+    assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
+    local output = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+    local main_buf = vim.api.nvim_win_get_buf(vim.fn.win_getid(1))
+    local floating = vim.api.nvim_win_get_config(0).relative ~= ''
+    vim.api.nvim_feedkeys('q', 'x', false)
+    return {
+      _G.registered(_G.feat),
+      vim.fn.filereadable(worktrees.session_file(_G.feat)),
+      vim.api.nvim_buf_get_name(main_buf) == _G.repo .. '/keep.txt',
+      floating,
+      output:find('feat', 1, true) ~= nil,
+      vim.api.nvim_win_get_config(0).relative == '',
+      notice:find('entered ' .. _G.repo, 1, true) ~= nil,
+    }
+  ]]), { false, 0, true, true, true, true, true })
+end
+
+T['in a live instance'][':WtRemove keeps a dirty worktree and :WtRemove! discards it'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    vim.fn.writefile({ 'draft' }, _G.feat .. '/untracked.txt')
+    vim.cmd('WtRemove')
+    local term = vim.api.nvim_get_current_buf()
+    vim.fn.jobwait({ vim.bo[term].channel }, 10000)
+    vim.wait(100)
+    local kept = { vim.uv.cwd() == _G.feat, _G.registered(_G.feat), vim.fn.filereadable(_G.feat .. '/untracked.txt') }
+    vim.cmd.close()
+    vim.cmd('WtRemove!')
+    assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
+    return { kept, _G.registered(_G.feat) }
+  ]]), { { true, true, 1 }, false })
+end
+
+T['in a live instance']['removing commands wait for unsaved buffers'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local notices = {}
+    vim.notify = function(message) notices[#notices + 1] = message end
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unsaved' })
+    local windows = #vim.api.nvim_list_wins()
+    vim.cmd('WtRemove!')
+    vim.cmd('Wt merge')
+    vim.cmd('Wt step prune')
+    return {
+      #notices,
+      vim.tbl_count(vim.tbl_filter(function(m) return m:find('unsaved buffers', 1, true) ~= nil end, notices)),
+      #vim.api.nvim_list_wins() == windows,
+      vim.uv.cwd() == _G.feat,
+      _G.registered(_G.feat),
+      vim.api.nvim_get_current_line(),
+    }
+  ]]), { 3, 3, true, true, true, 'unsaved' })
+end
+
+T['in a live instance'][':Wt remove of another worktree drops its session and stays put'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    assert(worktrees.switch(_G.repo))
+    local session = worktrees.session_file(_G.feat)
+    assert(vim.fn.filereadable(session) == 1)
+    vim.cmd('Wt remove feat')
+    assert(vim.wait(10000, function() return vim.fn.filereadable(session) == 0 end))
+    return {
+      vim.uv.cwd() == _G.repo,
+      _G.registered(_G.feat),
+      vim.fn.filereadable(worktrees.session_file(_G.repo)),
+    }
+  ]]), { true, false, 1 })
+end
+
+T['in a live instance'][':Wt merge enters main once the merged worktree is deregistered'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    _G.git(_G.feat, 'commit', '-q', '--allow-empty', '-m', 'feature work')
+    local head = _G.git(_G.feat, 'rev-parse', 'HEAD')
+    vim.cmd('Wt merge --yes --no-hooks --no-commit --no-rebase')
+    assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
+    return {
+      _G.git(_G.repo, 'rev-parse', 'main') == head,
+      _G.registered(_G.feat),
+      vim.fn.filereadable(worktrees.session_file(_G.feat)),
+    }
+  ]]), { true, false, 0 })
+end
+
+T['in a live instance'][':Wt step prune leaves a merged current worktree for main'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    _G.git(_G.repo, 'merge', '-q', '--ff-only', 'feat')
+    vim.cmd('Wt step prune --yes --min-age 0s')
+    assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
+    return { _G.registered(_G.feat), vim.fn.filereadable(worktrees.session_file(_G.feat)) }
+  ]]), { false, 0 })
+end
+
+T['in a live instance']['leaving a removed worktree reopens the file tree at main'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local tree = require('nvim-tree.api').tree
+    tree.open({ path = _G.feat, focus = false })
+    vim.cmd('WtRemove')
+    assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
+    assert(vim.wait(2000, function() return tree.is_visible({ any_tabpage = true }) end))
+    local root = require('nvim-tree.core').get_explorer().absolute_path
+    return { require('config.worktrees').canonical(root) == _G.repo, _G.registered(_G.feat) }
+  ]]), { true, false })
 end
 
 T['in a live instance']['the picker reads its prompt from the shared standard'] = function()

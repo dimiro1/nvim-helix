@@ -28,23 +28,10 @@ local function complete(lead, line, cursor, build_args)
 end
 
 -- Worktrunk accepts global options both before and after the subcommand.
-local function workspace_switch(args)
+local function subcommand(args)
   local index = 1
   while args[index] do
     local arg = args[index]
-    if arg == 'switch' then
-      for i = index + 1, #args do
-        local option = args[i]
-        if option == '--' then break end
-        -- Leave explicit output/help requests and create-without-entering
-        -- to the ordinary terminal command.
-        if option == '-h' or option == '--help' or option == '--no-cd'
-          or option == '--format' or vim.startswith(option, '--format=') then
-          return nil
-        end
-      end
-      return index
-    end
     if arg == '-C' or arg == '--config' or arg == '--config-set' then
       index = index + 2
     elseif arg == '--yes' or arg == '-y' or arg == '--verbose' or arg:match('^-v+$')
@@ -52,8 +39,86 @@ local function workspace_switch(args)
       or vim.startswith(arg, '-C') then
       index = index + 1
     else
+      return index
+    end
+  end
+end
+
+local function workspace_switch(args)
+  local index = subcommand(args)
+  if not index or args[index] ~= 'switch' then return nil end
+  for i = index + 1, #args do
+    local option = args[i]
+    if option == '--' then break end
+    -- Leave explicit output/help requests and create-without-entering
+    -- to the ordinary terminal command.
+    if option == '-h' or option == '--help' or option == '--no-cd'
+      or option == '--format' or vim.startswith(option, '--format=') then
       return nil
     end
+  end
+  return index
+end
+
+-- Subcommands that can delete the current worktree. The registry check after
+-- every command handles anything else, such as aliases, that removes it.
+local function removes_worktrees(args)
+  local index = subcommand(args)
+  local name = index and args[index]
+  if name == 'merge' then return not vim.tbl_contains(args, '--no-remove') end
+  return name == 'remove' or (name == 'step' and args[index + 1] == 'prune')
+end
+
+local function main_worktree(primary, checkouts)
+  for _, entry in ipairs(worktrunk.list(primary) or {}) do
+    if entry.main and vim.fn.isdirectory(entry.path) == 1 then return entry.path end
+  end
+  return checkouts[1] and checkouts[1].path
+end
+
+-- Record the registry before a command so its removals can be reconciled.
+local function watch(cwd, root)
+  local checkouts, primary = worktrunk.checkouts(cwd)
+  if not checkouts or not primary then return nil end
+  local paths = vim.tbl_map(function(entry) return workspaces.canonical(entry.path) end, checkouts)
+  return { root = root, paths = paths, primary = primary }
+end
+
+-- Drop sessions of removed worktrees, and leave the current one if it went.
+local function reconcile(before, buf)
+  local checkouts = worktrunk.checkouts(before.primary)
+  if not checkouts then return end
+  local live = {}
+  for _, entry in ipairs(checkouts) do live[workspaces.canonical(entry.path)] = true end
+  for _, path in ipairs(before.paths) do
+    if not live[path] and path ~= before.root then workspaces.delete_session(path) end
+  end
+  if live[before.root] or not vim.tbl_contains(before.paths, before.root) then return end
+
+  local target = main_worktree(before.primary, checkouts)
+  if not target then
+    return notify('the current worktree was removed and no other worktree remains', vim.log.levels.ERROR)
+  end
+  -- Leaving a workspace deletes every buffer, the finished terminal included,
+  -- so its rendered text is replayed in a scratch float afterwards.
+  local lines
+  if vim.api.nvim_buf_is_valid(buf) then
+    lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    while lines[#lines] == '' do lines[#lines] = nil end
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end
+  if workspaces.evacuate(before.root, target) then
+    notify('removed the current worktree; entered ' .. target, vim.log.levels.INFO)
+  else
+    notify('the current worktree was removed; open another with :Worktrees', vim.log.levels.WARN)
+  end
+  if lines then
+    local log = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(log, 0, -1, false, lines)
+    vim.bo[log].modifiable = false
+    vim.bo[log].bufhidden = 'wipe'
+    require('config.terminal').open(log)
+    vim.keymap.set('n', 'q', '<Cmd>close<CR>', { buffer = log, desc = 'Close Worktrunk output' })
   end
 end
 
@@ -77,7 +142,7 @@ local function run(args)
   local cwd = assert(vim.uv.cwd())
   local root = workspaces.canonical(workspaces.current_root())
   local switch = workspace_switch(args)
-  local output
+  local output, before
   local argv = worktrunk.argv(args)
   if switch then
     if switch_pending then
@@ -93,6 +158,11 @@ local function run(args)
     -- stdout as JSON. The shell receives the file and argv as literal args.
     argv = vim.list_extend({ 'sh', '-c', 'output=$1; shift; exec "$@" > "$output"', 'wt', output },
       worktrunk.argv(managed))
+  else
+    if removes_worktrees(args) and #workspaces.modified_buffers() > 0 then
+      return notify('write or discard unsaved buffers before removing worktrees', vim.log.levels.ERROR)
+    end
+    before = watch(cwd, root)
   end
 
   local buf = vim.api.nvim_create_buf(false, true)
@@ -105,7 +175,10 @@ local function run(args)
     on_exit = vim.schedule_wrap(function(_, code)
       local visible = vim.api.nvim_buf_is_valid(buf)
       if visible and vim.api.nvim_get_current_buf() == buf then vim.cmd.stopinsert() end
-      if not output then return end
+      if not output then
+        if before then reconcile(before, buf) end
+        return
+      end
       switch_pending = false
       local stdout = vim.fn.filereadable(output) == 1 and table.concat(vim.fn.readfile(output), '\n') or ''
       vim.fn.delete(output)
@@ -137,11 +210,18 @@ local function create_args(args)
   return vim.list_extend({ 'switch', '--create' }, args)
 end
 
----Register the worktree commands, with Worktrunk-backed completion for `:Wt` and `:WtCreate`.
+local function remove_args(args, force)
+  return vim.list_extend(force and { 'remove', '--force' } or { 'remove' }, args)
+end
+
+---Register the worktree commands, with Worktrunk-backed completion for `:Wt`, `:WtCreate`, and `:WtRemove`.
 ---`:Worktrees`, bare `:Wt`, and bare `:Wt switch` open the workspace picker.
 ---`:WtCreate` is shorthand for `:Wt switch --create`.
+---`:WtRemove` is shorthand for `:Wt remove`; with a bang it adds `--force`.
 ---A successful structured switch enters the returned workspace. Worktrunk
----prompts and ordinary CLI output are shown in a floating terminal.
+---prompts and ordinary CLI output are shown in a floating terminal. When a
+---command removes the current worktree, its session is discarded and the
+---main worktree's workspace is entered.
 function M.setup()
   vim.api.nvim_create_user_command('Worktrees', pickers.worktrees, {
     desc = 'Switch git worktree (swaps workspaces)',
@@ -155,6 +235,12 @@ function M.setup()
     nargs = '+',
     complete = function(lead, line, cursor) return complete(lead, line, cursor, create_args) end,
     desc = 'Create a branch and open its worktree workspace',
+  })
+  vim.api.nvim_create_user_command('WtRemove', function(opts) run(remove_args(opts.fargs, opts.bang)) end, {
+    nargs = '*',
+    bang = true,
+    complete = function(lead, line, cursor) return complete(lead, line, cursor, remove_args) end,
+    desc = 'Remove worktrees, the current one by default (! discards uncommitted changes)',
   })
 end
 

@@ -208,6 +208,22 @@ Neovim reports the path and keeps the current workspace open. Other Worktrunk
 subcommands show their output in the terminal. Use `Esc Esc` then `q` to
 close it.
 
+Use `:WtRemove` to remove the worktree you're in, or name branches to remove
+others. A worktree with uncommitted changes is kept; `:WtRemove!` removes it
+anyway and discards those changes.
+
+```vim
+:WtRemove
+:WtRemove feature/auth hotfix/login
+:WtRemove!
+```
+
+When `:WtRemove`, `:Wt merge`, or any other Worktrunk command removes the
+worktree you're in, Neovim returns to the main worktree and restores its open
+files. The removed worktree's saved layout is discarded. Save your changes
+before removing or merging; these commands are blocked while buffers are
+unsaved.
+
 ### Reviewing pull requests
 
 With GitHub CLI (`gh`) installed and authenticated, review a PR as
