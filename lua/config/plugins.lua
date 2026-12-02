@@ -232,9 +232,9 @@ function M.setup()
   -- setup runs.
   require('oshen').setup()
 
-  -- Local port of the Emacs Modus themes; load after plugin defaults so
-  -- the picker, tree, and mini modules share its palette as well.
-  vim.cmd.colorscheme('modus-vivendi-deuteranopia')
+  -- Load after plugin defaults so the picker, tree, and mini modules share
+  -- the theme's palette as well.
+  vim.cmd.colorscheme('redshift')
 end
 
 return M

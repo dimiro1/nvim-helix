@@ -365,16 +365,21 @@ the cursor they expand in full below it.
 
 ## Themes
 
-The default theme is **modus-vivendi-deuteranopia**: white text on a black
-background, with diffs in blue (added) and yellow (removed) instead of
-green and red, so they stay distinct for red–green color blindness. It
-comes from Protesilaos Stavrou's Emacs themes
-([license](docs/modus-LICENSE)). The whole collection is installed —
-switch with `:colorscheme`:
+The default theme is **redshift**: red light on a space-indigo night. Keywords
+are coral, strings and numbers teal, comments lavender grey, and types and
+the names being defined platinum. A crimson block marks the cursor and the
+current search match. Every color used for code or status text meets the
+WCAG AA contrast minimum; line numbers, punctuation, and indent guides stay
+faint on purpose.
+
+Protesilaos Stavrou's Emacs themes are installed too
+([license](docs/modus-LICENSE)) — switch with `:colorscheme`:
 
 - **Modus**, high-contrast and color-blind friendly: `modus-operandi`
   (light) and `modus-vivendi` (dark), each also as `-tinted`,
-  `-deuteranopia` (red–green), and `-tritanopia` (blue–yellow).
+  `-deuteranopia` (red–green), and `-tritanopia` (blue–yellow). The
+  deuteranopia variants show diffs in blue and yellow instead of green and
+  red.
 - **Standard**, the look of plain Emacs: `standard-light`, `standard-dark`,
   their `-tinted` variants, `standard-adwaita`, and `standard-wombat`.
 
