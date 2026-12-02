@@ -232,6 +232,11 @@ local function setup_repo_with_fake_wt(output, code)
       vim.fn.system(cmd)
     end
     git('init', '-q', '-b', 'main')
+    -- Worktrunk commits a backup of a dirty worktree before `wt remove --force`
+    -- deletes it; CI runners have no global identity to fall back on.
+    git('config', 'user.name', 'Worktree tests')
+    git('config', 'user.email', 'worktrees@example.invalid')
+    git('config', 'commit.gpgsign', 'false')
     git('commit', '-q', '--allow-empty', '-m', 'init')
     git('worktree', 'add', '-q', '-b', 'feat', base .. '/feat')
     _G.repo = repo
