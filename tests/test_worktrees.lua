@@ -237,6 +237,7 @@ local function setup_repo_with_fake_wt(output, code)
     git('config', 'user.name', 'Worktree tests')
     git('config', 'user.email', 'worktrees@example.invalid')
     git('config', 'commit.gpgsign', 'false')
+    git('config', 'core.hooksPath', '/dev/null')
     git('commit', '-q', '--allow-empty', '-m', 'init')
     git('worktree', 'add', '-q', '-b', 'feat', base .. '/feat')
     _G.repo = repo
