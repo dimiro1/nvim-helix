@@ -32,7 +32,36 @@ function M.on_attach(buf)
   map('<', function() api.tree.resize({ relative = -5 * vim.v.count1 }) end, 'Narrow tree')
 end
 
+-- Sessions cannot restore the tree's scratch buffers, and its root belongs to
+-- the workspace being left, so it closes before either and reopens at the
+-- new root if it was showing.
+function M.follow_workspaces()
+  local group = vim.api.nvim_create_augroup('config.tree.workspaces', {})
+  local reopen = false
+  local function close() require('nvim-tree.api').tree.close_in_all_tabs() end
+  vim.api.nvim_create_autocmd('User', { group = group, pattern = 'WorkspaceSave', callback = close })
+  vim.api.nvim_create_autocmd('User', {
+    group = group,
+    pattern = 'WorkspaceLeave',
+    callback = function()
+      reopen = require('nvim-tree.api').tree.is_visible({ any_tabpage = true })
+      close()
+    end,
+  })
+  vim.api.nvim_create_autocmd('User', {
+    group = group,
+    pattern = 'WorkspaceEnter',
+    callback = function(args)
+      if reopen then
+        require('nvim-tree.api').tree.toggle({ path = args.data.to, find_file = true, focus = false })
+      end
+      reopen = false
+    end,
+  })
+end
+
 function M.setup()
+  M.follow_workspaces()
   require('nvim-tree').setup({
     on_attach = M.on_attach,
     view = { width = 40 },

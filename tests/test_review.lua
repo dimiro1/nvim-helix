@@ -44,6 +44,20 @@ T['ordering']['accepts an empty stack'] = function()
   eq(review.order_entries({}, 0), {})
 end
 
+T['adjacent PR'] = MiniTest.new_set()
+T['adjacent PR']['steps over closed PRs in either direction'] = function()
+  local ordered = review.order_entries(entries(), 3)
+  eq({ review.adjacent_pr(ordered, 125, 1), review.adjacent_pr(ordered, 141, -1) }, { 141, 125 })
+end
+T['adjacent PR']['is nil past either end of the stack'] = function()
+  local ordered = review.order_entries(entries(), 3)
+  eq({ review.adjacent_pr(ordered, 141, 1) == nil, review.adjacent_pr(ordered, 125, -1) == nil }, { true, true })
+end
+T['adjacent PR']['rejects a PR outside the stack'] = function()
+  local ok, err = pcall(review.adjacent_pr, review.order_entries(entries(), 3), 999, 1)
+  eq({ ok, tostring(err):find('no longer belongs', 1, true) ~= nil }, { false, true })
+end
+
 T['starting PR'] = MiniTest.new_set()
 T['starting PR']['starts at the first open PR'] = function()
   eq(review.starting_pr(review.order_entries(entries(), 3)), 125)
@@ -405,6 +419,30 @@ T['workflow']['end of stack keeps the current review and reports completion'] = 
   ]]), { 112, 112, 'end of review stack' })
 end
 
+T['workflow']['previous returns to the earlier review with its layout and resume point'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    local first = H.current().path
+    vim.cmd.edit(first .. '/added.txt')
+    H.command('ReviewStackNext')
+    local second = H.current().path
+    H.command('ReviewStackPrev')
+    return { H.current().number, H.state().stacks['42'].current_pr,
+      require('config.worktrees').canonical(vim.uv.cwd()) == first,
+      vim.fs.basename(vim.api.nvim_buf_get_name(0)), vim.fn.isdirectory(second),
+      H.current().context.return_root == H.repo }
+  ]]), { 125, 125, true, 'added.txt', 1, true })
+end
+
+T['workflow']['start of stack keeps the current review and reports it'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    H.command('ReviewStackPrev')
+    return { H.current().number, H.state().stacks['42'].current_pr,
+      H.notifications[#H.notifications].message }
+  ]]), { 125, 125, 'start of review stack' })
+end
+
 T['workflow']['switching through Worktrees also updates the stack resume point'] = function()
   eq(in_child([[
     H.command('ReviewStack 42')
@@ -529,9 +567,9 @@ T['workflow']['the existing diff gutter sees a PR change against the reset index
   ]]), { true, 1, 'change' })
 end
 
-T['workflow']['first entry opens the real file picker at the review root including new files'] = function()
+T['workflow']['first entry opens the real changed-file picker at the review root including new files'] = function()
   eq(in_child([[
-    require('config.worktrees').on_first_visit = function() require('config.pickers').files() end
+    require('config.review').on_first_visit = H.review_first_visit
     H.command('ReviewPR 125')
     local picker = vim.bo.filetype == 'fzf'
     local includes_added = vim.wait(10000, function()
@@ -645,6 +683,7 @@ T['workflow']['a normal editor exit saves the active session and a fresh editor 
     vim.env.NVIM_REVIEW_FIXTURES = H.fixtures
     H.configure_worktrunk()
     require('config.worktrees').on_first_visit = function() end
+    require('config.review').on_first_visit = function() end
     vim.cmd.cd(H.repo)
     vim.cmd('ReviewStack 42')
     assert(vim.wait(20000, function() return not require('config.review').busy end, 10))

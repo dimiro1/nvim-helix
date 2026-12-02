@@ -759,6 +759,57 @@ T['in a live instance']['switching round-trips workspaces'] = function()
   eq(result.back_in_feat, 'b.txt')
 end
 
+T['in a live instance']['switching announces save, leave, and enter in order'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    local feat = worktrees.canonical(vim.fs.dirname(_G.repo) .. '/feat')
+    local seen = {}
+    vim.api.nvim_create_autocmd('User', {
+      pattern = { 'WorkspaceSave', 'WorkspaceLeave', 'WorkspaceEnter' },
+      callback = function(args)
+        seen[#seen + 1] = { args.match, args.data.root or args.data.from, args.data.to, vim.uv.cwd() }
+      end,
+    })
+    assert(worktrees.switch(feat))
+    return {
+      seen[1][1] == 'WorkspaceLeave' and seen[1][2] == _G.repo and seen[1][3] == feat and seen[1][4] == _G.repo,
+      seen[2][1] == 'WorkspaceSave' and seen[2][2] == _G.repo,
+      seen[3][1] == 'WorkspaceEnter' and seen[3][2] == _G.repo and seen[3][3] == feat and seen[3][4] == feat,
+      #seen,
+    }
+  ]]), { true, true, true, 3 })
+end
+
+T['in a live instance']['leaving a removed worktree announces it without saving it'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    local feat = worktrees.canonical(vim.fs.dirname(_G.repo) .. '/feat')
+    assert(worktrees.switch(feat))
+    local seen = {}
+    vim.api.nvim_create_autocmd('User', {
+      pattern = { 'WorkspaceSave', 'WorkspaceLeave', 'WorkspaceEnter' },
+      callback = function(args) seen[#seen + 1] = { args.match, args.data.from, args.data.to } end,
+    })
+    assert(worktrees.evacuate(feat, _G.repo))
+    return vim.tbl_map(function(event) return table.concat(event, ' ') end, seen)
+  ]]), {
+    'WorkspaceLeave ' .. child.lua_get('require("config.worktrees").canonical(vim.fs.dirname(_G.repo) .. "/feat")') .. ' ' .. child.lua_get('_G.repo'),
+    'WorkspaceEnter ' .. child.lua_get('require("config.worktrees").canonical(vim.fs.dirname(_G.repo) .. "/feat")') .. ' ' .. child.lua_get('_G.repo'),
+  })
+end
+
+T['in a live instance']['a switch can run its own first-visit action'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local feat = require('config.worktrees').canonical(vim.fs.dirname(_G.repo) .. '/feat')
+    local ran
+    assert(require('config.worktrees').switch(feat, function() ran = vim.uv.cwd() end))
+    return { ran == feat, _G.first_visit == nil }
+  ]]), { true, true })
+end
+
 T['in a live instance']['switch is blocked while buffers are modified'] = function()
   local result = child.lua_get([[(function()
     local worktrees = require('config.worktrees')

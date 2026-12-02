@@ -20,3 +20,4 @@ so the plugin passes ADR 0004's bar.
 - `make test` sets `CLAUDE_CONFIG_DIR` to a directory inside `.testenv`.
   Each test child starts its own server, and their lock files must not
   appear in the real `~/.claude/ide`.
+- A running Claude follows workspace switches: `config.claude` stops it on `WorkspaceLeave` and restarts it hidden with `--continue` on `WorkspaceEnter` (ADR 0005), through the plugin's terminal API rather than a second terminal of our own.

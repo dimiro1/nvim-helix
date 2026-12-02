@@ -184,6 +184,13 @@ restores the ones for the worktree you're entering — like separate editor
 windows, one per branch. The first visit to a worktree opens the file picker.
 Save your changes first; switching is blocked while buffers are unsaved.
 
+Claude follows the worktree too. If Claude is running when you switch, it
+restarts in the worktree you're entering, picking up the last conversation
+you had there or starting a new one, and waits hidden: `:ClaudeCode` shows
+it. Earlier conversations aren't lost; switching back brings them back. A
+reply Claude is in the middle of writing is cut off, so let it finish before
+you switch.
+
 Worktrunk (`wt`, version 0.83 or newer) is required for worktrees and
 PR review workspaces. Each picker row shows uncommitted line counts and commits
 against the default branch, such as `+12 -3 uncommitted` and `2 ahead of main`.
@@ -229,11 +236,15 @@ unsaved.
 With GitHub CLI (`gh`) installed and authenticated, review a PR as
 uncommitted changes in a separate worktree:
 
+The first time you enter a review, the changed-file picker (`Space g`)
+opens on the PR's changes.
+
 ```vim
 :ReviewPR 123
 :ReviewStack 42
 :ReviewStack 42 125
 :ReviewStackNext
+:ReviewStackPrev
 :ReviewOpen
 :ReviewRefresh
 :ReviewDone
@@ -242,8 +253,9 @@ uncommitted changes in a separate worktree:
 `ReviewStack` takes GitHub's stack number and an optional starting PR number.
 Without a starting PR, it resumes your last position or starts at the first
 open PR. The starting PR must belong to the stack and be open.
-`ReviewStackNext` follows GitHub's stack order, skipping closed and merged
-PRs; at the end it reports that no PRs remain.
+`ReviewStackNext` and `ReviewStackPrev` follow GitHub's stack order in
+either direction, skipping closed and merged PRs; at either end they report
+that no PRs remain and stay where you are.
 `ReviewOpen` opens the current review's PR in your browser using its saved
 GitHub identity. It also follows the current PR as you advance through a stack.
 `ReviewRefresh` fetches the current PR's latest commits and target, then
@@ -264,8 +276,9 @@ creates `~/code/app.review-pr-123`. Sessions and review metadata stay in
 Neovim's state directory.
 
 To pause a review and preserve its files, switch away with `Space W` or exit
-Neovim. Returning restores its session and saved experiments. Advancing with
-`ReviewStackNext` also preserves the previous PR's worktree.
+Neovim. Returning restores its session and saved experiments. Moving with
+`ReviewStackNext` or `ReviewStackPrev` also preserves the PR worktree you
+leave.
 
 `ReviewDone` returns to the original workspace, removes the current PR's
 review worktree and branch through Worktrunk, and clears its saved session.

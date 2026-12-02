@@ -2,7 +2,17 @@
 -- state — buffers, windows, tabs (a Workspace, see CONTEXT.md). Switching
 -- saves the current workspace via :mksession and restores the target's;
 -- first visit opens the file picker.
+--
+-- Integrations follow switches through User autocmds, all with `data`:
+--   WorkspaceSave  { root }      before a session is written; drop anything
+--                                a session cannot restore
+--   WorkspaceLeave { from, to }  before leaving; `from` may no longer exist
+--   WorkspaceEnter { from, to }  after the target's session or first visit
 local M = {}
+
+local function emit(event, data)
+  vim.api.nvim_exec_autocmds('User', { pattern = event, data = data, modeline = false })
+end
 
 ---Return the directory of a named buffer or the process cwd for a nameless buffer.
 ---@param buf? integer Buffer handle. Defaults to the current buffer.
@@ -51,11 +61,10 @@ function M.session_file(root)
   return dir .. '/' .. M.canonical(root):gsub('[/\\:]', '%%') .. '.vim'
 end
 
----Save the current layout for its workspace.
----Close the tree first because Neovim sessions cannot restore its scratch buffers.
+---Save the current layout for its workspace, after `WorkspaceSave` lets integrations drop what a session cannot restore.
 ---@param root string Root of the workspace being saved.
 function M.save_session(root)
-  require('nvim-tree.api').tree.close_in_all_tabs()
+  emit('WorkspaceSave', { root = M.canonical(root) })
   vim.cmd('mksession! ' .. vim.fn.fnameescape(M.session_file(root)))
 end
 
@@ -109,12 +118,11 @@ local function blocked()
   return true
 end
 
--- Leave the current workspace with `leave`, then restore the target's
--- session, or open the file picker on its first visit.
-local function enter(target, leave)
-  -- Reopen the sidebar at the new root if it was visible before leaving.
-  local tree = require('nvim-tree.api').tree
-  local tree_visible = tree.is_visible({ any_tabpage = true })
+-- Leave `from` with `leave`, then restore the target's session, or run
+-- `first_visit` when it has none.
+local function enter(from, target, leave, first_visit)
+  local data = { from = from, to = target }
+  emit('WorkspaceLeave', data)
   leave()
   vim.cmd('silent! %bdelete')
   vim.cmd.cd(vim.fn.fnameescape(target)) -- feeds zoxide, refreshes branch
@@ -123,24 +131,23 @@ local function enter(target, leave)
   if vim.fn.filereadable(session) == 1 then
     vim.cmd('silent! source ' .. vim.fn.fnameescape(session))
   else
-    M.on_first_visit()
+    (first_visit or M.on_first_visit)()
   end
-  if tree_visible then
-    tree.toggle({ path = target, find_file = true, focus = false })
-  end
+  emit('WorkspaceEnter', data)
 end
 
 ---Save the current workspace and restore the target workspace, or open the file picker on its first visit.
 ---@param target string Existing worktree directory.
+---@param first_visit? fun() Runs instead of `on_first_visit` when the target has no saved session.
 ---@return boolean switched True if entered or already current, false if unsaved buffers blocked the switch.
-function M.switch(target)
+function M.switch(target, first_visit)
   target = M.canonical(target)
   local current = M.canonical(M.current_root())
   if target == current then
     return true
   end
   if blocked() then return false end
-  enter(target, function() M.save_session(current) end)
+  enter(current, target, function() M.save_session(current) end, first_visit)
   return true
 end
 
@@ -151,10 +158,7 @@ end
 ---@return boolean entered False if unsaved buffers blocked leaving.
 function M.evacuate(gone, target)
   if blocked() then return false end
-  enter(M.canonical(target), function()
-    require('nvim-tree.api').tree.close_in_all_tabs()
-    M.delete_session(gone)
-  end)
+  enter(M.canonical(gone), M.canonical(target), function() M.delete_session(gone) end)
   return true
 end
 

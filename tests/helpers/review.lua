@@ -120,6 +120,8 @@ function H.setup(base)
   H.old_notify = vim.notify
   vim.notify = H.capture_notice
   require('config.worktrees').on_first_visit = H.first_visit
+  H.review_first_visit = H.review_first_visit or require('config.review').on_first_visit
+  require('config.review').on_first_visit = H.first_visit
   vim.cmd.cd(H.repo)
   H.repo = require('config.worktrees').canonical(H.repo)
   vim.cmd.edit(H.repo .. '/a.txt')

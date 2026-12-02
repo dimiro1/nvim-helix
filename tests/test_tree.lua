@@ -174,4 +174,34 @@ T['switching worktrees keeps an open tree usable at the correct root'] = functio
   end)()]]), true)
 end
 
+
+T['a closed tree stays closed across a switch'] = function()
+  child.lua([[
+    tree_fixture.git('worktree', 'add', '-q', tree_fixture.base .. '/feature', '-b', 'feature')
+    vim.cmd.cd(tree_fixture.root)
+    require('config.worktrees').on_first_visit = function() end
+  ]])
+  eq(child.lua_get([[require('config.worktrees').switch(tree_fixture.base .. '/feature')]]), true)
+  eq(child.lua_get([[require('nvim-tree.api').tree.is_visible({ any_tabpage = true })]]), false)
+end
+
+T['a saved session never contains the tree'] = function()
+  child.lua([[vim.cmd.cd(tree_fixture.root)]])
+  open_tree()
+  child.lua([[require('config.worktrees').save_session(tree_fixture.root)]])
+  eq(child.lua_get([[table.concat(vim.fn.readfile(require('config.worktrees').session_file(tree_fixture.root)), '\n'):find('NvimTree', 1, true) == nil]]), true)
+end
+
+T['leaving a removed worktree reopens the tree at the target'] = function()
+  child.lua([[
+    tree_fixture.git('worktree', 'add', '-q', tree_fixture.base .. '/feature', '-b', 'feature')
+    require('config.worktrees').on_first_visit = function() end
+    vim.cmd.cd(tree_fixture.base .. '/feature')
+  ]])
+  open_tree()
+  eq(child.lua_get([[require('config.worktrees').evacuate(tree_fixture.base .. '/feature', tree_fixture.root)]]), true)
+  wait_for([[require('nvim-tree.api').tree.is_visible()]])
+  eq(child.lua_get([[require('nvim-tree.api').tree.get_nodes().absolute_path == tree_fixture.root]]), true)
+end
+
 return T

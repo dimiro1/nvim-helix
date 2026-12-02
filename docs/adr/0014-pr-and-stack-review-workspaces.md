@@ -46,8 +46,9 @@ Ordinary workspace switches into an existing review also update its resume
 point. `VimLeavePre` saves the active review session. Session files preserve
 layout and file identities, not unsaved buffer contents.
 
-`ReviewStackNext` advances, reporting completion without leaving the last PR.
-It preserves earlier review worktrees. `ReviewDone` restores the original
+`ReviewStackNext` and `ReviewStackPrev` step through the stack's open PRs,
+reporting the end or start without leaving the current PR. Both preserve the
+review worktree they leave. `ReviewDone` restores the original
 workspace, then removes only the current review through `wt remove` with
 foreground removal, dirty-worktree removal, and review-branch deletion. The
 current saved session and metadata are cleared only after successful removal.

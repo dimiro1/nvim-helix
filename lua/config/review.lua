@@ -151,6 +151,24 @@ function M.starting_pr(entries, requested, saved)
   end
 end
 
+---Find the nearest open PR before or after the current one, in stack order.
+---@param entries { number: integer, state: string }[] Stack entries from `order_entries`.
+---@param current integer PR being reviewed.
+---@param step 1|-1 1 for the next PR, -1 for the previous one.
+---@return integer? number Nil when no open PR remains in that direction.
+function M.adjacent_pr(entries, current, step)
+  local at
+  for i, pr in ipairs(entries) do
+    if pr.number == current then at = i; break end
+  end
+  check(at, 'current PR no longer belongs to this stack; choose a starting PR')
+  local i = at + step
+  while entries[i] do
+    if entries[i].state == 'OPEN' then return entries[i].number end
+    i = i + step
+  end
+end
+
 local function repository(data, root)
   if data.github then return data.github end
   local remote = git(root, 'remote', 'get-url', 'origin')
@@ -303,11 +321,15 @@ local function origin(data, root)
   return current and current.context and current.context.return_root or root
 end
 
+---Run on the first entry into a review workspace. The PR's changes are the
+---worktree's uncommitted changes, so the changed-file picker lists them.
+function M.on_first_visit() require('config.pickers').changed_files() end
+
 local function enter(data, root, number, stack_number)
   local return_root = origin(data, root)
   local review = prepare(data, root, number)
   unchanged(root)
-  check(workspaces.switch(review.path), 'could not enter review workspace')
+  check(workspaces.switch(review.path, function() M.on_first_visit() end), 'could not enter review workspace')
   review.context = { return_root = return_root, stack = stack_number }
   if stack_number then data.stacks[tostring(stack_number)] = { current_pr = number } end
   save(data)
@@ -343,21 +365,19 @@ function M.review_stack(number, from)
   end)
 end
 
-function M.stack_next()
+local function stack_step(step, edge)
   task(function(data, root)
     local current = at_root(data, root)
     local number = current and current.context and current.context.stack
     check(number, 'this workspace is not a stack review')
-    local entries = stack(data, root, number)
-    local found = false
-    for _, pr in ipairs(entries) do
-      if found and pr.state == 'OPEN' then return enter(data, root, pr.number, number) end
-      if pr.number == current.number then found = true end
-    end
-    check(found, 'current PR no longer belongs to this stack; choose a starting PR')
-    vim.notify('end of review stack', vim.log.levels.INFO)
+    local pr = M.adjacent_pr(stack(data, root, number), current.number, step)
+    if pr then return enter(data, root, pr, number) end
+    vim.notify(edge, vim.log.levels.INFO)
   end)
 end
+
+function M.stack_next() stack_step(1, 'end of review stack') end
+function M.stack_prev() stack_step(-1, 'start of review stack') end
 
 local function refresh_files(data, root, current, snapshot)
   unchanged(root)
@@ -529,6 +549,8 @@ function M.setup()
   end, { nargs = '+', desc = 'Review a GitHub stack, optionally starting at a PR' })
   vim.api.nvim_create_user_command('ReviewStackNext', M.stack_next,
     { desc = 'Save this review and open the next open PR in its stack' })
+  vim.api.nvim_create_user_command('ReviewStackPrev', M.stack_prev,
+    { desc = 'Save this review and open the previous open PR in its stack' })
   vim.api.nvim_create_user_command('ReviewOpen', M.open,
     { desc = 'Open the current review pull request in the browser' })
   vim.api.nvim_create_user_command('ReviewRefresh', M.refresh,
