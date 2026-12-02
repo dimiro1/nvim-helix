@@ -108,9 +108,18 @@ T['terminal hues pass AA on the canvas and stay apart from each other'] = functi
     for i = 0, 15 do out[#out + 1] = vim.g['terminal_color_' .. i] end
     return out
   end)()]])
-  local row = { p.faint, p.term_red, p.term_green, p.term_yellow, p.term_blue, p.term_magenta,
-    p.term_cyan, p.strong }
-  eq(colors, vim.list_extend(vim.deepcopy(row), row))
+  local hues = { p.term_red, p.term_green, p.term_yellow, p.term_blue, p.term_magenta, p.term_cyan }
+  eq(colors, vim.list_extend(vim.list_extend(vim.list_extend({ p.panel }, hues), { p.text, p.comment }),
+    vim.list_extend(vim.deepcopy(hues), { p.strong })))
+  -- dim text (bright black) and both whites are read as text
+  for _, i in ipairs({ 8, 7, 15 }) do
+    eq(ratio(colors[i + 1], p.canvas) >= 4.5, true, 'ANSI ' .. i)
+  end
+end
+
+T['the committed Ghostty theme matches the palette'] = function()
+  eq(child.lua_get([[table.concat(require('config.redshift').ghostty(require('config.redshift').palette), '\n')]]),
+    table.concat(vim.fn.readfile('extras/ghostty/redshift'), '\n'))
 end
 
 T['changed-word tints are never brighter than the panel'] = function()

@@ -1,0 +1,23 @@
+# Redshift: generated from lua/config/redshift.lua by `make extras`.
+background = #1e202e
+foreground = #c6cbd0
+cursor-color = #d80032
+cursor-text = #edf2f4
+selection-background = #3f1a2f
+selection-foreground = #edf2f4
+palette = 0=#2b2d42
+palette = 1=#f46677
+palette = 2=#61c059
+palette = 3=#eca351
+palette = 4=#5a84e7
+palette = 5=#f65daa
+palette = 6=#72cabf
+palette = 7=#c6cbd0
+palette = 8=#8d99ae
+palette = 9=#f46677
+palette = 10=#61c059
+palette = 11=#eca351
+palette = 12=#5a84e7
+palette = 13=#f65daa
+palette = 14=#72cabf
+palette = 15=#edf2f4

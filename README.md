@@ -385,6 +385,12 @@ current search match. Every color used for code or status text meets the
 WCAG AA contrast minimum; line numbers, punctuation, and indent guides stay
 faint on purpose.
 
+The same colors are available for the terminal around Neovim:
+`extras/ghostty/redshift` is a theme file for Ghostty or Rex (Rex: **Import
+Theme File** in the command palette). With it in place, choose **Dark mode
+(ANSI colors only)** in Claude Code's `/theme`, and Claude Code draws in
+Redshift's colors too.
+
 Protesilaos Stavrou's Emacs themes are installed too
 ([license](docs/modus-LICENSE)) — switch with `:colorscheme`:
 

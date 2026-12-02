@@ -12,7 +12,7 @@ export _ZO_DATA_DIR := $(XDG)/zoxide
 # isolated state dir: workspace sessions from tests stay out of ~/.local/state
 export XDG_STATE_HOME := $(XDG)/state
 
-.PHONY: bootstrap test test-review-live run check palettes clean
+.PHONY: bootstrap test test-review-live run check palettes extras clean
 
 $(XDG)/config/nvim:
 	mkdir -p $(XDG)/config $(XDG)/zoxide
@@ -49,6 +49,11 @@ check: $(XDG)/config/nvim
 # Regenerate the Modus/Standard palettes from fresh upstream clones. The
 # script reads the Elisp as data; nothing from the clones is executed.
 UPSTREAM := $(XDG)/upstream
+# Terminal themes generated from local colorschemes.
+extras:
+	mkdir -p extras/ghostty
+	nvim --clean --headless "+set rtp^=." "+lua vim.fn.writefile(require('config.redshift').ghostty(require('config.redshift').palette), 'extras/ghostty/redshift')" +qa
+
 palettes:
 	rm -rf $(UPSTREAM) && mkdir -p $(UPSTREAM)
 	git clone -q --depth 1 https://github.com/protesilaos/modus-themes $(UPSTREAM)/modus-themes

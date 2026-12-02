@@ -316,14 +316,35 @@ function M.highlights(p)
   return groups
 end
 
--- Terminal buffers take the palette's ANSI hues, zero-based as Neovim
--- indexes them; the bright row repeats the normal one.
+-- The 16 ANSI colors, in order, for Neovim's terminal buffers and the
+-- terminal emulator theme alike. Black is a surface, as programs mostly draw
+-- backgrounds with it; bright black is the readable dim text.
 function M.terminal(p)
-  local normal = {
-    p.faint, p.term_red, p.term_green, p.term_yellow,
-    p.term_blue, p.term_magenta, p.term_cyan, p.strong,
+  local hues = { p.term_red, p.term_green, p.term_yellow, p.term_blue, p.term_magenta, p.term_cyan }
+  local normal = vim.list_extend({ p.panel }, hues)
+  local bright = vim.list_extend({ p.comment }, hues)
+  table.insert(normal, p.text)
+  table.insert(bright, p.strong)
+  return vim.list_extend(normal, bright)
+end
+
+---Render the palette as a Ghostty theme file, which Ghostty and Rex import.
+---@param p table Palette.
+---@return string[] lines
+function M.ghostty(p)
+  local lines = {
+    '# Redshift: generated from lua/config/redshift.lua by `make extras`.',
+    'background = ' .. p.canvas,
+    'foreground = ' .. p.text,
+    'cursor-color = ' .. p.fill,
+    'cursor-text = ' .. p.fill_ink,
+    'selection-background = ' .. p.selection,
+    'selection-foreground = ' .. p.strong,
   }
-  return vim.list_extend(vim.deepcopy(normal), normal)
+  for i, color in ipairs(M.terminal(p)) do
+    lines[#lines + 1] = ('palette = %d=%s'):format(i - 1, color)
+  end
+  return lines
 end
 
 function M.apply()
