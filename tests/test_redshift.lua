@@ -122,6 +122,220 @@ T['the committed Ghostty theme matches the palette'] = function()
     table.concat(vim.fn.readfile('extras/ghostty/redshift'), '\n'))
 end
 
+T['every committed export matches the palette'] = function()
+  local exports = child.lua_get([[(function()
+    local redshift = require('config.redshift')
+    local out = {}
+    for path, render in pairs(redshift.extras) do
+      out[path] = table.concat(render(redshift.palette), '\n')
+    end
+    return out
+  end)()]])
+  eq(vim.tbl_keys(exports), vim.tbl_keys({
+    ['extras/ghostty/redshift'] = true,
+    ['extras/zed/redshift.json'] = true,
+    ['extras/sublime/Redshift.sublime-color-scheme'] = true,
+  }))
+  for path, rendered in pairs(exports) do
+    eq(rendered, table.concat(vim.fn.readfile(path), '\n'), path)
+  end
+end
+
+T['make install-extras copies every export where its program looks'] = function()
+  local root = vim.fn.tempname()
+  local dirs = {
+    GHOSTTY_THEMES = root .. '/ghostty/themes',
+    ZED_THEMES = root .. '/zed/themes',
+    SUBLIME_USER = root .. '/Sublime Text/Packages/User',
+  }
+  local cmd = { 'make', '-s', 'install-extras' }
+  for name, dir in pairs(dirs) do
+    cmd[#cmd + 1] = name .. '=' .. dir
+  end
+  local result = vim.system(cmd, { text = true }):wait()
+  eq({ result.code, result.stderr }, { 0, '' })
+  for source, target in pairs({
+    ['extras/ghostty/redshift'] = dirs.GHOSTTY_THEMES .. '/redshift',
+    ['extras/zed/redshift.json'] = dirs.ZED_THEMES .. '/redshift.json',
+    ['extras/sublime/Redshift.sublime-color-scheme'] = dirs.SUBLIME_USER .. '/Redshift.sublime-color-scheme',
+  }) do
+    eq(vim.fn.readfile(target), vim.fn.readfile(source), target)
+  end
+  vim.fn.delete(root, 'rf')
+end
+
+local function zed_theme()
+  local family = vim.json.decode(table.concat(vim.fn.readfile('extras/zed/redshift.json'), '\n'))
+  return family, family.themes[1].style
+end
+
+local function sublime_scheme()
+  return vim.json.decode(table.concat(vim.fn.readfile('extras/sublime/Redshift.sublime-color-scheme'), '\n'))
+end
+
+T['the Zed theme is one dark Redshift theme on the canvas'] = function()
+  local p = palette()
+  local family, style = zed_theme()
+  eq({ family.name, #family.themes, family.themes[1].name, family.themes[1].appearance },
+    { 'Redshift', 1, 'Redshift', 'dark' })
+  eq({
+    editor = { style['editor.background'], style['editor.foreground'] },
+    gutter = style['editor.gutter.background'],
+    active_line = style['editor.active_line.background'],
+    numbers = { style['editor.line_number'], style['editor.active_line_number'] },
+    bars = { style['status_bar.background'], style['title_bar.background'], style['tab_bar.background'] },
+    tabs = { style['tab.active_background'], style['tab.inactive_background'] },
+    popups = style['elevated_surface.background'],
+    player = style.players[1],
+    matches = { style['search.match_background'], style['search.active_match_background'] },
+    references = style['editor.document_highlight.read_background'],
+    guides = { style['editor.indent_guide'], style['editor.indent_guide_active'] },
+    text = { style.text, style['text.muted'], style['text.accent'] },
+    diagnostics = { style.error, style.warning, style.info, style.hint },
+    gutter_diff = { style['version_control.added'], style['version_control.modified'],
+      style['version_control.deleted'] },
+    insert_badge = { style['vim.insert.background'], style['vim.insert.foreground'] },
+    normal_badge = { style['vim.helix_normal.background'], style['vim.helix_normal.foreground'] },
+  }, {
+    editor = { p.canvas, p.text },
+    gutter = p.canvas,
+    active_line = p.cursorline,
+    numbers = { p.faint, p.strong },
+    bars = { p.panel, p.panel, p.panel },
+    tabs = { p.canvas, p.panel },
+    popups = p.panel,
+    player = { cursor = p.fill, background = p.fill, selection = p.selection },
+    matches = { p.selection, p.changed_text },
+    references = p.panel,
+    guides = { p.guide, p.faint },
+    text = { p.text, p.comment, p.keyword },
+    diagnostics = { p.error, p.warning, p.info, p.info },
+    gutter_diff = { p.data, p.warning, p.error },
+    insert_badge = { p.keyword, p.canvas },
+    normal_badge = { p.strong, p.canvas },
+  })
+end
+
+T['the Zed terminal uses the shared 16-color mapping'] = function()
+  local _, style = zed_theme()
+  local colors = {}
+  for _, prefix in ipairs({ '', 'bright_' }) do
+    for _, name in ipairs({ 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white' }) do
+      colors[#colors + 1] = style['terminal.ansi.' .. prefix .. name]
+    end
+  end
+  eq(colors, child.lua_get([[require('config.redshift').terminal(require('config.redshift').palette)]]))
+  local p = palette()
+  eq({ style['terminal.background'], style['terminal.foreground'], style['terminal.bright_foreground'] },
+    { p.canvas, p.text, p.strong })
+end
+
+T['Zed syntax separates definitions, calls, keywords, and data'] = function()
+  local p = palette()
+  local _, style = zed_theme()
+  local function color(key) return style.syntax[key].color end
+  eq({
+    keyword = color('keyword'), operator = color('operator'), tag = color('tag'),
+    string = color('string'), number = color('number'), escape = color('string.escape'),
+    definition = color('function.definition'), method_definition = color('function.method.definition'),
+    call = color('function'), method_call = color('function.method'), type = color('type'),
+    variable = color('variable'), punctuation = color('punctuation.bracket'),
+    list = color('punctuation.list_marker'), comment = color('comment'), hint = color('hint'),
+  }, {
+    keyword = p.keyword, operator = p.keyword, tag = p.keyword,
+    string = p.data, number = p.data, escape = p.keyword,
+    definition = p.strong, method_definition = p.strong,
+    call = p.text, method_call = p.text, type = p.strong,
+    variable = p.text, punctuation = p.dim,
+    list = p.keyword, comment = p.comment, hint = p.faint,
+  })
+  eq({ style.syntax.title.font_weight, style.syntax['emphasis.strong'].font_weight, style.syntax.emphasis.font_style },
+    { 700, 700, 'italic' })
+end
+
+T['the Sublime scheme carries the palette as variables'] = function()
+  local p = palette()
+  local scheme = sublime_scheme()
+  eq({ scheme.name, scheme.variables }, { 'Redshift', p })
+  eq({
+    background = scheme.globals.background,
+    foreground = scheme.globals.foreground,
+    caret = scheme.globals.caret,
+    line_highlight = scheme.globals.line_highlight,
+    selection = scheme.globals.selection,
+    gutter = { scheme.globals.gutter_foreground, scheme.globals.gutter_foreground_highlight },
+    find = { scheme.globals.find_highlight, scheme.globals.find_highlight_foreground },
+    diff = { scheme.globals.line_diff_added, scheme.globals.line_diff_modified, scheme.globals.line_diff_deleted },
+    guides = { scheme.globals.guide, scheme.globals.active_guide },
+  }, {
+    background = 'var(canvas)',
+    foreground = 'var(text)',
+    caret = 'var(fill)',
+    line_highlight = 'var(cursorline)',
+    selection = 'var(selection)',
+    gutter = { 'var(faint)', 'var(strong)' },
+    find = { 'var(fill)', 'var(fill_ink)' },
+    diff = { 'var(data)', 'var(warning)', 'var(error)' },
+    guides = { 'var(guide)', 'var(faint)' },
+  })
+end
+
+T['Sublime scopes land on the matching roles'] = function()
+  local scheme = sublime_scheme()
+  local by_scope = {}
+  for _, rule in ipairs(scheme.rules) do
+    for scope in vim.gsplit(rule.scope, ',%s*') do
+      eq(by_scope[scope], nil, 'duplicate scope ' .. scope)
+      by_scope[scope] = rule
+    end
+  end
+  local function fg(scope) return by_scope[scope].foreground end
+  eq({
+    comment = fg('comment'), string = fg('string'), escape = fg('constant.character.escape'),
+    number = fg('constant'), keyword = fg('keyword'), operator = fg('keyword.operator'),
+    builtin_type = fg('storage.type'), type = fg('entity.name.type'), definition = fg('entity.name.function'),
+    call = fg('variable.function'), variable = fg('variable'), punctuation = fg('punctuation'),
+    quote_marks = fg('punctuation.definition.string'), tag = fg('entity.name.tag'),
+    inserted = fg('markup.inserted'), deleted = fg('markup.deleted'), invalid = fg('invalid'),
+    lsp_error = fg('region.redish'), lsp_warning = fg('region.yellowish'),
+  }, {
+    comment = 'var(comment)', string = 'var(data)', escape = 'var(keyword)',
+    number = 'var(data)', keyword = 'var(keyword)', operator = 'var(keyword)',
+    builtin_type = 'var(strong)', type = 'var(strong)', definition = 'var(strong)',
+    call = 'var(text)', variable = 'var(text)', punctuation = 'var(dim)',
+    quote_marks = 'var(data)', tag = 'var(keyword)',
+    inserted = 'var(data)', deleted = 'var(error)', invalid = 'var(error)',
+    lsp_error = 'var(term_red)', lsp_warning = 'var(term_yellow)',
+  })
+  eq({ by_scope['diff.inserted'].background, by_scope['diff.inserted.char'].background,
+    by_scope['diff.deleted'].background, by_scope['diff.deleted.char'].background },
+    { 'var(added)', 'var(added_text)', 'var(removed)', 'var(removed_text)' })
+  eq({ by_scope['markup.heading'].font_style, by_scope['markup.bold'].font_style },
+    { 'bold', 'bold' })
+end
+
+T['exports draw only palette colors'] = function()
+  local p, stray = palette(), {}
+  local known = { ['#00000000'] = true }
+  for _, color in pairs(p) do known[color] = true end
+  local function walk(value, path)
+    if type(value) == 'table' then
+      for k, v in pairs(value) do walk(v, path .. '.' .. k) end
+    elseif type(value) == 'string' then
+      local role = value:match('^var%((.+)%)$')
+      if (value:match('^#') and not known[value]) or (role and not p[role]) then
+        table.insert(stray, path .. ' ' .. value)
+      end
+    end
+  end
+  local _, style = zed_theme()
+  walk(style, 'zed')
+  local scheme = sublime_scheme()
+  walk(scheme.globals, 'sublime.globals')
+  walk(scheme.rules, 'sublime.rules')
+  eq(stray, {})
+end
+
 T['changed-word tints are never brighter than the panel'] = function()
   local p = palette()
   for _, tint in ipairs({ 'added_text', 'changed_text', 'removed_text' }) do
@@ -147,6 +361,8 @@ T['the builder reads only palette entries the palette defines'] = function()
     })
     redshift.highlights(strict)
     redshift.terminal(strict)
+    redshift.ghostty(strict)
+    redshift.zed(strict)
     return problems
   end)()]]), {})
 end

@@ -1,0 +1,260 @@
+{
+  "author": "Claudemiro A F Neto",
+  "globals": {
+    "accent": "var(keyword)",
+    "active_guide": "var(faint)",
+    "background": "var(canvas)",
+    "block_caret": "var(fill)",
+    "bracket_contents_foreground": "var(strong)",
+    "bracket_contents_options": "underline",
+    "brackets_foreground": "var(strong)",
+    "brackets_options": "foreground bold",
+    "caret": "var(fill)",
+    "find_highlight": "var(fill)",
+    "find_highlight_foreground": "var(fill_ink)",
+    "fold_marker": "var(comment)",
+    "foreground": "var(text)",
+    "guide": "var(guide)",
+    "gutter": "var(canvas)",
+    "gutter_foreground": "var(faint)",
+    "gutter_foreground_highlight": "var(strong)",
+    "highlight": "var(strong)",
+    "inactive_selection": "var(panel)",
+    "invisibles": "var(faint)",
+    "line_diff_added": "var(data)",
+    "line_diff_deleted": "var(error)",
+    "line_diff_modified": "var(warning)",
+    "line_highlight": "var(cursorline)",
+    "minimap_border": "var(faint)",
+    "misspelling": "var(error)",
+    "rulers": "var(guide)",
+    "selection": "var(selection)",
+    "selection_border": "var(selection)",
+    "stack_guide": "var(guide)",
+    "tags_foreground": "var(strong)",
+    "tags_options": "foreground bold"
+  },
+  "name": "Redshift",
+  "rules": [
+    {
+      "foreground": "var(comment)",
+      "name": "Comment",
+      "scope": "comment, punctuation.definition.comment"
+    },
+    {
+      "foreground": "var(data)",
+      "name": "String",
+      "scope": "string, punctuation.definition.string"
+    },
+    {
+      "foreground": "var(keyword)",
+      "name": "Escape",
+      "scope": "constant.character.escape, constant.other.placeholder"
+    },
+    {
+      "foreground": "var(data)",
+      "name": "Constant",
+      "scope": "constant, support.constant, entity.name.constant, variable.other.constant"
+    },
+    {
+      "foreground": "var(keyword)",
+      "name": "Keyword",
+      "scope": "keyword, storage.modifier, keyword.declaration, keyword.operator.word"
+    },
+    {
+      "foreground": "var(keyword)",
+      "name": "Operator",
+      "scope": "keyword.operator"
+    },
+    {
+      "foreground": "var(keyword)",
+      "name": "Preprocessor",
+      "scope": "meta.preprocessor, keyword.directive"
+    },
+    {
+      "foreground": "var(strong)",
+      "name": "Type",
+      "scope": "storage.type, support.type, support.class, entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, entity.name.union, entity.name.interface, entity.name.trait, entity.other.inherited-class"
+    },
+    {
+      "foreground": "var(strong)",
+      "name": "Definition",
+      "scope": "entity.name.function, entity.name.label, entity.name.section"
+    },
+    {
+      "foreground": "var(text)",
+      "name": "Call",
+      "scope": "variable.function, support.function, meta.function-call"
+    },
+    {
+      "foreground": "var(text)",
+      "name": "Variable",
+      "scope": "variable, variable.parameter, variable.language, variable.other.member, entity.name.namespace, entity.other.attribute-name, meta.attribute"
+    },
+    {
+      "foreground": "var(dim)",
+      "name": "Punctuation",
+      "scope": "punctuation, meta.brackets"
+    },
+    {
+      "foreground": "var(keyword)",
+      "name": "Tag",
+      "scope": "entity.name.tag"
+    },
+    {
+      "font_style": "bold",
+      "foreground": "var(strong)",
+      "name": "Heading",
+      "scope": "markup.heading, markup.heading punctuation.definition.heading"
+    },
+    {
+      "font_style": "bold",
+      "name": "Bold",
+      "scope": "markup.bold"
+    },
+    {
+      "font_style": "italic",
+      "name": "Italic",
+      "scope": "markup.italic"
+    },
+    {
+      "font_style": "underline",
+      "name": "Underline",
+      "scope": "markup.underline, markup.underline.link"
+    },
+    {
+      "foreground": "var(comment)",
+      "name": "Quote",
+      "scope": "markup.quote"
+    },
+    {
+      "foreground": "var(data)",
+      "name": "Raw",
+      "scope": "markup.raw"
+    },
+    {
+      "foreground": "var(keyword)",
+      "name": "List marker",
+      "scope": "markup.list punctuation.definition.list_item"
+    },
+    {
+      "foreground": "var(data)",
+      "name": "Inserted",
+      "scope": "markup.inserted"
+    },
+    {
+      "foreground": "var(warning)",
+      "name": "Changed",
+      "scope": "markup.changed"
+    },
+    {
+      "foreground": "var(error)",
+      "name": "Deleted",
+      "scope": "markup.deleted"
+    },
+    {
+      "foreground": "var(comment)",
+      "name": "Diff header",
+      "scope": "meta.diff.header, meta.diff.range"
+    },
+    {
+      "font_style": "bold",
+      "foreground": "var(strong)",
+      "name": "Diff file",
+      "scope": "meta.diff.header.from-file, meta.diff.header.to-file"
+    },
+    {
+      "foreground": "var(error)",
+      "name": "Invalid",
+      "scope": "invalid"
+    },
+    {
+      "foreground": "var(warning)",
+      "name": "Deprecated",
+      "scope": "invalid.deprecated"
+    },
+    {
+      "background": "var(added)",
+      "name": "Diff added line",
+      "scope": "diff.inserted"
+    },
+    {
+      "background": "var(added_text)",
+      "name": "Diff added word",
+      "scope": "diff.inserted.char"
+    },
+    {
+      "background": "var(removed)",
+      "name": "Diff deleted line",
+      "scope": "diff.deleted"
+    },
+    {
+      "background": "var(removed_text)",
+      "name": "Diff deleted word",
+      "scope": "diff.deleted.char"
+    },
+    {
+      "foreground": "var(term_red)",
+      "scope": "region.redish"
+    },
+    {
+      "foreground": "var(warning)",
+      "scope": "region.orangish"
+    },
+    {
+      "foreground": "var(term_yellow)",
+      "scope": "region.yellowish"
+    },
+    {
+      "foreground": "var(term_green)",
+      "scope": "region.greenish"
+    },
+    {
+      "foreground": "var(term_cyan)",
+      "scope": "region.cyanish"
+    },
+    {
+      "foreground": "var(term_blue)",
+      "scope": "region.bluish"
+    },
+    {
+      "foreground": "var(term_magenta)",
+      "scope": "region.purplish"
+    },
+    {
+      "foreground": "var(term_magenta)",
+      "scope": "region.pinkish"
+    }
+  ],
+  "variables": {
+    "added": "#262f3b",
+    "added_text": "#1f3133",
+    "canvas": "#1e202e",
+    "changed": "#2e2a31",
+    "changed_text": "#3a2b1d",
+    "comment": "#8d99ae",
+    "cursorline": "#252738",
+    "data": "#72cabf",
+    "dim": "#7c808d",
+    "error": "#f46677",
+    "faint": "#5a5c6d",
+    "fill": "#d80032",
+    "fill_ink": "#edf2f4",
+    "guide": "#3e4154",
+    "info": "#72cabf",
+    "keyword": "#f46677",
+    "panel": "#2b2d42",
+    "removed": "#392030",
+    "removed_text": "#47242c",
+    "selection": "#3f1a2f",
+    "strong": "#edf2f4",
+    "term_blue": "#5a84e7",
+    "term_cyan": "#72cabf",
+    "term_green": "#61c059",
+    "term_magenta": "#f65daa",
+    "term_red": "#f46677",
+    "term_yellow": "#eca351",
+    "text": "#c6cbd0",
+    "warning": "#eca351"
+  }
+}

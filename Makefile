@@ -1,6 +1,8 @@
 # Tests and local runs use an isolated XDG_CONFIG_HOME whose nvim/ entry is a
 # symlink to this repo: nvim then treats the repo as its config dir, and the
 # committed vim.pack lockfile (nvim-pack-lock.json) is written in-repo.
+# Read before the isolated XDG_CONFIG_HOME below replaces it.
+USER_CONFIG := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)
 XDG := $(CURDIR)/.testenv
 export XDG_CONFIG_HOME := $(XDG)/config
 # isolated data dir: vim.pack installs plugins here, so the committed
@@ -12,7 +14,7 @@ export _ZO_DATA_DIR := $(XDG)/zoxide
 # isolated state dir: workspace sessions from tests stay out of ~/.local/state
 export XDG_STATE_HOME := $(XDG)/state
 
-.PHONY: bootstrap test test-review-live run check palettes extras clean
+.PHONY: bootstrap test test-review-live run check palettes extras install-extras clean
 
 $(XDG)/config/nvim:
 	mkdir -p $(XDG)/config $(XDG)/zoxide
@@ -51,8 +53,21 @@ check: $(XDG)/config/nvim
 UPSTREAM := $(XDG)/upstream
 # Terminal themes generated from local colorschemes.
 extras:
-	mkdir -p extras/ghostty
-	nvim --clean --headless "+set rtp^=." "+lua vim.fn.writefile(require('config.redshift').ghostty(require('config.redshift').palette), 'extras/ghostty/redshift')" +qa
+	nvim --clean --headless "+set rtp^=." "+lua local r = require('config.redshift'); for path, render in pairs(r.extras) do vim.fn.mkdir(vim.fs.dirname(path), 'p'); vim.fn.writefile(render(r.palette), path) end" +qa
+
+# Copy the committed themes to where each program looks for them.
+GHOSTTY_THEMES ?= $(USER_CONFIG)/ghostty/themes
+ZED_THEMES ?= $(USER_CONFIG)/zed/themes
+ifeq ($(shell uname),Darwin)
+SUBLIME_USER ?= $(HOME)/Library/Application Support/Sublime Text/Packages/User
+else
+SUBLIME_USER ?= $(USER_CONFIG)/sublime-text/Packages/User
+endif
+install-extras:
+	install -d "$(GHOSTTY_THEMES)" "$(ZED_THEMES)" "$(SUBLIME_USER)"
+	install -m 644 extras/ghostty/redshift "$(GHOSTTY_THEMES)/redshift"
+	install -m 644 extras/zed/redshift.json "$(ZED_THEMES)/redshift.json"
+	install -m 644 extras/sublime/Redshift.sublime-color-scheme "$(SUBLIME_USER)/Redshift.sublime-color-scheme"
 
 palettes:
 	rm -rf $(UPSTREAM) && mkdir -p $(UPSTREAM)

@@ -385,11 +385,19 @@ current search match. Every color used for code or status text meets the
 WCAG AA contrast minimum; line numbers, punctuation, and indent guides stay
 faint on purpose.
 
-The same colors are available for the terminal around Neovim:
-`extras/ghostty/redshift` is a theme file for Ghostty or Rex (Rex: **Import
-Theme File** in the command palette). With it in place, choose **Dark mode
-(ANSI colors only)** in Claude Code's `/theme`, and Claude Code draws in
-Redshift's colors too.
+The same colors are available outside Neovim, in `extras/`. `make
+install-extras` copies all of them into place; to install one by hand:
+
+- **Ghostty or Rex**: copy `extras/ghostty/redshift` into
+  `~/.config/ghostty/themes/` and set `theme = redshift`, or in Rex run
+  **Import Theme File** from the command palette. With it in place, choose
+  **Dark mode (ANSI colors only)** in Claude Code's `/theme`, and Claude
+  Code draws in Redshift's colors too.
+- **Zed**: copy `extras/zed/redshift.json` into `~/.config/zed/themes/` and
+  pick **Redshift** in the theme selector.
+- **Sublime Text 4**: copy `extras/sublime/Redshift.sublime-color-scheme`
+  into the `Packages/User` folder and pick **Redshift** with **UI: Select
+  Color Scheme**.
 
 Protesilaos Stavrou's Emacs themes are installed too
 ([license](docs/modus-LICENSE)) — switch with `:colorscheme`:
