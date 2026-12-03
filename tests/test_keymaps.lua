@@ -94,8 +94,46 @@ T['flash leaves the f/t/F/T and / search grammar stock'] = function()
   end
 end
 
-T['space-w aliases window mode'] = function()
-  eq(child.lua_get([[vim.fn.maparg('<Leader>w', 'n')]]), '<C-W>')
+T['space-w opens the window infobox, not a remap to a bare <C-w>'] = function()
+  eq(child.lua_get([[(function()
+    local map = vim.fn.maparg('<Leader>w', 'n', false, true)
+    return { rhs = map.rhs, callback = type(map.callback), remap = map.noremap == 0 }
+  end)()]]), { callback = 'function', remap = false })
+  eq(child.lua_get([[vim.fn.maparg('<Leader>w', 'n', false, true).desc]]), 'Window mode')
+end
+
+T['space-w shows the window infobox even when typed quickly'] = function()
+  -- Space and w arrive together, well inside 'timeoutlen': the case where a
+  -- plain remap left a pending ^W and no infobox.
+  child.lua([[
+    vim.defer_fn(function()
+      local text = {}
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local buf = vim.api.nvim_win_get_buf(win)
+        if vim.bo[buf].filetype == 'wk' then
+          vim.list_extend(text, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+        end
+      end
+      _G.infobox_text = table.concat(text, '\n')
+      vim.api.nvim_input('<Esc>')
+    end, 600)
+  ]])
+  child.type_keys('<Space>w')
+  local captured = vim.wait(2000, function()
+    return not child.is_blocked() and child.lua_get([[_G.infobox_text ~= nil]])
+  end)
+  eq(captured, true)
+  local text = child.lua_get([[_G.infobox_text]])
+  eq(text:find('Zoom window', 1, true) ~= nil, true)
+  eq(text:find('Move vertical separator left', 1, true) ~= nil, true)
+end
+
+T['space-w runs native window commands'] = function()
+  child.lua([[vim.cmd.edit('init.lua')]])
+  child.type_keys('<Space>w', 'v')
+  eq(#child.api.nvim_tabpage_list_wins(0), 2)
+  child.type_keys('<Space>w', 'o')
+  eq(#child.api.nvim_tabpage_list_wins(0), 1)
 end
 
 T['width resize command follows the key as a separator arrow'] = function()
@@ -189,6 +227,13 @@ T['space-w resizes through the same separator-arrow mapping'] = function()
   child.cmd('wincmd l')
   child.type_keys('<Space>', 'w', '<')
   eq(left_width(), 49)
+end
+
+T['space-w passes a count through'] = function()
+  split_side_by_side()
+  child.cmd('wincmd l')
+  child.type_keys('5', '<Space>w', '<')
+  eq(left_width(), 45)
 end
 
 T['cmdline Ctrl-N and Ctrl-P select from the auto-opened menu'] = function()

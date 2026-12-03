@@ -158,8 +158,19 @@ M.specs = {
     'Toggle floating terminal',
   },
   { 't', '<Esc><Esc>', '<C-\\><C-n>', 'Leave terminal mode' },
-  -- remap so which-key's <C-w> trigger shows the window infobox
-  { 'n', '<Leader>w', '<C-w>', 'Window mode', remap = true },
+  -- Opens the <C-w> infobox directly rather than remapping to <C-w>: when
+  -- which-key's Space infobox runs a mapping typed within 'timeoutlen', it
+  -- feeds the keys with its triggers suspended, leaving a bare pending ^W
+  -- (no infobox, and the next key races Vim's own timeout). Keys the infobox
+  -- doesn't list are still fed on as <C-w>{key}.
+  {
+    'n',
+    '<Leader>w',
+    function()
+      require('which-key').show({ keys = '<C-w>' })
+    end,
+    'Window mode',
+  },
   { 'n', '<C-w><', resize_width('<'), 'Move vertical separator left' },
   { 'n', '<C-w>>', resize_width('>'), 'Move vertical separator right' },
   {
