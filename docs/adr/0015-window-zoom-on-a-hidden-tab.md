@@ -1,6 +1,6 @@
 # Window zoom on a hidden tab page
 
-`Ctrl-w m` (and `Space w m`) zooms the current window to fill the screen
+`Ctrl-w m` (and `Space w m`, or `:Zoom`) zooms the current window to fill the screen
 and toggles back. mini.misc's `zoom()` was the first candidate, since
 mini.nvim is already installed, but it draws a full-screen floating window:
 the statusline disappears while zoomed (mode badge, file name, diagnostics),
@@ -23,3 +23,8 @@ tab page never shows.
   from it drops the original layout.
 - With the tab bar hidden, the statusline marks a zoom: a `ZOOM` badge
   beside the mode badge, filled from `DiagnosticHint` like the mode badges.
+- Integrations follow zooms through a native `User WindowZoom { tab, zoomed }`
+  autocmd, fired after a zoom tab opens and after it ends, the same way
+  workspaces announce `WorkspaceSave` (ADR 0005). The statusline learns which
+  tabs are zooms from it and never loads the zoom module; zoom in turn knows
+  workspaces only through `WorkspaceSave`.

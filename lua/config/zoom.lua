@@ -1,7 +1,15 @@
 -- Window zoom on a hidden tab page: zooming is a :tab split of the current
 -- window, so the original layout is never touched and returns exactly on
 -- unzoom. 'showtabline' is 0 (ADR 0011), so the extra tab never shows.
+--
+-- Integrations follow zooms through a User autocmd, with `data`:
+--   WindowZoom { tab, zoomed }  after a zoom tab opens (zoomed = true) or
+--                               ends (false; `tab` may no longer exist)
 local M = {}
+
+local function emit(tab, zoomed)
+  vim.api.nvim_exec_autocmds('User', { pattern = 'WindowZoom', data = { tab = tab, zoomed = zoomed }, modeline = false })
+end
 
 local function floating(win)
   return vim.api.nvim_win_get_config(win).relative ~= ''
@@ -28,12 +36,14 @@ local function unzoom(tab)
   if #vim.api.nvim_list_tabpages() == 1 then
     -- the zoomed layout's tab is gone; this tab is all that is left
     vim.t[tab].zoom_origin = nil
+    emit(tab, false)
     return
   end
   if alive and vim.api.nvim_get_current_tabpage() == tab then
     vim.api.nvim_set_current_win(origin)
   end
   vim.cmd.tabclose(vim.api.nvim_tabpage_get_number(tab))
+  emit(tab, false)
 end
 
 ---Zoom the current window to fill the screen, or restore the layout it came from.
@@ -49,6 +59,7 @@ function M.toggle()
   end
   vim.cmd('tab split')
   vim.t.zoom_origin = win
+  emit(vim.api.nvim_get_current_tabpage(), true)
 end
 
 ---Restore every zoomed layout.
@@ -68,6 +79,7 @@ function M.setup()
     pattern = 'WorkspaceSave',
     callback = M.unzoom_all,
   })
+  vim.api.nvim_create_user_command('Zoom', M.toggle, { desc = 'Zoom window (toggle)' })
 end
 
 return M

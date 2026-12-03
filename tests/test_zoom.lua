@@ -113,6 +113,22 @@ T['unzoom carries the focused window when the zoom was split'] = function()
   eq(child.lua_get([[vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(_G.origin)):match('[^/]+$')]]), 'Makefile')
 end
 
+T[':Zoom toggles zoom like Ctrl-w m'] = function()
+  three_splits()
+  local before = layout()
+  child.cmd('Zoom')
+  eq(tabs(), 2)
+  eq(child.lua_get([[require('config.zoom').is_zoom()]]), true)
+  child.cmd('Zoom')
+  eq(tabs(), 1)
+  eq(layout(), before)
+end
+
+T[':Zoom takes no arguments'] = function()
+  eq(child.lua_get([[vim.api.nvim_get_commands({}).Zoom.nargs]]), '0')
+  eq(child.lua_get([[pcall(vim.cmd, 'Zoom now')]]), false)
+end
+
 T['a lone window does not zoom'] = function()
   child.lua([[vim.cmd.edit('init.lua')]])
   child.type_keys('<C-w>', 'm')
@@ -189,6 +205,65 @@ T['a workspace save also ends a zoom on a tab not in view'] = function()
   eq(tabs(), 2)
   eq(child.lua_get([[require('config.zoom').is_zoom()]]), false)
   eq(child.lua_get([[#vim.api.nvim_tabpage_list_wins(0)]]), 1)
+end
+
+-- Records every User WindowZoom as { zoomed, tab is the zoom tab }.
+local function record_events()
+  child.lua([[
+    _G.events = {}
+    vim.api.nvim_create_autocmd('User', {
+      pattern = 'WindowZoom',
+      callback = function(args)
+        table.insert(_G.events, { zoomed = args.data.zoomed, tab = args.data.tab })
+      end,
+    })
+  ]])
+end
+
+T['zooming announces the zoom tab'] = function()
+  three_splits()
+  record_events()
+  child.type_keys('<C-w>', 'm')
+  eq(child.lua_get([[#_G.events]]), 1)
+  eq(child.lua_get([[_G.events[1].zoomed]]), true)
+  eq(child.lua_get([[_G.events[1].tab == vim.api.nvim_get_current_tabpage()]]), true)
+end
+
+T['unzooming announces the end of the zoom tab'] = function()
+  three_splits()
+  record_events()
+  child.type_keys('<C-w>', 'm')
+  child.type_keys('<C-w>', 'm')
+  eq(child.lua_get([[#_G.events]]), 2)
+  eq(child.lua_get([[_G.events[2].zoomed]]), false)
+  eq(child.lua_get([[_G.events[2].tab == _G.events[1].tab]]), true)
+  eq(child.lua_get([[vim.api.nvim_tabpage_is_valid(_G.events[2].tab)]]), false)
+end
+
+T['a zoom kept as a plain tab is announced as ended'] = function()
+  three_splits()
+  record_events()
+  child.type_keys('<C-w>', 'm')
+  child.lua([[vim.cmd('tabonly')]])
+  child.type_keys('<C-w>', 'm')
+  eq(child.lua_get([[_G.events[2].zoomed]]), false)
+  eq(child.lua_get([[_G.events[2].tab == vim.api.nvim_get_current_tabpage()]]), true)
+end
+
+T['a workspace save announces each zoom it ends'] = function()
+  three_splits()
+  child.type_keys('<C-w>', 'm')
+  child.lua([[vim.cmd('tabnew')]])
+  record_events()
+  child.lua([[vim.api.nvim_exec_autocmds('User', { pattern = 'WorkspaceSave', data = { root = vim.fn.getcwd() } })]])
+  eq(child.lua_get([[vim.tbl_map(function(e) return e.zoomed end, _G.events)]]), { false })
+end
+
+T['a refused zoom announces nothing'] = function()
+  child.lua([[vim.cmd.edit('init.lua')]])
+  record_events()
+  child.type_keys('<C-w>', 'm')
+  eq(child.lua_get([[#_G.events]]), 0)
 end
 
 T['Ctrl-w m is mapped with a description for the window infobox'] = function()

@@ -51,8 +51,8 @@ M.mode_sources = {
 }
 
 -- Badges beside the mode, filled like the mode badges. ZOOM marks a window
--- in a zoom tab (config.zoom), which nothing else on screen shows since the
--- tab bar is hidden.
+-- in a zoom tab (announced by the User WindowZoom autocmd), which nothing
+-- else on screen shows since the tab bar is hidden.
 M.badge_sources = {
   StatuslineZoom = 'DiagnosticHint',
 }
@@ -546,6 +546,9 @@ function M.special_info(buf, win)
   return info
 end
 
+-- Tab pages a User WindowZoom autocmd marked as zooms.
+local zoomed_tabs = {}
+
 -- Runs inside a %{%…%} block: current window is the one being drawn,
 -- g:actual_curwin is the focused one.
 function M.render()
@@ -560,7 +563,7 @@ function M.render()
   local width = vim.o.laststatus == 3 and vim.o.columns or vim.api.nvim_win_get_width(win)
   local mode_label = active and M.mode_labels[vim.api.nvim_get_mode().mode] or nil
   local special = M.special_info(buf, win)
-  local zoomed = require('config.zoom').is_zoom(vim.api.nvim_win_get_tabpage(win))
+  local zoomed = zoomed_tabs[vim.api.nvim_win_get_tabpage(win)] == true
   if special then
     return M.build({
       mode_label = mode_label,
@@ -667,6 +670,14 @@ function M.setup()
     group = redraw,
     pattern = 'MiniDiffUpdated',
     command = 'redrawstatus',
+  })
+  vim.api.nvim_create_autocmd('User', {
+    group = redraw,
+    pattern = 'WindowZoom',
+    callback = function(args)
+      zoomed_tabs[args.data.tab] = args.data.zoomed or nil
+      vim.cmd.redrawstatus()
+    end,
   })
 
   -- the stock quickfix ftplugin sets its own window-local statusline

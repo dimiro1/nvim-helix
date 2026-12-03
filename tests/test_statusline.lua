@@ -845,6 +845,27 @@ T['in a live instance']['shows ZOOM only while the window is zoomed'] = function
   eq(child.lua_get(render):find('ZOOM', 1, true), nil)
 end
 
+T['in a live instance']['follows the WindowZoom autocmd, not the zoom module'] = function()
+  child.lua([[vim.o.columns = 200; vim.cmd.edit('zoom.txt')]])
+  local render = [[require('config.statusline').render()]]
+  local announce = [[vim.api.nvim_exec_autocmds('User', {
+    pattern = 'WindowZoom', data = { tab = vim.api.nvim_get_current_tabpage(), zoomed = %s } })]]
+  child.lua(announce:format('true'))
+  eq(child.lua_get(render):find('ZOOM', 1, true) ~= nil, true)
+  child.lua(announce:format('false'))
+  eq(child.lua_get(render):find('ZOOM', 1, true), nil)
+end
+
+T['in a live instance']['marks only the zoomed tab page'] = function()
+  child.lua([[
+    vim.o.columns = 200
+    vim.cmd('edit zoom.txt | vsplit')
+  ]])
+  child.type_keys('<C-w>', 'm')
+  child.lua([[vim.cmd('tabnew')]])
+  eq(child.lua_get([[require('config.statusline').render()]]):find('ZOOM', 1, true), nil)
+end
+
 T['in a live instance']['hides utf-8 but shows other encodings'] = function()
   child.lua([[vim.o.columns = 200]])
   child.lua([[vim.cmd.edit('utf8.txt')]])
