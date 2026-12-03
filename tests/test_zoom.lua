@@ -196,6 +196,21 @@ T['a workspace save ends every zoom before the session is written'] = function()
   eq(child.lua_get([[vim.api.nvim_get_current_win() == _G.origin]]), true)
 end
 
+T['saving a real workspace session stores the layout, not the zoom'] = function()
+  three_splits()
+  local before = layout()
+  child.type_keys('<C-w>', 'm')
+  child.lua([[
+    _G.root = vim.fn.tempname()
+    vim.fn.mkdir(_G.root, 'p')
+    require('config.worktrees').save_session(_G.root)
+  ]])
+  eq(tabs(), 1)
+  eq(layout(), before)
+  local session = child.lua_get([[table.concat(vim.fn.readfile(require('config.worktrees').session_file(_G.root)), '\n')]])
+  eq(session:find('tabnew', 1, true), nil)
+end
+
 T['a workspace save also ends a zoom on a tab not in view'] = function()
   three_splits()
   child.type_keys('<C-w>', 'm')
