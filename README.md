@@ -303,7 +303,9 @@ history in an editable window.
 
 `Space w` is the window menu, the same as `Ctrl-w`. `Ctrl-w <` and
 `Ctrl-w >` always move the divider left and right, whichever side of it
-you're on.
+you're on. `Ctrl-w m` (or `Space w m`) zooms the current window to fill the
+screen, with a `ZOOM` badge beside the mode in the statusline; press it
+again to put every split back as it was, with the cursor where you left it.
 
 `Ctrl-\` toggles a floating terminal. Press `Esc Esc` to get back to normal
 mode inside it.

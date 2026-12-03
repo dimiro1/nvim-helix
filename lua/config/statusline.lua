@@ -50,6 +50,21 @@ M.mode_sources = {
   StatuslineModeTerm = 'Type',
 }
 
+-- Badges beside the mode, filled like the mode badges. ZOOM marks a window
+-- in a zoom tab (config.zoom), which nothing else on screen shows since the
+-- tab bar is hidden.
+M.badge_sources = {
+  StatuslineZoom = 'DiagnosticHint',
+}
+
+-- The zoom badge: painted on the active window, plain text elsewhere.
+function M.zoom_badge(colored)
+  if colored then
+    return ' %#StatuslineZoom# ZOOM %#StatusLine#'
+  end
+  return ' ZOOM'
+end
+
 -- Accent text on the bar (diagnostic counts, diff summary, the modified
 -- flag): each group takes its source's foreground over the StatusLine
 -- background, resolved live in setup() like the mode badges. Painted only
@@ -331,7 +346,7 @@ function M.compose(left, center, right, width)
   return left .. ' %=' .. center .. '%=' .. right
 end
 
--- state: { mode_label, color, special, branch, worktree, diff, file, dependency,
+-- state: { mode_label, color, zoomed, special, branch, worktree, diff, file, dependency,
 --          modified, readonly, crumbs, progress, search, ws_errors,
 --          ws_warnings, errors, warnings, line, col, encoding, line_ending,
 --          filetype, width }
@@ -346,6 +361,9 @@ function M.build(s)
     mode = '%#' .. M.mode_groups[label] .. '# ' .. label .. ' %#StatusLine#'
   else
     mode = label -- active but uncolored (unit tests); no badge to pad
+  end
+  if s.zoomed then
+    mode = mode .. M.zoom_badge(s.color)
   end
   if s.special then
     -- compact: mode badge and label only; file metadata means nothing here
@@ -542,10 +560,12 @@ function M.render()
   local width = vim.o.laststatus == 3 and vim.o.columns or vim.api.nvim_win_get_width(win)
   local mode_label = active and M.mode_labels[vim.api.nvim_get_mode().mode] or nil
   local special = M.special_info(buf, win)
+  local zoomed = require('config.zoom').is_zoom(vim.api.nvim_win_get_tabpage(win))
   if special then
     return M.build({
       mode_label = mode_label,
       color = active,
+      zoomed = zoomed,
       special = M.special_label(special),
       width = width,
     })
@@ -553,6 +573,7 @@ function M.render()
   return M.build({
     mode_label = mode_label,
     color = active,
+    zoomed = zoomed,
     branch = active and vim.b[buf].config_branch or nil,
     worktree = active and vim.b[buf].config_worktree or nil,
     diff = active and vim.b[buf].minidiff_summary or nil,
@@ -582,7 +603,7 @@ function M.setup()
   -- contrast; repaint on theme switch so the colors keep up. Resolving
   -- live (rather than linking) lets a single group carry both fg and bg.
   local function paint()
-    for group, source in pairs(M.mode_sources) do
+    for group, source in pairs(vim.tbl_extend('error', M.mode_sources, M.badge_sources)) do
       local fill = vim.api.nvim_get_hl(0, { name = source, link = false }).fg
       if fill then
         vim.api.nvim_set_hl(0, group, { fg = M.ink(fill), bg = fill, bold = true })

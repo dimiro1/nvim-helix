@@ -162,6 +162,14 @@ M.specs = {
   { 'n', '<Leader>w', '<C-w>', 'Window mode', remap = true },
   { 'n', '<C-w><', resize_width('<'), 'Move vertical separator left' },
   { 'n', '<C-w>>', resize_width('>'), 'Move vertical separator right' },
+  {
+    'n',
+    '<C-w>m',
+    function()
+      require('config.zoom').toggle()
+    end,
+    'Zoom window (toggle)',
+  },
 
   -- Goto mode: LSP jumps
   { 'n', 'gd', pick('definitions'), 'Goto definition' },

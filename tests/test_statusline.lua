@@ -275,6 +275,36 @@ T['build']['centers the compact label on the window'] = function()
   )
 end
 
+T['build']['marks a zoomed window beside the mode'] = function()
+  eq(
+    sl.build({ mode_label = 'NOR', zoomed = true, branch = 'main', file = 'x', line = 1, col = 1 }),
+    ' NOR ZOOM  main %=x%=1:1 '
+  )
+end
+
+T['build']['paints the zoom badge when active'] = function()
+  eq(
+    sl.build({ mode_label = 'NOR', color = true, zoomed = true, file = 'x', line = 1, col = 1 }),
+    ' %#StatuslineModeNormal# NOR %#StatusLine# %#StatuslineZoom# ZOOM %#StatusLine# %=x%='
+      .. '%#StatuslineModeNormal# 1:1 %#StatusLine# '
+  )
+end
+
+T['build']['keeps the zoom mark on inactive windows'] = function()
+  eq(sl.build({ zoomed = true, file = 'x', line = 1, col = 1 }), '       ZOOM %=x%=1:1 ')
+end
+
+T['build']['marks a zoomed special window'] = function()
+  eq(
+    sl.build({ mode_label = 'TRM', zoomed = true, special = 'terminal › zsh' }),
+    ' TRM ZOOM %=terminal › zsh%= '
+  )
+end
+
+T['build']['leaves the zoom mark off by default'] = function()
+  eq(sl.build({ mode_label = 'NOR', file = 'x', line = 1, col = 1 }):find('ZOOM', 1, true), nil)
+end
+
 T['special_label'] = MiniTest.new_set()
 
 T['special_label']['is nil for a plain file buffer'] = function()
@@ -671,6 +701,12 @@ T['mode labels']['every group has a fill source'] = function()
   end
 end
 
+T['mode labels']['badge groups never collide with mode groups'] = function()
+  for group in pairs(sl.badge_sources) do
+    eq(sl.mode_sources[group], nil)
+  end
+end
+
 T['ink'] = MiniTest.new_set()
 
 T['ink']['picks black on light fills, white on dark'] = function()
@@ -788,6 +824,25 @@ T['in a live instance']['mode badges carry a resolved fill'] = function()
   )
   eq(type(hl.bg), 'number')
   eq(type(hl.fg), 'number')
+end
+
+T['in a live instance']['the zoom badge carries a resolved fill'] = function()
+  local hl = child.lua_get([[vim.api.nvim_get_hl(0, { name = 'StatuslineZoom', link = false })]])
+  eq(type(hl.bg), 'number')
+  eq(type(hl.fg), 'number')
+end
+
+T['in a live instance']['shows ZOOM only while the window is zoomed'] = function()
+  child.lua([[
+    vim.o.columns = 200
+    vim.cmd('edit zoom.txt | vsplit')
+  ]])
+  local render = [[require('config.statusline').render()]]
+  eq(child.lua_get(render):find('ZOOM', 1, true), nil)
+  child.type_keys('<C-w>', 'm')
+  eq(child.lua_get(render):find('%#StatuslineZoom# ZOOM ', 1, true) ~= nil, true)
+  child.type_keys('<C-w>', 'm')
+  eq(child.lua_get(render):find('ZOOM', 1, true), nil)
 end
 
 T['in a live instance']['hides utf-8 but shows other encodings'] = function()
