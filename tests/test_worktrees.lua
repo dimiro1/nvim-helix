@@ -584,8 +584,11 @@ T['in a live instance'][':WtRemove leaves the removed workspace for main and kee
       output:find('feat', 1, true) ~= nil,
       vim.api.nvim_win_get_config(0).relative == '',
       notice:find('entered ' .. _G.repo, 1, true) ~= nil,
+      -- the cd directive file stands in for shell integration
+      output:find('cannot change directory', 1, true) == nil,
+      output:find('Switched to worktree for main', 1, true) ~= nil,
     }
-  ]]), { false, 0, true, true, true, true, true })
+  ]]), { false, 0, true, true, true, true, true, true, true })
 end
 
 T['in a live instance'][':WtRemove keeps a dirty worktree and :WtRemove! discards it'] = function()
@@ -656,6 +659,29 @@ T['in a live instance'][':Wt merge enters main once the merged worktree is dereg
       vim.fn.filereadable(worktrees.session_file(_G.feat)),
     }
   ]]), { true, false, 0 })
+end
+
+T['in a live instance'][':Wt merge into another branch enters the worktree Worktrunk directs to'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    local worktrees = require('config.worktrees')
+    local dev = vim.fs.dirname(_G.repo) .. '/dev'
+    _G.git(_G.repo, 'worktree', 'add', '-q', '-b', 'dev', dev)
+    dev = worktrees.canonical(dev)
+    _G.git(_G.feat, 'commit', '-q', '--allow-empty', '-m', 'feature work')
+    local head = _G.git(_G.feat, 'rev-parse', 'HEAD')
+    vim.cmd('Wt merge dev --yes --no-hooks --no-commit --no-rebase')
+    -- cwd is nil while it is the merged directory Worktrunk deletes in the background
+    local entered = vim.wait(10000, function()
+      local cwd = vim.uv.cwd()
+      return cwd ~= nil and worktrees.canonical(cwd) == dev
+    end)
+    return {
+      entered,
+      _G.git(dev, 'rev-parse', 'HEAD') == head,
+      _G.registered(_G.feat),
+    }
+  ]]), { true, true, false })
 end
 
 T['in a live instance'][':Wt step prune leaves a merged current worktree for main'] = function()

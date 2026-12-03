@@ -84,18 +84,32 @@ local function watch(cwd, root)
   return { root = root, paths = paths, primary = primary }
 end
 
--- Drop sessions of removed worktrees, and leave the current one if it went.
-local function reconcile(before, buf)
+-- The worktree Worktrunk sent the shell to through its cd directive, when
+-- that is still a live checkout.
+local function directed(cd_file, live)
+  local lines = vim.fn.filereadable(cd_file) == 1 and vim.fn.readfile(cd_file, '', 1) or {}
+  vim.fn.delete(cd_file)
+  local path = vim.trim(lines[1] or '')
+  if path ~= '' and vim.fn.isdirectory(path) == 1 and live[workspaces.canonical(path)] then return path end
+end
+
+-- Drop sessions of removed worktrees, and leave the current one if it went,
+-- for the worktree Worktrunk directed the shell to, else the main one.
+local function reconcile(before, buf, cd_file)
   local checkouts = worktrunk.checkouts(before.primary)
-  if not checkouts then return end
+  if not checkouts then
+    vim.fn.delete(cd_file)
+    return
+  end
   local live = {}
   for _, entry in ipairs(checkouts) do live[workspaces.canonical(entry.path)] = true end
   for _, path in ipairs(before.paths) do
     if not live[path] and path ~= before.root then workspaces.delete_session(path) end
   end
+  local target = directed(cd_file, live)
   if live[before.root] or not vim.tbl_contains(before.paths, before.root) then return end
 
-  local target = main_worktree(before.primary, checkouts)
+  target = target or main_worktree(before.primary, checkouts)
   if not target then
     return notify('the current worktree was removed and no other worktree remains', vim.log.levels.ERROR)
   end
@@ -142,7 +156,8 @@ local function run(args)
   local cwd = assert(vim.uv.cwd())
   local root = workspaces.canonical(workspaces.current_root())
   local switch = workspace_switch(args)
-  local output, before
+  local output, before, cd_file
+  local env
   local argv = worktrunk.argv(args)
   if switch then
     if switch_pending then
@@ -163,6 +178,12 @@ local function run(args)
       return notify('write or discard unsaved buffers before removing worktrees', vim.log.levels.ERROR)
     end
     before = watch(cwd, root)
+    -- Stand in for Worktrunk's shell integration: given an existing directive
+    -- file, wt writes the directory it would cd to there instead of warning
+    -- that it cannot change directory.
+    cd_file = vim.fn.tempname()
+    vim.fn.writefile({}, cd_file)
+    env = { WORKTRUNK_DIRECTIVE_CD_FILE = cd_file }
   end
 
   local buf = vim.api.nvim_create_buf(false, true)
@@ -171,12 +192,13 @@ local function run(args)
   vim.keymap.set('n', 'q', '<Cmd>close<CR>', { buffer = buf, desc = 'Close Worktrunk terminal' })
   local ok, job = pcall(vim.fn.jobstart, argv, {
     cwd = cwd,
+    env = env,
     term = true,
     on_exit = vim.schedule_wrap(function(_, code)
       local visible = vim.api.nvim_buf_is_valid(buf)
       if visible and vim.api.nvim_get_current_buf() == buf then vim.cmd.stopinsert() end
       if not output then
-        if before then reconcile(before, buf) end
+        if before then reconcile(before, buf, cd_file) else vim.fn.delete(cd_file) end
         return
       end
       switch_pending = false
@@ -200,6 +222,7 @@ local function run(args)
   })
   if not ok or job <= 0 then
     vim.api.nvim_buf_delete(buf, { force = true })
+    if cd_file then vim.fn.delete(cd_file) end
     return notify('cannot start wt' .. (ok and '' or (' (' .. tostring(job) .. ')')), vim.log.levels.ERROR)
   end
   if switch then switch_pending = true end
@@ -221,7 +244,7 @@ end
 ---A successful structured switch enters the returned workspace. Worktrunk
 ---prompts and ordinary CLI output are shown in a floating terminal. When a
 ---command removes the current worktree, its session is discarded and the
----main worktree's workspace is entered.
+---workspace Worktrunk directs to (else the main worktree's) is entered.
 function M.setup()
   vim.api.nvim_create_user_command('Worktrees', pickers.worktrees, {
     desc = 'Switch git worktree (swaps workspaces)',
