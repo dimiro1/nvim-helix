@@ -1,0 +1,307 @@
+{
+  "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
+  "author": "Claudemiro A F Neto",
+  "name": "Redshift Midnight",
+  "themes": [
+    {
+      "appearance": "dark",
+      "name": "Redshift Midnight",
+      "style": {
+        "background": "#1d1e2e",
+        "border": "#2b2d3b",
+        "border.disabled": "#2b2d3b",
+        "border.focused": "#d80032",
+        "border.selected": "#d80032",
+        "border.transparent": "#00000000",
+        "border.variant": "#181a26",
+        "conflict": "#eca351",
+        "conflict.background": "#1f1c21",
+        "conflict.border": "#eca351",
+        "created": "#72cabf",
+        "created.background": "#192029",
+        "created.border": "#72cabf",
+        "deleted": "#f46677",
+        "deleted.background": "#271420",
+        "deleted.border": "#f46677",
+        "drop_target.background": "#2c1020",
+        "editor.active_line.background": "#181a26",
+        "editor.active_line_number": "#edf2f4",
+        "editor.active_wrap_guide": "#5a5c6d",
+        "editor.background": "#13141f",
+        "editor.document_highlight.bracket_background": "#1d1e2e",
+        "editor.document_highlight.read_background": "#1d1e2e",
+        "editor.document_highlight.write_background": "#1d1e2e",
+        "editor.foreground": "#c6cbd0",
+        "editor.gutter.background": "#13141f",
+        "editor.highlighted_line.background": "#181a26",
+        "editor.indent_guide": "#2b2d3b",
+        "editor.indent_guide_active": "#5a5c6d",
+        "editor.invisible": "#5a5c6d",
+        "editor.line_number": "#5a5c6d",
+        "editor.subheader.background": "#1d1e2e",
+        "editor.wrap_guide": "#2b2d3b",
+        "element.active": "#2c1020",
+        "element.background": "#181a26",
+        "element.disabled": "#181a26",
+        "element.hover": "#2b2d3b",
+        "element.selected": "#2c1020",
+        "elevated_surface.background": "#1d1e2e",
+        "error": "#f46677",
+        "error.background": "#271420",
+        "error.border": "#f46677",
+        "ghost_element.active": "#2c1020",
+        "ghost_element.background": "#00000000",
+        "ghost_element.disabled": "#00000000",
+        "ghost_element.hover": "#2b2d3b",
+        "ghost_element.selected": "#2c1020",
+        "hidden": "#5a5c6d",
+        "hidden.background": "#181a26",
+        "hidden.border": "#5a5c6d",
+        "hint": "#72cabf",
+        "hint.background": "#142123",
+        "hint.border": "#72cabf",
+        "icon": "#c6cbd0",
+        "icon.accent": "#f46677",
+        "icon.disabled": "#5a5c6d",
+        "icon.muted": "#8d99ae",
+        "icon.placeholder": "#7c808d",
+        "ignored": "#7c808d",
+        "ignored.background": "#181a26",
+        "ignored.border": "#7c808d",
+        "info": "#72cabf",
+        "info.background": "#142123",
+        "info.border": "#72cabf",
+        "link_text.hover": "#72cabf",
+        "modified": "#eca351",
+        "modified.background": "#1f1c21",
+        "modified.border": "#eca351",
+        "pane.focused_border": "#5a5c6d",
+        "pane_group.border": "#2b2d3b",
+        "panel.background": "#1d1e2e",
+        "panel.focused_border": "#5a5c6d",
+        "panel.indent_guide": "#2b2d3b",
+        "panel.indent_guide_active": "#5a5c6d",
+        "panel.indent_guide_hover": "#5a5c6d",
+        "players": [
+          {
+            "background": "#d80032",
+            "cursor": "#d80032",
+            "selection": "#2c1020"
+          }
+        ],
+        "predictive": "#7c808d",
+        "predictive.background": "#181a26",
+        "predictive.border": "#7c808d",
+        "renamed": "#eca351",
+        "renamed.background": "#1f1c21",
+        "renamed.border": "#eca351",
+        "scrollbar.thumb.background": "#2b2d3b",
+        "scrollbar.thumb.border": "#00000000",
+        "scrollbar.thumb.hover_background": "#5a5c6d",
+        "scrollbar.track.background": "#00000000",
+        "scrollbar.track.border": "#00000000",
+        "search.active_match_background": "#281d12",
+        "search.match_background": "#2c1020",
+        "status_bar.background": "#1d1e2e",
+        "success": "#72cabf",
+        "success.background": "#192029",
+        "success.border": "#72cabf",
+        "surface.background": "#1d1e2e",
+        "syntax": {
+          "attribute": {
+            "color": "#c6cbd0"
+          },
+          "boolean": {
+            "color": "#72cabf"
+          },
+          "comment": {
+            "color": "#8d99ae"
+          },
+          "comment.doc": {
+            "color": "#8d99ae"
+          },
+          "constant": {
+            "color": "#72cabf"
+          },
+          "constructor": {
+            "color": "#edf2f4"
+          },
+          "embedded": {
+            "color": "#c6cbd0"
+          },
+          "emphasis": {
+            "font_style": "italic"
+          },
+          "emphasis.strong": {
+            "font_weight": 700
+          },
+          "enum": {
+            "color": "#edf2f4"
+          },
+          "function": {
+            "color": "#c6cbd0"
+          },
+          "function.definition": {
+            "color": "#edf2f4"
+          },
+          "function.method": {
+            "color": "#c6cbd0"
+          },
+          "function.method.definition": {
+            "color": "#edf2f4"
+          },
+          "hint": {
+            "color": "#5a5c6d"
+          },
+          "keyword": {
+            "color": "#f46677"
+          },
+          "label": {
+            "color": "#edf2f4"
+          },
+          "link_text": {
+            "color": "#c6cbd0"
+          },
+          "link_uri": {
+            "color": "#72cabf"
+          },
+          "number": {
+            "color": "#72cabf"
+          },
+          "operator": {
+            "color": "#f46677"
+          },
+          "predictive": {
+            "color": "#7c808d",
+            "font_style": "italic"
+          },
+          "preproc": {
+            "color": "#f46677"
+          },
+          "primary": {
+            "color": "#c6cbd0"
+          },
+          "property": {
+            "color": "#c6cbd0"
+          },
+          "punctuation": {
+            "color": "#7c808d"
+          },
+          "punctuation.bracket": {
+            "color": "#7c808d"
+          },
+          "punctuation.delimiter": {
+            "color": "#7c808d"
+          },
+          "punctuation.list_marker": {
+            "color": "#f46677"
+          },
+          "punctuation.special": {
+            "color": "#7c808d"
+          },
+          "string": {
+            "color": "#72cabf"
+          },
+          "string.escape": {
+            "color": "#f46677"
+          },
+          "string.regex": {
+            "color": "#72cabf"
+          },
+          "string.special": {
+            "color": "#72cabf"
+          },
+          "string.special.symbol": {
+            "color": "#72cabf"
+          },
+          "tag": {
+            "color": "#f46677"
+          },
+          "text.literal": {
+            "color": "#72cabf"
+          },
+          "title": {
+            "color": "#edf2f4",
+            "font_weight": 700
+          },
+          "type": {
+            "color": "#edf2f4"
+          },
+          "variable": {
+            "color": "#c6cbd0"
+          },
+          "variable.special": {
+            "color": "#c6cbd0"
+          },
+          "variant": {
+            "color": "#72cabf"
+          }
+        },
+        "tab.active_background": "#13141f",
+        "tab.inactive_background": "#1d1e2e",
+        "tab_bar.background": "#1d1e2e",
+        "terminal.ansi.background": "#13141f",
+        "terminal.ansi.black": "#1d1e2e",
+        "terminal.ansi.blue": "#5a84e7",
+        "terminal.ansi.bright_black": "#8d99ae",
+        "terminal.ansi.bright_blue": "#5a84e7",
+        "terminal.ansi.bright_cyan": "#72cabf",
+        "terminal.ansi.bright_green": "#61c059",
+        "terminal.ansi.bright_magenta": "#f65daa",
+        "terminal.ansi.bright_red": "#f46677",
+        "terminal.ansi.bright_white": "#edf2f4",
+        "terminal.ansi.bright_yellow": "#eca351",
+        "terminal.ansi.cyan": "#72cabf",
+        "terminal.ansi.green": "#61c059",
+        "terminal.ansi.magenta": "#f65daa",
+        "terminal.ansi.red": "#f46677",
+        "terminal.ansi.white": "#c6cbd0",
+        "terminal.ansi.yellow": "#eca351",
+        "terminal.background": "#13141f",
+        "terminal.bright_foreground": "#edf2f4",
+        "terminal.dim_foreground": "#8d99ae",
+        "terminal.foreground": "#c6cbd0",
+        "text": "#c6cbd0",
+        "text.accent": "#f46677",
+        "text.disabled": "#5a5c6d",
+        "text.muted": "#8d99ae",
+        "text.placeholder": "#7c808d",
+        "title_bar.background": "#1d1e2e",
+        "title_bar.inactive_background": "#13141f",
+        "toolbar.background": "#13141f",
+        "unreachable": "#8d99ae",
+        "unreachable.background": "#181a26",
+        "unreachable.border": "#8d99ae",
+        "version_control.added": "#72cabf",
+        "version_control.conflict": "#eca351",
+        "version_control.deleted": "#f46677",
+        "version_control.ignored": "#7c808d",
+        "version_control.modified": "#eca351",
+        "version_control.renamed": "#eca351",
+        "version_control.word_added": "#142123",
+        "version_control.word_deleted": "#32171d",
+        "vim.helix_jump_label.foreground": "#f46677",
+        "vim.helix_normal.background": "#edf2f4",
+        "vim.helix_normal.foreground": "#13141f",
+        "vim.helix_select.background": "#f46677",
+        "vim.helix_select.foreground": "#13141f",
+        "vim.insert.background": "#f46677",
+        "vim.insert.foreground": "#13141f",
+        "vim.normal.background": "#edf2f4",
+        "vim.normal.foreground": "#13141f",
+        "vim.replace.background": "#f46677",
+        "vim.replace.foreground": "#13141f",
+        "vim.visual.background": "#f46677",
+        "vim.visual.foreground": "#13141f",
+        "vim.visual_block.background": "#f46677",
+        "vim.visual_block.foreground": "#13141f",
+        "vim.visual_line.background": "#f46677",
+        "vim.visual_line.foreground": "#13141f",
+        "vim.yank.background": "#2c1020",
+        "warning": "#eca351",
+        "warning.background": "#281d12",
+        "warning.border": "#eca351"
+      }
+    }
+  ]
+}

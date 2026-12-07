@@ -53,7 +53,7 @@ check: $(XDG)/config/nvim
 UPSTREAM := $(XDG)/upstream
 # Terminal themes generated from local colorschemes.
 extras:
-	nvim --clean --headless "+set rtp^=." "+lua local r = require('config.redshift'); for path, render in pairs(r.extras) do vim.fn.mkdir(vim.fs.dirname(path), 'p'); vim.fn.writefile(render(r.palette), path) end" +qa
+	nvim --clean --headless "+set rtp^=." "+lua local r = require('config.redshift'); for path, render in pairs(r.extras) do vim.fn.mkdir(vim.fs.dirname(path), 'p'); vim.fn.writefile(render(), path) end" +qa
 
 # Copy the committed themes to where each program looks for them.
 GHOSTTY_THEMES ?= $(USER_CONFIG)/ghostty/themes
@@ -66,7 +66,9 @@ endif
 install-extras:
 	install -d "$(GHOSTTY_THEMES)" "$(ZED_THEMES)" "$(SUBLIME_USER)"
 	install -m 644 extras/ghostty/redshift "$(GHOSTTY_THEMES)/redshift"
+	install -m 644 extras/ghostty/redshift-midnight "$(GHOSTTY_THEMES)/redshift-midnight"
 	install -m 644 extras/zed/redshift.json "$(ZED_THEMES)/redshift.json"
+	install -m 644 extras/zed/redshift-midnight.json "$(ZED_THEMES)/redshift-midnight.json"
 	install -m 644 extras/sublime/Redshift.sublime-color-scheme "$(SUBLIME_USER)/Redshift.sublime-color-scheme"
 
 palettes:

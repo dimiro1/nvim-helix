@@ -19,6 +19,10 @@ local function palette()
   return child.lua_get([[require('config.redshift').palette]])
 end
 
+local function variants()
+  return child.lua_get([[vim.tbl_map(function(v) return v.palette end, require('config.redshift').variants)]])
+end
+
 local function hl(name)
   return child.lua_get(([[vim.api.nvim_get_hl(0, { name = '%s', link = false })]]):format(name))
 end
@@ -81,25 +85,29 @@ T['keeps the source palette where it is used directly'] = function()
   eq({ p.panel, p.comment, p.strong, p.fill }, { '#2b2d42', '#8d99ae', '#edf2f4', '#d80032' })
 end
 
-T['every text color passes WCAG AA on every surface'] = function()
-  local p, low = palette(), {}
-  for _, fg in ipairs(text) do
-    for _, bg in ipairs(surfaces) do
-      local r = ratio(p[fg], p[bg])
-      if r < 4.5 then table.insert(low, ('%s on %s %.2f'):format(fg, bg, r)) end
+T['every text color passes WCAG AA on every surface of every variant'] = function()
+  local low = {}
+  for variant, p in pairs(variants()) do
+    for _, fg in ipairs(text) do
+      for _, bg in ipairs(surfaces) do
+        local r = ratio(p[fg], p[bg])
+        if r < 4.5 then table.insert(low, ('%s: %s on %s %.2f'):format(variant, fg, bg, r)) end
+      end
     end
+    eq(ratio(p.fill_ink, p.fill) >= 4.5, true, variant)
   end
   eq(low, {})
-  eq(ratio(p.fill_ink, p.fill) >= 4.5, true)
 end
 
 T['terminal hues pass AA on the canvas and stay apart from each other'] = function()
   local p, problems = palette(), {}
-  for i, a in ipairs(ansi) do
-    if ratio(p[a], p.canvas) < 4.5 then table.insert(problems, a .. ' contrast') end
-    for j = i + 1, #ansi do
-      local d = delta_e(p[a], p[ansi[j]])
-      if d < 25 then table.insert(problems, ('%s~%s %.0f'):format(a, ansi[j], d)) end
+  for variant, v in pairs(variants()) do
+    for i, a in ipairs(ansi) do
+      if ratio(v[a], v.canvas) < 4.5 then table.insert(problems, variant .. ' ' .. a .. ' contrast') end
+      for j = i + 1, #ansi do
+        local d = delta_e(v[a], v[ansi[j]])
+        if d < 25 then table.insert(problems, ('%s %s~%s %.0f'):format(variant, a, ansi[j], d)) end
+      end
     end
   end
   eq(problems, {})
@@ -122,20 +130,31 @@ T['the committed Ghostty theme matches the palette'] = function()
     table.concat(vim.fn.readfile('extras/ghostty/redshift'), '\n'))
 end
 
+T['the Ghostty Midnight theme is named and drawn on the midnight canvas'] = function()
+  local m = variants()['redshift-midnight']
+  local lines = vim.fn.readfile('extras/ghostty/redshift-midnight')
+  eq({ lines[1]:match('^# ([^:]+):'), lines[2], lines[3], lines[8] },
+    { 'Redshift Midnight', 'background = ' .. m.canvas, 'foreground = ' .. m.text, 'palette = 0=' .. m.panel })
+end
+
 T['every committed export matches the palette'] = function()
   local exports = child.lua_get([[(function()
     local redshift = require('config.redshift')
     local out = {}
     for path, render in pairs(redshift.extras) do
-      out[path] = table.concat(render(redshift.palette), '\n')
+      out[path] = table.concat(render(), '\n')
     end
     return out
   end)()]])
-  eq(vim.tbl_keys(exports), vim.tbl_keys({
-    ['extras/ghostty/redshift'] = true,
-    ['extras/zed/redshift.json'] = true,
-    ['extras/sublime/Redshift.sublime-color-scheme'] = true,
-  }))
+  local paths = vim.tbl_keys(exports)
+  table.sort(paths)
+  eq(paths, {
+    'extras/ghostty/redshift',
+    'extras/ghostty/redshift-midnight',
+    'extras/sublime/Redshift.sublime-color-scheme',
+    'extras/zed/redshift-midnight.json',
+    'extras/zed/redshift.json',
+  })
   for path, rendered in pairs(exports) do
     eq(rendered, table.concat(vim.fn.readfile(path), '\n'), path)
   end
@@ -157,6 +176,8 @@ T['make install-extras copies every export where its program looks'] = function(
   for source, target in pairs({
     ['extras/ghostty/redshift'] = dirs.GHOSTTY_THEMES .. '/redshift',
     ['extras/zed/redshift.json'] = dirs.ZED_THEMES .. '/redshift.json',
+    ['extras/ghostty/redshift-midnight'] = dirs.GHOSTTY_THEMES .. '/redshift-midnight',
+    ['extras/zed/redshift-midnight.json'] = dirs.ZED_THEMES .. '/redshift-midnight.json',
     ['extras/sublime/Redshift.sublime-color-scheme'] = dirs.SUBLIME_USER .. '/Redshift.sublime-color-scheme',
   }) do
     eq(vim.fn.readfile(target), vim.fn.readfile(source), target)
@@ -164,8 +185,8 @@ T['make install-extras copies every export where its program looks'] = function(
   vim.fn.delete(root, 'rf')
 end
 
-local function zed_theme()
-  local family = vim.json.decode(table.concat(vim.fn.readfile('extras/zed/redshift.json'), '\n'))
+local function zed_theme(file)
+  local family = vim.json.decode(table.concat(vim.fn.readfile(file or 'extras/zed/redshift.json'), '\n'))
   return family, family.themes[1].style
 end
 
@@ -214,6 +235,19 @@ T['the Zed theme is one dark Redshift theme on the canvas'] = function()
     insert_badge = { p.keyword, p.canvas },
     normal_badge = { p.strong, p.canvas },
   })
+end
+
+T['the Zed Midnight theme is the same theme on the midnight surfaces'] = function()
+  local m = variants()['redshift-midnight']
+  local family, style = zed_theme('extras/zed/redshift-midnight.json')
+  eq({ family.name, #family.themes, family.themes[1].name, family.themes[1].appearance },
+    { 'Redshift Midnight', 1, 'Redshift Midnight', 'dark' })
+  eq({ style['editor.background'], style['editor.active_line.background'], style['status_bar.background'],
+    style['terminal.background'], style['search.active_match_background'], style.players[1].cursor,
+    style['editor.foreground'], style.syntax.keyword.color },
+    { m.canvas, m.cursorline, m.panel, m.canvas, m.changed_text, m.fill, m.text, m.keyword })
+  local _, base = zed_theme()
+  eq(vim.tbl_keys(style), vim.tbl_keys(base))
 end
 
 T['the Zed terminal uses the shared 16-color mapping'] = function()
@@ -315,33 +349,63 @@ T['Sublime scopes land on the matching roles'] = function()
 end
 
 T['exports draw only palette colors'] = function()
-  local p, stray = palette(), {}
-  local known = { ['#00000000'] = true }
-  for _, color in pairs(p) do known[color] = true end
-  local function walk(value, path)
+  local stray = {}
+  local function walk(p, value, path)
     if type(value) == 'table' then
-      for k, v in pairs(value) do walk(v, path .. '.' .. k) end
+      for k, v in pairs(value) do walk(p, v, path .. '.' .. k) end
     elseif type(value) == 'string' then
       local role = value:match('^var%((.+)%)$')
-      if (value:match('^#') and not known[value]) or (role and not p[role]) then
+      local known = value == '#00000000' or vim.tbl_contains(vim.tbl_values(p), value)
+      if (value:match('^#') and not known) or (role and not p[role]) then
         table.insert(stray, path .. ' ' .. value)
       end
     end
   end
+  local all = variants()
   local _, style = zed_theme()
-  walk(style, 'zed')
+  walk(all.redshift, style, 'zed')
+  local _, midnight = zed_theme('extras/zed/redshift-midnight.json')
+  walk(all['redshift-midnight'], midnight, 'zed-midnight')
   local scheme = sublime_scheme()
-  walk(scheme.globals, 'sublime.globals')
-  walk(scheme.rules, 'sublime.rules')
+  walk(all.redshift, scheme.globals, 'sublime.globals')
+  walk(all.redshift, scheme.rules, 'sublime.rules')
   eq(stray, {})
 end
 
 T['changed-word tints are never brighter than the panel'] = function()
-  local p = palette()
-  for _, tint in ipairs({ 'added_text', 'changed_text', 'removed_text' }) do
-    eq(ratio(p[tint], p.canvas) <= ratio(p.panel, p.canvas), true, tint)
-    eq(p[tint] ~= p[tint:gsub('_text$', '')], true, tint)
+  for variant, p in pairs(variants()) do
+    for _, tint in ipairs({ 'added_text', 'changed_text', 'removed_text' }) do
+      eq(ratio(p[tint], p.canvas) <= ratio(p.panel, p.canvas), true, variant .. ' ' .. tint)
+      eq(p[tint] ~= p[tint:gsub('_text$', '')], true, variant .. ' ' .. tint)
+    end
   end
+end
+
+T['midnight changes only the surfaces, each one darker'] = function()
+  local all = variants()
+  local p, m = all.redshift, all['redshift-midnight']
+  local changed, lighter = {}, {}
+  for role, color in pairs(p) do
+    if m[role] ~= color then
+      changed[#changed + 1] = role
+      if ratio(m[role], '#000000') >= ratio(color, '#000000') then lighter[#lighter + 1] = role end
+    end
+  end
+  table.sort(changed)
+  local want = vim.list_extend(vim.deepcopy(surfaces), { 'guide' })
+  table.sort(want)
+  eq({ changed, lighter, vim.tbl_count(m) }, { want, {}, vim.tbl_count(p) })
+end
+
+T['midnight is its own colorscheme on the midnight canvas'] = function()
+  local m = variants()['redshift-midnight']
+  child.cmd('colorscheme redshift-midnight')
+  eq(child.lua_get([[{ vim.g.colors_name, vim.o.background,
+    vim.api.nvim_get_hl(0, { name = 'Normal' }).bg, vim.api.nvim_get_hl(0, { name = 'StatusLine' }).bg,
+    vim.api.nvim_get_hl(0, { name = 'Keyword', link = false }).fg, vim.g.terminal_color_0,
+    require('config.termbg').background() }]]),
+    { 'redshift-midnight', 'dark', hex(m.canvas), hex(m.panel), hex(m.keyword), m.panel, hex(m.canvas) })
+  eq(#child.api.nvim_get_runtime_file('colors/redshift-midnight.lua', false), 1)
 end
 
 T['the builder reads only palette entries the palette defines'] = function()
@@ -517,6 +581,7 @@ T['switching away and back keeps the requested scheme'] = function()
     { 'modus-operandi', 'light', 0xffffff },
     { 'redshift', 'dark', 0x1e202e },
     { 'modus-vivendi', 'dark', 0x000000 },
+    { 'redshift-midnight', 'dark', 0x13141f },
     { 'redshift', 'dark', 0x1e202e },
   }) do
     child.cmd('colorscheme ' .. step[1])
@@ -537,6 +602,9 @@ T['loads on its own without plugin setup'] = function()
   ]])
   eq(child.lua_get([[{ vim.g.colors_name, vim.o.background }]]), { 'redshift', 'dark' })
   eq(child.lua_get([[vim.api.nvim_get_hl(0, { name = 'Normal' }).bg]]), 0x1e202e)
+  child.cmd('colorscheme redshift-midnight')
+  eq(child.lua_get([[{ vim.g.colors_name, vim.api.nvim_get_hl(0, { name = 'Normal' }).bg }]]),
+    { 'redshift-midnight', 0x13141f })
 end
 
 return T

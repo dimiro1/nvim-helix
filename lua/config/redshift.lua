@@ -45,6 +45,28 @@ M.palette = {
   term_cyan = '#72cabf',
 }
 
+-- Midnight: the same colors on surfaces at half the light, scaled in linear
+-- RGB so every surface keeps its place relative to the others.
+M.midnight = vim.tbl_extend('force', M.palette, {
+  canvas = '#13141f',
+  cursorline = '#181a26',
+  panel = '#1d1e2e',
+  selection = '#2c1020',
+  added = '#192029',
+  changed = '#1f1c21',
+  removed = '#271420',
+  added_text = '#142123',
+  changed_text = '#281d12',
+  removed_text = '#32171d',
+  guide = '#2b2d3b',
+})
+
+-- Colorscheme name -> display name and palette.
+M.variants = {
+  redshift = { name = 'Redshift', palette = M.palette },
+  ['redshift-midnight'] = { name = 'Redshift Midnight', palette = M.midnight },
+}
+
 -- Palette -> highlight groups. Pure, so tests can check every lookup.
 function M.highlights(p)
   local groups = {
@@ -330,10 +352,11 @@ end
 
 ---Render the palette as a Ghostty theme file, which Ghostty and Rex import.
 ---@param p table Palette.
+---@param name? string Theme name, 'Redshift' by default.
 ---@return string[] lines
-function M.ghostty(p)
+function M.ghostty(p, name)
   local lines = {
-    '# Redshift: generated from lua/config/redshift.lua by `make extras`.',
+    ('# %s: generated from lua/config/redshift.lua by `make extras`.'):format(name or 'Redshift'),
     'background = ' .. p.canvas,
     'foreground = ' .. p.text,
     'cursor-color = ' .. p.fill,
@@ -355,8 +378,10 @@ local ansi_names = { 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan
 
 ---Render the palette as a Zed theme family, for ~/.config/zed/themes.
 ---@param p table Palette.
+---@param name? string Theme name, 'Redshift' by default.
 ---@return string[] lines
-function M.zed(p)
+function M.zed(p, name)
+  name = name or 'Redshift'
   local transparent = '#00000000'
   local style = {
     background = p.panel,
@@ -540,9 +565,9 @@ function M.zed(p)
 
   return json_lines({
     ['$schema'] = 'https://zed.dev/schema/themes/v0.2.0.json',
-    name = 'Redshift',
+    name = name,
     author = 'Claudemiro A F Neto',
-    themes = { { name = 'Redshift', appearance = 'dark', style = style } },
+    themes = { { name = name, appearance = 'dark', style = style } },
   })
 end
 
@@ -660,23 +685,29 @@ function M.sublime(p)
   })
 end
 
--- Generated theme files for other programs, by path; `make extras` writes
--- them and a test fails when a committed one drifts.
+-- Generated theme files for other programs, by path, each rendered by
+-- calling it; `make extras` writes them and a test fails when a committed
+-- one drifts.
 M.extras = {
-  ['extras/ghostty/redshift'] = M.ghostty,
-  ['extras/zed/redshift.json'] = M.zed,
-  ['extras/sublime/Redshift.sublime-color-scheme'] = M.sublime,
+  ['extras/ghostty/redshift'] = function() return M.ghostty(M.palette) end,
+  ['extras/zed/redshift.json'] = function() return M.zed(M.palette) end,
+  ['extras/sublime/Redshift.sublime-color-scheme'] = function() return M.sublime(M.palette) end,
+  ['extras/ghostty/redshift-midnight'] = function() return M.ghostty(M.midnight, 'Redshift Midnight') end,
+  ['extras/zed/redshift-midnight.json'] = function() return M.zed(M.midnight, 'Redshift Midnight') end,
 }
 
-function M.apply()
-  local p = M.palette
+---Load a Redshift variant as the current colorscheme.
+---@param variant? string Key of `M.variants`, 'redshift' by default.
+function M.apply(variant)
+  variant = variant or 'redshift'
+  local p = M.variants[variant].palette
   vim.o.termguicolors = true
   -- With colors_name still set, changing 'background' would reload the
   -- previous scheme over this one.
   vim.g.colors_name = nil
   vim.o.background = 'dark'
   vim.cmd('highlight clear')
-  vim.g.colors_name = 'redshift'
+  vim.g.colors_name = variant
 
   for group, attributes in pairs(M.highlights(p)) do
     vim.api.nvim_set_hl(0, group, attributes)

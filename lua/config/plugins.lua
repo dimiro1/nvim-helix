@@ -234,7 +234,7 @@ function M.setup()
 
   -- Load after plugin defaults so the picker, tree, and mini modules share
   -- the theme's palette as well.
-  vim.cmd.colorscheme('redshift')
+  vim.cmd.colorscheme('redshift-midnight')
 end
 
 return M

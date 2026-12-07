@@ -382,23 +382,30 @@ the cursor they expand in full below it.
 
 ## Themes
 
-The default theme is **redshift**: red light on a space-indigo night. Keywords
+The default theme is **redshift-midnight**: red light on a deep space-indigo
+night. Keywords
 are coral, strings and numbers teal, comments lavender grey, and types and
 the names being defined platinum. A crimson block marks the cursor and the
 current search match. Every color used for code or status text meets the
 WCAG AA contrast minimum; line numbers, punctuation, and indent guides stay
 faint on purpose.
 
+**redshift** is the same theme on a lighter night: every background
+(editor, panels, selection, diff highlights) is lighter, and the text colors
+are unchanged. Switch with `:colorscheme redshift`.
+
 The same colors are available outside Neovim, in `extras/`. `make
 install-extras` copies all of them into place; to install one by hand:
 
-- **Ghostty or Rex**: copy `extras/ghostty/redshift` into
-  `~/.config/ghostty/themes/` and set `theme = redshift`, or in Rex run
+- **Ghostty or Rex**: copy `extras/ghostty/redshift` (or
+  `extras/ghostty/redshift-midnight`) into `~/.config/ghostty/themes/` and
+  set `theme = redshift` (or `theme = redshift-midnight`), or in Rex run
   **Import Theme File** from the command palette. With it in place, choose
   **Dark mode (ANSI colors only)** in Claude Code's `/theme`, and Claude
   Code draws in Redshift's colors too.
-- **Zed**: copy `extras/zed/redshift.json` into `~/.config/zed/themes/` and
-  pick **Redshift** in the theme selector.
+- **Zed**: copy `extras/zed/redshift.json` (or
+  `extras/zed/redshift-midnight.json`) into `~/.config/zed/themes/` and pick
+  **Redshift** (or **Redshift Midnight**) in the theme selector.
 - **Sublime Text 4**: copy `extras/sublime/Redshift.sublime-color-scheme`
   into the `Packages/User` folder and pick **Redshift** with **UI: Select
   Color Scheme**.
