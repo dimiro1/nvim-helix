@@ -3,7 +3,10 @@
 Reviewing a PR as uncommitted changes gives the existing Git UI and language
 servers the entire PR's code. `config.review` asks Worktrunk to create an isolated
 `review-pr-<number>` branch/worktree at the PR head, then mixed-resets HEAD/index to the merge base with the PR's own
-target. Files on disk remain at the head snapshot. New files become untracked;
+target. When a local branch already has that name, the review takes the first
+free `review-pr-<number>-<n>` (n ≥ 2) instead; the stored branch, not the PR
+number, identifies the review afterwards, so cleanup never deletes the user's
+branch. Files on disk remain at the head snapshot. New files become untracked;
 the existing changed-files picker includes them. Each layer uses its own base,
 so earlier stack layers do not reappear in later layers' diffs.
 

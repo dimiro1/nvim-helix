@@ -83,6 +83,20 @@ T['starting PR']['returns nothing after the final open PR closes'] = function()
   eq(review.starting_pr(review.order_entries(nodes, 3), nil, 141), nil)
 end
 
+T['branch name'] = MiniTest.new_set()
+T['branch name']['uses the plain name when it is free'] = function()
+  eq(review.branch_name(125, { 'main', 'review-pr-12', 'review-pr-1250' }), 'review-pr-125')
+end
+T['branch name']['suffixes a name an existing branch already uses'] = function()
+  eq(review.branch_name(125, { 'main', 'review-pr-125' }), 'review-pr-125-2')
+end
+T['branch name']['skips every taken suffix'] = function()
+  eq(review.branch_name(125, { 'review-pr-125-2', 'review-pr-125', 'review-pr-125-3' }), 'review-pr-125-4')
+end
+T['branch name']['fills the first gap in the suffixes'] = function()
+  eq(review.branch_name(125, { 'review-pr-125', 'review-pr-125-3' }), 'review-pr-125-2')
+end
+
 local function in_child(body)
   return child.lua_get('(function()\nlocal H = _G.review_helper\n' .. body .. '\nend)()')
 end
@@ -589,6 +603,42 @@ T['workflow']['Worktrunk creates the review beside the main worktree with its ow
     return { current.path == H.path(125), current.branch,
       vim.fn.isdirectory(H.state_dir .. '/worktrees') }
   ]]), { true, 'review-pr-125', 0 })
+end
+
+T['workflow']['an existing branch with the review name gets a suffixed review branch and survives completion'] = function()
+  eq(in_child([[
+    H.git('branch', 'review-pr-125', 'HEAD')
+    local before = H.git('rev-parse', 'review-pr-125')
+    H.command('ReviewPR 125')
+    local current = H.current()
+    local got = { current.branch, current.path == require('config.worktrees').canonical(H.repo .. '.review-pr-125-2'),
+      vim.fn.isdirectory(H.path(125)) }
+    H.command('ReviewDone')
+    vim.list_extend(got, { H.git('rev-parse', 'review-pr-125') == before,
+      H.git('branch', '--list', 'review-pr-125-2'), H.state().reviews['125'] == nil })
+    return got
+  ]]), { 'review-pr-125-2', true, 0, true, '', true })
+end
+
+T['workflow']['a checked-out local branch tracking the PR head branch is left untouched'] = function()
+  eq(in_child([[
+    H.git('remote', 'set-branches', '--add', 'origin', 'layer-125')
+    H.git('fetch', '-q', 'origin')
+    H.git('switch', '-q', '--track', '-c', 'layer-125', 'origin/layer-125')
+    vim.fn.writefile({ 'local work' }, H.repo .. '/local.txt')
+    H.git('add', 'local.txt')
+    H.git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'local work')
+    local before = { H.git('rev-parse', 'layer-125'), H.git('rev-parse', 'origin/layer-125') }
+    H.command('ReviewPR 125')
+    local current = H.current()
+    local got = { current.branch, current.head_sha == H.heads['125'],
+      vim.fn.readfile(current.path .. '/a.txt')[1], vim.fn.filereadable(current.path .. '/local.txt') }
+    H.command('ReviewDone')
+    vim.list_extend(got, { H.git('rev-parse', 'layer-125') == before[1],
+      H.git('rev-parse', 'origin/layer-125') == before[2], before[1] ~= before[2],
+      H.git('branch', '--show-current'), H.git('branch', '--list', 'review-pr-125') })
+    return got
+  ]]), { 'review-pr-125', true, 'layer one', 0, true, true, true, 'layer-125', '' })
 end
 
 T['workflow']['Worktrunk custom paths are honored including spaces'] = function()

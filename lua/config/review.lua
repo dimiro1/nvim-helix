@@ -249,6 +249,28 @@ local function fetch_snapshot(root, snapshot)
   return git(root, 'merge-base', snapshot.base_sha, snapshot.head_sha)
 end
 
+---Name the review branch for a PR, suffixing it when a local branch already
+---uses the name, so a review never adopts or clobbers someone's branch.
+---@param number integer PR number.
+---@param existing string[] Local branch names.
+---@return string
+function M.branch_name(number, existing)
+  local taken = {}
+  for _, name in ipairs(existing) do taken[name] = true end
+  local base = 'review-pr-' .. number
+  local name, n = base, 1
+  while taken[name] do
+    n = n + 1
+    name = base .. '-' .. n
+  end
+  return name
+end
+
+local function free_branch(root, number)
+  local out = git(root, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/')
+  return M.branch_name(number, vim.split(out, '\n', { trimempty = true }))
+end
+
 local function release_head(data, root, head)
   for _, other in pairs(data.reviews) do
     if other.head_sha == head then return end
@@ -265,12 +287,13 @@ local function relocate_legacy(data, root, review)
   -- Moving an active editor's cwd would invalidate its buffers. Once the user
   -- leaves (Worktrees or ReviewDone), the next visit can relocate safely.
   if workspaces.canonical(review.path) == root then return end
-  local branch = 'review-pr-' .. review.number
   if not review.branch then
+    local branch = free_branch(root, review.number)
     git(review.path, '-c', 'core.hooksPath=/dev/null', 'switch', '--create', branch)
     review.branch = branch
     save(data)
   end
+  local branch = review.branch
   local result, err = worktrunk.relocate(root, branch)
   if not result then error(err, 0) end
   local entry = result.entries and result.entries[1]
@@ -297,7 +320,7 @@ local function prepare(data, root, number)
   local snapshot = pr_snapshot(data, root, number)
   local base = fetch_snapshot(root, snapshot)
   unchanged(root)
-  local branch = 'review-pr-' .. number
+  local branch = free_branch(root, number)
   local created, err = worktrunk.create(root, { branch = branch, base = snapshot.head_sha, hooks = false })
   if not created then error(err, 0) end
   check(created.created_branch == true and created.branch == branch,

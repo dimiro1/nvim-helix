@@ -270,7 +270,9 @@ changes in tracked files. Save unsaved buffers before entering or leaving.
 
 Switching saves the list of open files and window layout, and a normal
 Neovim exit saves the active review's layout too. Each PR uses a dedicated
-`review-pr-<number>` branch. Worktrunk chooses the directory using your
+`review-pr-<number>` branch; if you already have a branch by that name, the
+review uses `review-pr-<number>-2` (or the next free number) and leaves yours
+alone. Worktrunk chooses the directory using your
 configured path template; by default, reviewing PR #123 from `~/code/app`
 creates `~/code/app.review-pr-123`. Sessions and review metadata stay in
 Neovim's state directory.
