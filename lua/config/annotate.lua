@@ -287,6 +287,24 @@ function M.busy(bufnr)
   return runs[bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr] ~= nil
 end
 
+-- Definitions only: matching on the words "function" or "method" would also
+-- take call nodes (Lua function_call, Java method_invocation).
+local FUNCTION_NODES = {}
+for _, kind in ipairs({
+  'function_definition',
+  'function_declaration',
+  'generator_function_declaration',
+  'method_definition',
+  'method_declaration',
+  'arrow_function',
+  'function_expression',
+  'function_item',
+  'method',
+  'function',
+}) do
+  FUNCTION_NODES[kind] = true
+end
+
 ---@param bufnr integer
 ---@param row integer 0-based
 ---@return { name: string, sel_row: integer, end_row: integer }|nil
@@ -301,7 +319,7 @@ local function ts_function(bufnr, row)
   local node = parser:named_node_for_range({ row, col, row, col }, { ignore_injections = true })
   while node do
     local kind = node:type()
-    if kind:find('function') or kind:find('method') then
+    if FUNCTION_NODES[kind] then
       local name = node:field('name')[1]
       local end_row, end_col = select(3, node:range()), select(4, node:range())
       return {

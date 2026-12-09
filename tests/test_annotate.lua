@@ -212,22 +212,70 @@ T['deep']['function scope sends one deep request for the function under the curs
   eq(child.lua_get('completions()'), 1)
 end
 
-T['deep']['re-running the same function cancels only its own job'] = function()
+T['deep']['re-running from another line of the function replaces it and spares a file run'] = function()
+  child.lua([[
+    vim.api.nvim_buf_set_lines(buf, 5, 6, false, { '    x = 1', '    y = 2', '    return charge(cart)' })
+    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_spawn()'), true)
   child.lua([[
     vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
-    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
     vim.api.nvim_win_set_cursor(0, { 6, 4 })
     vim.cmd('Annotate function')
   ]])
-  eq(child.lua_get([[vim.wait(5000, function() return A.jobs[buf] ~= nil and A.jobs[buf]['function:4'] ~= nil end, 10)]]), true)
+  eq(child.lua_get([[vim.wait(5000, function() return A.jobs[buf]['function:4'] ~= nil end, 10)]]), true)
   child.lua([[
-    _G.first = A.jobs[buf]['function:4']
-    vim.api.nvim_win_set_cursor(0, { 5, 0 })
+    _G.first, _G.file = A.jobs[buf]['function:4'], A.jobs[buf].file
+    vim.api.nvim_win_set_cursor(0, { 7, 4 })
     vim.cmd('Annotate function')
   ]])
   eq(child.lua_get('wait_idle(20000)'), true)
-  eq(child.lua_get('{ first:is_closing(), first:wait(1000).signal }'), { true, 15 })
-  eq(child.lua_get('completions()'), 1)
+  eq(child.lua_get('{ first:is_closing(), first:wait(1000).signal, file:wait(1000).signal }'), { true, 15, 0 })
+  eq(child.lua_get('completions()'), 2)
+  eq(child.lua_get([[(function()
+    local out = {}
+    for _, n in ipairs(R.notes(buf)) do
+      out[n.symbol] = n.scope
+    end
+    return out
+  end)()]]), { ['service.py'] = 'file', charge = 'file', place_order = 'deep' })
+end
+
+T['deep']['without LSP symbols the treesitter ancestor is the function'] = function()
+  child.lua([[
+    require('config.annotate_context').enclosing = function() return nil end
+    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.api.nvim_win_set_cursor(0, { 6, 4 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  local reqs = child.lua_get('requests()')
+  eq(#reqs, 1)
+  eq(reqs[1].argv[2]:find('`place_order` (lines 5-6)', 1, true) ~= nil, true, reqs[1].argv[2])
+  eq(child.lua_get([[vim.tbl_map(function(n)
+    return { n.symbol, n.line, n.scope }
+  end, R.notes(buf))]]), { { 'place_order', 5, 'deep' } })
+end
+
+T['deep']['without LSP symbols a top-level call is not a function'] = function()
+  for _, case in ipairs({
+    { 'top.py', "print('x')" },
+    { 'top.lua', "print('x')" },
+  }) do
+    child.lua(([[
+      require('config.annotate_context').enclosing = function() return nil end
+      _G.notices = {}
+      vim.fn.writefile({ %q }, repo .. '/' .. %q)
+      vim.cmd.edit(repo .. '/' .. %q)
+      vim.api.nvim_win_set_cursor(0, { 1, 2 })
+      vim.cmd('Annotate function')
+    ]]):format(case[2], case[1], case[1]))
+    eq(child.lua_get('wait_idle()'), true)
+    eq(child.lua_get('last()'), { msg = 'Annotate: no function under cursor', level = child.lua_get('vim.log.levels.ERROR') }, case[1])
+  end
+  child.lua('vim.wait(300)')
+  eq(child.lua_get('requests()'), {})
 end
 
 T['deep']['the deep note wins over a later file run'] = function()
