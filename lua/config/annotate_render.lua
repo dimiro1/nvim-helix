@@ -285,7 +285,7 @@ function M.attach(bufnr)
         return true
       end
       vim.schedule(function()
-        M.mark_stale(buf, first, last_new)
+        M.mark_stale(buf, first, math.max(first, last_new - 1))
       end)
     end,
     on_detach = function(_, buf)

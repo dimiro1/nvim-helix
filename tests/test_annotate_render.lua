@@ -328,6 +328,25 @@ T['mark_stale']['flags only notes intersecting an edit'] = function()
   eq(hl(ids[2]), 'AnnotateNote')
 end
 
+T['mark_stale']['edit variants against a note on rows 5-8'] = function()
+  setup_win()
+  local function stale_after(edit)
+    return child.lua_get(([[(function()
+      R.clear(_G.buf)
+      vim.api.nvim_buf_set_lines(_G.buf, 0, -1, false, vim.fn.map(vim.fn.range(1, 30), '"line " . v:val'))
+      local id = R.place(_G.buf, { line = 6, symbol = 'line', summary = 'A', detail = 'a' }, { start_row = 5, end_row = 8 })
+      R.attach(_G.buf)
+      %s
+      vim.wait(100)
+      return R.state[_G.buf].notes[id].stale == true
+    end)()]]):format(edit))
+  end
+  eq(stale_after([[vim.api.nvim_buf_set_lines(_G.buf, 4, 5, false, { 'edited above' })]]), false)
+  eq(stale_after([[vim.api.nvim_buf_set_lines(_G.buf, 5, 5, false, { 'x' })]]), false)
+  eq(stale_after([[vim.api.nvim_buf_set_lines(_G.buf, 6, 7, false, {})]]), true)
+  eq(stale_after([[vim.api.nvim_buf_set_lines(_G.buf, 6, 6, false, { 'inside' })]]), true)
+end
+
 T['mark_stale']['attach registers a single on_lines callback'] = function()
   setup_win()
   child.lua([[
