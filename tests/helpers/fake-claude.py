@@ -46,5 +46,8 @@ for line in notes:
         emit({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0,
                                                 "delta": {"type": "text_delta", "text": part}}})
         time.sleep(delay)
+if fail == "late":
+    print("lost connection", file=sys.stderr)
+    sys.exit(1)
 if fail != "truncate":
     emit({"type": "result", "is_error": False})
