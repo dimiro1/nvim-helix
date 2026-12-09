@@ -124,7 +124,10 @@ confirmed during review.)*
   `topline` is 1, the plugin sets `topfill` with `winrestview` so the
   overview and any note on a line-1 symbol show. It does this after
   rendering, on `CursorMoved`, and on `WinScrolled` when the view returns
-  to the top. It never scrolls a window that isn't already at the top.
+  to the top. It never scrolls a window that isn't already at the top,
+  and once the user scrolls down into those lines (`<C-e>` lowers
+  `topfill` while `topline` stays 1) it leaves them scrolled until the
+  view comes back to the top or the cursor moves onto line 1.
   *(Decided by the user: reveal it when at the top.)*
 - **Stale:** when lines inside an annotated symbol's range change, its note
   switches to a stale highlight. It is not regenerated.

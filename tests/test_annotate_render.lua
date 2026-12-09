@@ -293,6 +293,32 @@ T['refresh']['keeps the overview on top when the symbol note was placed first'] 
   eq(table.concat(rows[2]):find('SYMBOL', 1, true) ~= nil or table.concat(rows[2]):find('sd', 1, true) ~= nil, true)
 end
 
+T['refresh']['scrolling down from the top moves the view, and returning reveals again'] = function()
+  setup_win(100)
+  child.lua([[
+    R.place(_G.buf, { line = 0, symbol = '', summary = 'OV', detail = 'od' }, { start_row = 0, end_row = 0 })
+    R.place(_G.buf, { line = 1, symbol = 'line', summary = 'SYM', detail = 'sd' }, { start_row = 0, end_row = 3 })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    R.refresh(0)
+  ]])
+  local function view()
+    return child.lua_get([[(function() local v = vim.fn.winsaveview(); return { v.topline, v.topfill } end)()]])
+  end
+  eq(view(), { 1, 2 })
+  local seen = {}
+  for _ = 1, 3 do
+    child.type_keys('<C-e>')
+    seen[#seen + 1] = view()
+  end
+  eq(seen, { { 1, 1 }, { 1, 0 }, { 2, 0 } })
+  child.type_keys('<C-y>')
+  eq(view(), { 1, 2 })
+  child.type_keys('<C-e>', '<C-e>', '<C-e>', '20j', 'gg')
+  eq(view(), { 1, 2 })
+  child.type_keys('<C-e>', '10j', '10k')
+  eq(view(), { 1, 2 })
+end
+
 T['refresh']['does not touch topfill when scrolled past line 1'] = function()
   setup_win()
   child.lua([[

@@ -209,8 +209,46 @@ local function render(bufnr, id, width)
   end
 end
 
+-- Virtual lines above row 0 show only inside topfill, so the view is raised
+-- to reveal them while it sits at the top. Scrolling down from there first
+-- eats the filler with topline still 1; raising again then would undo every
+-- <C-e>, so a window remembers its last view and is left alone once the
+-- user has scrolled into the filler.
 ---@param win integer
-function M.refresh(win)
+---@param bufnr integer
+---@param force boolean
+local function reveal(win, bufnr, force)
+  local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  local row = view.lnum - 1
+  local sum = 0
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { 0, 0 }, { 0, -1 }, { details = true })) do
+    if m[4].virt_lines_above then
+      sum = sum + #m[4].virt_lines
+    end
+  end
+  local prev = vim.w[win].annotate_view
+  if prev and prev.buf ~= bufnr then
+    prev = nil
+  end
+  if view.topline == 1 and view.topfill < sum then
+    local raise = force
+      or not prev
+      or prev.topline > 1
+      or (row == 0 and prev.row ~= 0)
+      or (prev.topfill >= prev.sum and view.topfill >= prev.topfill)
+    if raise then
+      vim.api.nvim_win_call(win, function()
+        vim.fn.winrestview({ topfill = sum })
+      end)
+      view.topfill = sum
+    end
+  end
+  vim.w[win].annotate_view = { buf = bufnr, topline = view.topline, topfill = view.topfill, row = row, sum = sum }
+end
+
+---@param win integer
+---@param rendered? boolean notes were just placed or restored
+function M.refresh(win, rendered)
   win = win == 0 and vim.api.nvim_get_current_win() or win
   local bufnr = vim.api.nvim_win_get_buf(win)
   local st = M.state[bufnr]
@@ -243,21 +281,7 @@ function M.refresh(win)
     render(bufnr, target, width)
   end
 
-  vim.api.nvim_win_call(win, function()
-    local view = vim.fn.winsaveview()
-    if view.topline ~= 1 then
-      return
-    end
-    local sum = 0
-    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { 0, 0 }, { 0, -1 }, { details = true })) do
-      if m[4].virt_lines_above then
-        sum = sum + #m[4].virt_lines
-      end
-    end
-    if view.topfill < sum then
-      vim.fn.winrestview({ topfill = sum })
-    end
-  end)
+  reveal(win, bufnr, rendered == true)
 end
 
 ---@param bufnr integer

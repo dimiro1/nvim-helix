@@ -92,7 +92,7 @@ local function restore(bufnr, key, entry)
   end
   render.attach(bufnr)
   for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-    render.refresh(win)
+    render.refresh(win, true)
   end
   local st = status(bufnr)
   st.key, st.tainted, st.file_done = key, false, entry.file_done == true
@@ -251,7 +251,7 @@ local function on_note(run, symbols, line)
   end
   render.attach(run.bufnr)
   for _, win in ipairs(vim.fn.win_findbuf(run.bufnr)) do
-    render.refresh(win)
+    render.refresh(win, true)
   end
 end
 
