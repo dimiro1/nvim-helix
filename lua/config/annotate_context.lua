@@ -24,12 +24,14 @@ local M = {}
 ---@field incoming AnnotateRef[][] each path runs from the nearest caller up to the root
 ---@field outgoing AnnotateRef[]
 ---@field references AnnotateRef[] references to the entry's own symbol (servers without a call hierarchy)
+---@field incomplete? boolean the LSP budget expired before this symbol's requests finished
 
 ---@class AnnotateContext
 ---@field root string
 ---@field file string
 ---@field symbols AnnotateSymbol[]
 ---@field entries AnnotateEntry[]
+---@field incomplete? boolean the LSP budget expired
 
 ---@param ref AnnotateRef
 ---@return string
@@ -61,7 +63,8 @@ end
 ---@param entry AnnotateEntry
 ---@return string
 local function render_entry(entry)
-  local out = { ('## %s (line %d)'):format(entry.symbol, entry.line) }
+  local heading = ('## %s (line %d)'):format(entry.symbol, entry.line)
+  local out = { heading .. (entry.incomplete and ' (context incomplete)' or '') }
   for _, path in ipairs(entry.incoming) do
     local parts = {}
     for _, ref in ipairs(path) do
@@ -89,7 +92,7 @@ end
 ---@return string
 function M.render(ctx)
   if #ctx.entries == 0 then
-    return '(no LSP context available)'
+    return ctx.incomplete and '(context incomplete)' or '(no LSP context available)'
   end
   return table.concat(vim.tbl_map(render_entry, ctx.entries), '\n\n')
 end
@@ -125,7 +128,8 @@ Output format: output only JSON Lines, one JSON object per line, with no prose, 
 local FILE_RULES = [[
 
 
-Emit one note per non-trivial symbol, in file order. First emit an overview note for the whole file with line 0 and "symbol" set to the file name: what the file is for and where it sits in the application.]]
+First emit an overview note for the whole file with line 0 and "symbol" set to the file name: what the file is for and where it sits in the application. Then emit selected symbol notes in file order. Aim for roughly one symbol note per 20–30 lines across the file. Write fewer when the source has little that needs explanation.
+Skip a symbol when its note would restate its name, body or signature. Omit filler such as "pure function, exposed for tests" and only mention test exposure if it explains a non-obvious design decision.]]
 
 ---@param mode 'file'|'deep'
 ---@param target? { symbol: string, line: integer, end_line: integer }
@@ -304,8 +308,11 @@ function M.gather(bufnr, mode, target_row, cb)
   local limits = M.limits[mode]
   local client = client_for(bufnr, 'textDocument/documentSymbol')
   local root = workspace_root(bufnr, client)
+  local function realpath(fname)
+    return vim.uv.fs_realpath(fname) or fname
+  end
   local function relative(fname)
-    local real = vim.uv.fs_realpath(fname) or fname
+    local real = realpath(fname)
     return vim.fs.relpath(root, real) or real
   end
   ---@type AnnotateContext
@@ -322,15 +329,20 @@ function M.gather(bufnr, mode, target_row, cb)
   ---@type { symbol: AnnotateSymbol, outgoing: AnnotateRef[], references: AnnotateRef[], callers: table[], roots: table<string, AnnotateRef[]> }[]
   local states = {}
 
-  local function finish()
+  local function finish(timed_out)
     if done then
       return
     end
     done = true
+    ctx.incomplete = timed_out
     if timer and not timer:is_closing() then
       timer:close()
     end
-    for id in pairs(in_flight) do
+    local incomplete = {}
+    for id, owner in pairs(in_flight) do
+      if owner ~= true then
+        incomplete[owner] = true
+      end
       client:cancel_request(id)
     end
     for uri in pairs(opened) do
@@ -355,12 +367,13 @@ function M.gather(bufnr, mode, target_row, cb)
         incoming = incoming,
         outgoing = st.outgoing,
         references = st.references,
+        incomplete = incomplete[st],
       }
     end
     cb(ctx)
   end
 
-  local function request(method, params, handler)
+  local function request(st, method, params, handler)
     if done then
       return
     end
@@ -383,7 +396,7 @@ function M.gather(bufnr, mode, target_row, cb)
     end, bufnr)
     if ok and req_id then
       id = req_id
-      in_flight[id] = true
+      in_flight[id] = st or true
     else
       pending = pending - 1
     end
@@ -434,9 +447,9 @@ function M.gather(bufnr, mode, target_row, cb)
     end
   end
 
-  local function references(uri, pos, cap, name, into)
+  local function references(st, uri, pos, cap, name, into)
     ensure_open(uri)
-    request('textDocument/references', {
+    request(st, 'textDocument/references', {
       textDocument = { uri = uri },
       position = pos,
       context = { includeDeclaration = false },
@@ -448,7 +461,7 @@ function M.gather(bufnr, mode, target_row, cb)
   end
 
   local function walk_incoming(st, item, parent, level, per_level)
-    request('callHierarchy/incomingCalls', { item = item }, function(calls)
+    request(st, 'callHierarchy/incomingCalls', { item = item }, function(calls)
       if #calls == 0 then
         if parent then
           local row = item.selectionRange.start.line
@@ -457,7 +470,7 @@ function M.gather(bufnr, mode, target_row, cb)
           local key = item.uri .. ':' .. row
           if not st.roots[key] then
             st.roots[key] = {}
-            references(item.uri, item.selectionRange.start, ROOT_REFERENCES, item.name, st.roots[key])
+            references(st, item.uri, item.selectionRange.start, ROOT_REFERENCES, item.name, st.roots[key])
           end
           parent.ref.references = st.roots[key]
         end
@@ -499,30 +512,40 @@ function M.gather(bufnr, mode, target_row, cb)
     states[#states + 1] = st
     local pos = { line = symbol.sel_row, character = symbol.sel_col }
     if not hierarchy then
-      references(uri, pos, FALLBACK_REFERENCES, symbol.name, st.references)
+      references(st, uri, pos, FALLBACK_REFERENCES, symbol.name, st.references)
       return
     end
-    request('textDocument/prepareCallHierarchy', { textDocument = { uri = uri }, position = pos }, function(items)
+    request(st, 'textDocument/prepareCallHierarchy', { textDocument = { uri = uri }, position = pos }, function(items)
       local item = items[1]
       if not item then
         return
       end
       walk_incoming(st, item, nil, 1, {})
-      request('callHierarchy/outgoingCalls', { item = item }, function(calls)
-        for i = 1, math.min(limits.callees, #calls) do
-          local to = calls[i].to
-          st.outgoing[#st.outgoing + 1] = {
-            name = to.name,
-            file = relative(vim.uri_to_fname(to.uri)),
-            line = to.selectionRange.start.line + 1,
-          }
+      request(st, 'callHierarchy/outgoingCalls', { item = item }, function(calls)
+        for _, call in ipairs(calls) do
+          if #st.outgoing >= limits.callees then
+            break
+          end
+          local to = call.to
+          if vim.startswith(to.uri, 'file:') then
+            local file = vim.fs.relpath(root, realpath(vim.uri_to_fname(to.uri)))
+            if file then
+              st.outgoing[#st.outgoing + 1] = {
+                name = to.name,
+                file = file,
+                line = to.selectionRange.start.line + 1,
+              }
+            end
+          end
         end
       end)
     end)
   end
 
-  timer = vim.defer_fn(finish, limits.budget_ms)
-  request('textDocument/documentSymbol', { textDocument = { uri = uri } }, function(result)
+  timer = vim.defer_fn(function()
+    finish(true)
+  end, limits.budget_ms)
+  request(nil, 'textDocument/documentSymbol', { textDocument = { uri = uri } }, function(result)
     ctx.symbols = M.flatten(result)
     if mode == 'deep' then
       local symbol = target_row and M.enclosing(ctx.symbols, target_row)

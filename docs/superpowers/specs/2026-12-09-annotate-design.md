@@ -162,7 +162,7 @@ Everything is async; nothing blocks the UI.
 2. **Incoming calls:** for each function or method,
    `textDocument/prepareCallHierarchy` and then `callHierarchy/incomingCalls`,
    walked up 3 levels for a whole file and 5 levels for `:Annotate function`.
-3. **Outgoing calls:** `callHierarchy/outgoingCalls`, 1 level down.
+3. **Outgoing calls:** `callHierarchy/outgoingCalls`, 1 level down, limited to the workspace.
 4. **Roots:** a chain stops at a caller with no callers of its own, usually
    a framework entry point. Include that root's own source lines: its
    definition start plus the lines just above it, so decorators such as
@@ -173,7 +173,8 @@ Everything is async; nothing blocks the UI.
 5. **Fallback:** when a server has no `callHierarchyProvider` (lua_ls, for
    example), use `textDocument/references` and list each reference with its
    location and line text. With no LSP attached at all, send the file
-   alone; notes will lack connections.
+   alone. When the time budget expires, mark the unfinished entries as
+   context incomplete.
 
 Pinned capabilities (checked on a booted instance): pyright and ts_ls
 advertise `callHierarchyProvider = true`, and lua_ls does not.
@@ -194,7 +195,8 @@ advertise `callHierarchyProvider = true`, and lua_ls does not.
   connections first and include the end-user route when the context allows
   it. Explain idioms only when they are non-obvious; explain logic only for
   complex functions. Hedge any connection that is not backed by the
-  supplied context. Skip trivial symbols. Output only JSON Lines.
+  supplied context. Skip trivial symbols and aim for roughly one symbol
+  note per 20–30 lines in file mode. Output only JSON Lines.
 
 ### Backend
 
@@ -226,8 +228,9 @@ wordier.
   as its current line, read from the extmark.
 - Keyed by `sha256(PROMPT_VERSION, model, content)`, where the content is
   what is on disk.
-- **Write:** when a run finishes, the note set is written. If the buffer has
-  unsaved edits at that point, the write waits for the next save.
+- **Write:** when all runs for the buffer finish, the completed notes are
+  written. If the buffer has unsaved edits, the write waits for the next save.
+  A successful file run replaces the previous file notes and keeps deep notes.
 - **Re-key on save:** on `BufWritePost`, the note set is written under the
   new content's key, with current anchors and stale flags, and the old key
   is deleted. Notes survive edits: notes for changed symbols stay stale and
@@ -245,8 +248,9 @@ wordier.
 
 - `claude` is not on PATH: error notification; nothing is rendered.
 - Non-zero exit, or `is_error` in the result: error notification with the
-  tail of stderr or the error result. Notes already streamed stay but are
-  not cached.
+  tail of stderr or the error result. Streamed notes stay visible. The cache
+  keeps notes from completed runs, and a failed refresh preserves any
+  complete cache entry.
 - Malformed JSON lines are skipped and counted in the final notification.
 
 ### Tests

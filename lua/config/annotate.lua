@@ -14,8 +14,8 @@ M.jobs = {}
 
 ---@class AnnotateBufferState
 ---@field key? string the cache entry this buffer's notes were last written to
----@field cacheable boolean the notes are a complete set: no run is live and none failed since
----@field tainted boolean a run failed; its streamed notes stay but must not be cached
+---@field cacheable boolean the completed notes can be persisted now
+---@field failed_refresh? number time a failed file run left a complete cache entry in place
 ---@field file_done boolean the file notes come from a completed file run or a complete entry
 
 ---@type table<integer, AnnotateBufferState>
@@ -32,7 +32,8 @@ local TRACK = vim.api.nvim_create_namespace('annotate_track')
 ---@field lines string[] the buffer when the run started
 ---@field marks integer[] a TRACK mark per snapshot line, following it through edits
 ---@field started number
----@field placed integer
+---@field placed table<integer, true> note marks produced by the run
+---@field symbols_placed integer
 ---@field skipped integer
 ---@field events fun(chunk: string): string[]
 ---@field notes fun(chunk: string): string[]
@@ -58,21 +59,32 @@ end
 ---@param bufnr integer
 ---@return AnnotateBufferState
 local function status(bufnr)
-  M.state[bufnr] = M.state[bufnr] or { cacheable = false, tainted = false, file_done = false }
+  M.state[bufnr] = M.state[bufnr] or { cacheable = false, file_done = false }
   return M.state[bufnr]
 end
 
 --- Writes the buffer's note set under its current content and drops the
 --- entry it replaces.
 ---@param bufnr integer
-local function persist(bufnr)
+---@param notes AnnotateNote[]
+local function persist(bufnr, notes)
   local st = status(bufnr)
   local key = cache.key(M.model, cache.content(bufnr))
-  cache.write(key, { version = 1, file_done = st.file_done, notes = render.notes(bufnr) })
+  cache.write(key, { version = 1, file_done = st.file_done, notes = notes })
   if st.key and st.key ~= key then
     cache.delete(st.key)
   end
   st.key = key
+end
+
+---@param bufnr integer
+local function save_completed(bufnr)
+  local st = status(bufnr)
+  local notes = render.notes(bufnr, true)
+  st.cacheable = runs[bufnr] == nil and not st.failed_refresh and (st.file_done or #notes > 0)
+  if st.cacheable and not vim.bo[bufnr].modified then
+    persist(bufnr, notes)
+  end
 end
 
 ---@param bufnr integer
@@ -95,14 +107,14 @@ local function restore(bufnr, key, entry)
     render.refresh(win, true)
   end
   local st = status(bufnr)
-  st.key, st.tainted, st.file_done = key, false, entry.file_done == true
+  st.key, st.failed_refresh, st.file_done = key, nil, entry.file_done == true
   st.cacheable = runs[bufnr] == nil
 end
 
 ---@param run AnnotateRun
 ---@return boolean
 local function live(run)
-  return runs[run.bufnr] ~= nil and runs[run.bufnr][run.key] == run and vim.api.nvim_buf_is_valid(run.bufnr)
+  return runs[run.bufnr] ~= nil and runs[run.bufnr][run.key] == run and vim.api.nvim_buf_is_loaded(run.bufnr)
 end
 
 ---@param run AnnotateRun
@@ -137,6 +149,7 @@ local function cancel(bufnr, key)
   if run.proc and not run.proc:is_closing() then
     run.proc:kill('sigterm')
   end
+  render.finish(bufnr, run.placed, false)
   release(run)
 end
 
@@ -246,8 +259,12 @@ local function on_note(run, symbols, line)
   if note.line ~= 0 or run.fixed then
     note.line = range.start_row + 1
   end
-  if render.place(run.bufnr, note, range) and note.line ~= 0 then
-    run.placed = run.placed + 1
+  local id = render.place(run.bufnr, note, range, true)
+  if id then
+    run.placed[id] = true
+    if note.line ~= 0 then
+      run.symbols_placed = run.symbols_placed + 1
+    end
   end
   render.attach(run.bufnr)
   for _, win in ipairs(vim.fn.win_findbuf(run.bufnr)) do
@@ -275,6 +292,32 @@ local function on_stdout(run, symbols, chunk)
 end
 
 ---@param run AnnotateRun
+---@param success boolean
+local function complete(run, success)
+  release(run)
+  local file = run.scope == 'file'
+  render.finish(run.bufnr, run.placed, success, success and file)
+  for _, win in ipairs(vim.fn.win_findbuf(run.bufnr)) do
+    render.refresh(win)
+  end
+
+  local st = status(run.bufnr)
+  if success then
+    st.file_done = st.file_done or file
+    if file or (st.failed_refresh and run.started > st.failed_refresh) then
+      st.failed_refresh = nil
+    end
+  elseif file and st.key then
+    local cached = cache.read(st.key)
+    if cached and cached.file_done then
+      -- A deep run overlapping this failed refresh cannot rewrite the entry.
+      st.failed_refresh = vim.uv.hrtime()
+    end
+  end
+  save_completed(run.bufnr)
+end
+
+---@param run AnnotateRun
 ---@param symbols AnnotateSymbol[]
 ---@param out vim.SystemCompleted
 local function on_exit(run, symbols, out)
@@ -283,39 +326,29 @@ local function on_exit(run, symbols, out)
   for _, note in ipairs(run.notes('\n')) do
     on_note(run, symbols, note)
   end
-  release(run)
-  local stderr = vim.split(vim.trim(out.stderr or ''), '\n')
   local cmd = program()
-  local ok = false
-  if run.error then
-    fail(run.error)
-  elseif out.code ~= 0 then
-    fail(stderr[#stderr] ~= '' and stderr[#stderr] or ('%s exited with code %d'):format(cmd, out.code))
-  elseif out.signal ~= 0 then
-    fail(('%s killed by signal %d'):format(cmd, out.signal))
-  elseif not run.done then
-    fail(cmd .. ' exited without a result')
-  else
-    ok = true
-    local seconds = math.floor((vim.uv.hrtime() - run.started) / 1e9 + 0.5)
-    local msg = ('Annotated %d symbol%s in %ds'):format(run.placed, run.placed == 1 and '' or 's', seconds)
-    if run.skipped > 0 then
-      msg = msg .. (', skipped %d malformed'):format(run.skipped)
+  local problem = run.error
+  if not problem then
+    if out.code ~= 0 then
+      local stderr = vim.split(vim.trim(out.stderr or ''), '\n')
+      problem = stderr[#stderr] ~= '' and stderr[#stderr] or ('%s exited with code %d'):format(cmd, out.code)
+    elseif out.signal ~= 0 then
+      problem = ('%s killed by signal %d'):format(cmd, out.signal)
+    elseif not run.done then
+      problem = cmd .. ' exited without a result'
     end
-    vim.notify(msg, vim.log.levels.INFO)
   end
-
-  local st = status(run.bufnr)
-  if not ok then
-    st.tainted = true
-  elseif run.scope == 'file' then
-    st.tainted, st.file_done = false, true
+  complete(run, not problem)
+  if problem then
+    return fail(problem)
   end
-  -- Another run still streaming would leave its partial notes in the set.
-  st.cacheable = not st.tainted and runs[run.bufnr] == nil
-  if st.cacheable and not vim.bo[run.bufnr].modified then
-    persist(run.bufnr)
+  local count = run.symbols_placed
+  local seconds = math.floor((vim.uv.hrtime() - run.started) / 1e9 + 0.5)
+  local msg = ('Annotated %d symbol%s in %ds'):format(count, count == 1 and '' or 's', seconds)
+  if run.skipped > 0 then
+    msg = msg .. (', skipped %d malformed'):format(run.skipped)
   end
+  vim.notify(msg, vim.log.levels.INFO)
 end
 
 ---@param run AnnotateRun
@@ -343,7 +376,7 @@ local function spawn(run, ctx)
     end)
   end)
   if not ok then
-    release(run)
+    complete(run, false)
     return fail(tostring(proc))
   end
   run.proc = proc
@@ -423,7 +456,8 @@ local function begin(bufnr, key, scope, prompt)
     lines = lines,
     marks = {},
     started = vim.uv.hrtime(),
-    placed = 0,
+    placed = {},
+    symbols_placed = 0,
     skipped = 0,
     events = stream.splitter(),
     notes = stream.splitter(),
@@ -466,6 +500,9 @@ function M.run(bufnr, scope, opts)
     local key = cache.key(M.model, cache.content(bufnr))
     local entry = cache.read(key)
     if entry and entry.file_done then
+      if runs[bufnr] then
+        return vim.notify('Annotations are in progress', vim.log.levels.INFO)
+      end
       restore(bufnr, key, entry)
       return vim.notify('Annotations restored from cache', vim.log.levels.INFO)
     end
@@ -501,7 +538,7 @@ function M.run(bufnr, scope, opts)
       target = target and { name = target.name, sel_row = target.sel_row, end_row = target.end_row }
         or ts_function(bufnr, row)
       if not target then
-        release(run)
+        complete(run, false)
         return fail('no function under cursor')
       end
       first, last, name = target.sel_row, target.end_row, target.name
@@ -574,7 +611,9 @@ function M.setup()
       render.highlights()
     end,
   })
-  vim.api.nvim_create_autocmd('BufWipeout', {
+  -- :bdelete only unloads, and the empty buffer it leaves would hash and
+  -- persist as if its notes were gone.
+  vim.api.nvim_create_autocmd({ 'BufUnload', 'BufWipeout' }, {
     group = group,
     callback = function(ev)
       if runs[ev.buf] or render.state[ev.buf] then
@@ -606,8 +645,8 @@ function M.setup()
     group = group,
     callback = function(ev)
       local st = M.state[ev.buf]
-      if st and st.cacheable and #render.notes(ev.buf) > 0 then
-        persist(ev.buf)
+      if st and st.cacheable then
+        persist(ev.buf, render.notes(ev.buf, true))
       end
     end,
   })

@@ -15,7 +15,14 @@ end
 
 M.highlights()
 
----@type table<integer, { notes: table<integer, AnnotateNote>, expanded: integer|nil, width: integer|nil }>
+---@class AnnotateRenderState
+---@field notes table<integer, AnnotateNote>
+---@field provisional table<integer, 'running'|'failed'>
+---@field hidden table<integer, true>
+---@field expanded? integer
+---@field width? integer
+
+---@type table<integer, AnnotateRenderState>
 M.state = {}
 
 ---@type table<integer, true>
@@ -116,40 +123,6 @@ function M.anchor(lines, note)
 end
 
 ---@param bufnr integer
----@param note AnnotateNote
----@param range { start_row: integer, end_row: integer }
----@return integer|nil mark_id
-function M.place(bufnr, note, range)
-  local st = M.state[bufnr] or { notes = {} }
-  M.state[bufnr] = st
-
-  for id, old in pairs(st.notes) do
-    local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, {})
-    if pos[1] == range.start_row and (old.line == 0) == (note.line == 0) then
-      if old.scope == 'deep' and note.scope == 'file' then
-        return nil
-      end
-      vim.api.nvim_buf_del_extmark(bufnr, M.ns, id)
-      st.notes[id] = nil
-    end
-  end
-
-  local end_row = math.max(range.start_row, math.min(range.end_row, vim.api.nvim_buf_line_count(bufnr) - 1))
-  local indent = vim.api.nvim_buf_call(bufnr, function()
-    return vim.fn.indent(range.start_row + 1)
-  end)
-  local id = vim.api.nvim_buf_set_extmark(bufnr, M.ns, range.start_row, 0, {
-    end_row = end_row,
-    virt_lines_above = true,
-    virt_lines = M.virt_lines(note, { expanded = false, indent = indent, width = 0 }),
-  })
-  st.notes[id] = note
-
-  M.settle(bufnr, range.start_row, M.state[bufnr].width or 80)
-  return id
-end
-
----@param bufnr integer
 ---@param id integer
 ---@param width integer
 local function put(bufnr, id, width)
@@ -179,8 +152,8 @@ end
 function M.settle(bufnr, row, width)
   local st = M.state[bufnr]
   local ids = {}
-  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, 0 }, { details = true })) do
-    if st.notes[m[1]] and m[2] == row then
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, -1 }, { details = true })) do
+    if st.notes[m[1]] and not st.hidden[m[1]] and m[2] == row then
       ids[#ids + 1] = { id = m[1], end_row = m[4].end_row }
     end
   end
@@ -196,6 +169,120 @@ function M.settle(bufnr, row, width)
   end)
   for _, e in ipairs(ids) do
     put(bufnr, e.id, width)
+  end
+end
+
+---@param bufnr integer
+---@param st AnnotateRenderState
+---@param id integer
+local function remove(bufnr, st, id)
+  vim.api.nvim_buf_del_extmark(bufnr, M.ns, id)
+  st.notes[id], st.provisional[id], st.hidden[id] = nil, nil, nil
+end
+
+---@param st AnnotateRenderState
+---@param id integer
+---@param other? integer
+---@return boolean
+local function preferred(st, id, other)
+  if not other then
+    return true
+  end
+  local deep = st.notes[id].scope == 'deep'
+  local other_deep = st.notes[other].scope == 'deep'
+  if deep ~= other_deep then
+    return deep
+  end
+  return id > other
+end
+
+-- Keep the visible note and the last successful note independently. The
+-- successful note keeps its range while a streamed replacement covers it.
+---@param bufnr integer
+---@param row integer
+local function reconcile(bufnr, row)
+  local st = M.state[bufnr]
+  local visible, committed = {}, {}
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, -1 }, { details = true })
+  for _, mark in ipairs(marks) do
+    local id = mark[1]
+    local kind = st.notes[id].line == 0 and 'overview' or 'symbol'
+    if preferred(st, id, visible[kind]) then
+      visible[kind] = id
+    end
+    if not st.provisional[id] and preferred(st, id, committed[kind]) then
+      committed[kind] = id
+    end
+  end
+  for _, mark in ipairs(marks) do
+    local id = mark[1]
+    local kind = st.notes[id].line == 0 and 'overview' or 'symbol'
+    if visible[kind] == id then
+      st.hidden[id] = nil
+    elseif committed[kind] == id or st.provisional[id] == 'running' then
+      if not st.hidden[id] then
+        vim.api.nvim_buf_set_extmark(bufnr, M.ns, row, 0, { id = id, end_row = mark[4].end_row })
+        st.hidden[id] = true
+      end
+    else
+      remove(bufnr, st, id)
+    end
+  end
+  M.settle(bufnr, row, st.width or 80)
+end
+
+---@param bufnr integer
+---@param note AnnotateNote
+---@param range { start_row: integer, end_row: integer }
+---@param provisional? boolean
+---@return integer|nil mark_id
+function M.place(bufnr, note, range, provisional)
+  local st = M.state[bufnr] or { notes = {}, provisional = {}, hidden = {} }
+  M.state[bufnr] = st
+
+  local row = range.start_row
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, -1 }, {})) do
+    local id = mark[1]
+    local old = st.notes[id]
+    if old.scope == 'deep' and note.scope == 'file' and not st.provisional[id] and (old.line == 0) == (note.line == 0) then
+      return nil
+    end
+  end
+
+  local end_row = math.max(row, math.min(range.end_row, vim.api.nvim_buf_line_count(bufnr) - 1))
+  local id = vim.api.nvim_buf_set_extmark(bufnr, M.ns, row, 0, { end_row = end_row })
+  st.notes[id] = note
+  st.provisional[id] = provisional and 'running' or nil
+  reconcile(bufnr, row)
+  return id
+end
+
+---@param bufnr integer
+---@param placed table<integer, true>
+---@param success boolean
+---@param replace_file? boolean
+function M.finish(bufnr, placed, success, replace_file)
+  local st = M.state[bufnr]
+  if not st or not vim.api.nvim_buf_is_loaded(bufnr) then
+    return
+  end
+  local rows = {}
+  for id, note in pairs(st.notes) do
+    local obsolete = replace_file and note.scope == 'file' and not placed[id]
+    if placed[id] or obsolete then
+      local row = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, {})[1]
+      if row then
+        rows[row] = true
+      end
+      if obsolete then
+        remove(bufnr, st, id)
+      else
+        st.provisional[id] = not success and 'failed' or nil
+      end
+    end
+  end
+  for row in pairs(rows) do
+    reconcile(bufnr, row)
   end
 end
 
@@ -261,7 +348,7 @@ function M.refresh(win, rendered)
   local target, best_span, best_start
   local hits = vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, 0 }, { overlap = true, details = true })
   for _, m in ipairs(hits) do
-    if st.notes[m[1]] then
+    if st.notes[m[1]] and not st.hidden[m[1]] then
       local span = m[4].end_row - m[2]
       if not target or span < best_span or (span == best_span and m[2] > best_start) then
         target, best_span, best_start = m[1], span, m[2]
@@ -297,7 +384,9 @@ function M.mark_stale(bufnr, first_row, last_row)
     local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, { details = true })
     if pos[1] and pos[1] <= last_row and pos[3].end_row >= first_row then
       note.stale = true
-      render(bufnr, id, st.width or 80)
+      if not st.hidden[id] then
+        render(bufnr, id, st.width or 80)
+      end
     end
   end
 end
@@ -325,8 +414,9 @@ function M.attach(bufnr)
 end
 
 ---@param bufnr integer
+---@param committed? boolean only notes from completed runs
 ---@return AnnotateNote[]
-function M.notes(bufnr)
+function M.notes(bufnr, committed)
   local st = M.state[bufnr]
   local out = {}
   if not st then
@@ -334,7 +424,7 @@ function M.notes(bufnr)
   end
   for id, note in pairs(st.notes) do
     local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, { details = true })
-    if pos[1] then
+    if pos[1] and (committed and not st.provisional[id] or not committed and not st.hidden[id]) then
       local copy = vim.deepcopy(note)
       if note.line ~= 0 then
         copy.line = pos[1] + 1

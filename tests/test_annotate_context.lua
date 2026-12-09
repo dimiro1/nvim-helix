@@ -112,6 +112,13 @@ T['prompt']['file mode states the output contract'] = function()
   eq(p:find('exactly one', 1, true), nil)
 end
 
+T['prompt']['file mode asks for sparse notes with information beyond the source'] = function()
+  local p = ctx_mod.prompt('file')
+  eq(p:find('one symbol note per 20–30 lines', 1, true) ~= nil, true)
+  eq(p:find('Skip a symbol when', 1, true) ~= nil, true)
+  eq(p:find('pure function, exposed for tests', 1, true) ~= nil, true)
+end
+
 T['prompt']['deep mode targets one symbol'] = function()
   local p = ctx_mod.prompt('deep', { symbol = 'f', line = 7, end_line = 20 })
   eq(p:find('exactly one', 1, true) ~= nil, true)
@@ -256,6 +263,26 @@ T['gather'] = MiniTest.new_set({
             return notify(self, method, params)
           end
           return log
+        end
+
+        -- Return nil from a response function to leave the request pending.
+        _G.mock_hierarchy = function(respond)
+          local requests, cancelled = 0, {}
+          vim.lsp.get_clients = function()
+            return { {
+              supports_method = function() return true end,
+              request = function(_, method, params, cb)
+                requests = requests + 1
+                local response = respond(method, params)
+                if response then
+                  vim.schedule(function() cb(nil, response) end)
+                end
+                return true, requests
+              end,
+              cancel_request = function(_, id) cancelled[#cancelled + 1] = id end,
+            } }
+          end
+          return cancelled
         end
 
         _G.entry = function(ctx, symbol)
@@ -510,6 +537,68 @@ T['gather']['without an LSP client calls back at once with no entries'] = functi
   eq(got.ctx.entries, {})
   eq(got.ctx.symbols, {})
   eq(got.ms < 100, true)
+end
+
+T['gather']['only workspace callees count toward the cap'] = function()
+  child.lua([[open_fixture('py', 'service.py')]])
+  local got = child.lua_get([[(function()
+    local root = vim.fs.root(0, '.git')
+    local uri = vim.uri_from_bufnr(0)
+    local pos = { line = 0, character = 4 }
+    local range = { start = pos, ['end'] = pos }
+    local target = { name = 'charge', uri = uri, selectionRange = range }
+    local calls = {}
+    for i = 1, 10 do
+      calls[i] = { to = { name = 'external' .. i, uri = vim.uri_from_fname(root .. '-outside/lib.py'), selectionRange = range } }
+    end
+    calls[11] = { to = target }
+    local responses = {
+      ['textDocument/documentSymbol'] = { { name = 'charge', kind = 12, range = range, selectionRange = range } },
+      ['textDocument/prepareCallHierarchy'] = { target },
+      ['callHierarchy/incomingCalls'] = {},
+      ['callHierarchy/outgoingCalls'] = calls,
+    }
+    mock_hierarchy(function(method) return responses[method] end)
+    local ctx
+    ac.gather(vim.api.nvim_get_current_buf(), 'file', nil, function(c) ctx = c end)
+    vim.wait(100, function() return ctx ~= nil end, 5)
+    return { outgoing = ctx.entries[1].outgoing, rendered = ac.render(ctx) }
+  end)()]])
+  eq(got.outgoing, { { name = 'charge', file = 'service.py', line = 1 } })
+  eq(got.rendered:find('external', 1, true), nil)
+end
+
+T['gather']['the budget marks only entries with outstanding requests as incomplete'] = function()
+  child.lua([[open_fixture('py', 'service.py')]])
+  local got = child.lua_get([[(function()
+    local uri = vim.uri_from_bufnr(0)
+    local symbols, items = {}, {}
+    for i, name in ipairs({ 'charge', 'place_order' }) do
+      local pos = { line = i - 1, character = 4 }
+      local range = { start = pos, ['end'] = pos }
+      symbols[i] = { name = name, kind = 12, range = range, selectionRange = range }
+      items[i] = { name = name, uri = uri, selectionRange = range }
+    end
+    local cancelled = mock_hierarchy(function(method, params)
+      if method == 'textDocument/documentSymbol' then
+        return symbols
+      end
+      if method == 'textDocument/prepareCallHierarchy' then
+        return { items[params.position.line + 1] }
+      end
+      if method == 'callHierarchy/incomingCalls' and params.item.name == 'place_order' then
+        return nil
+      end
+      return {}
+    end)
+    ac.limits.file.budget_ms = 25
+    local ctx
+    ac.gather(vim.api.nvim_get_current_buf(), 'file', nil, function(c) ctx = c end)
+    vim.wait(300, function() return ctx ~= nil end, 5)
+    return { rendered = ac.render(ctx), cancelled = #cancelled }
+  end)()]])
+  eq(got.rendered, '## charge (line 1)\n\n## place_order (line 2) (context incomplete)')
+  eq(got.cancelled, 1)
 end
 
 T['gather']['the budget cuts gathering short and calls back exactly once'] = function()

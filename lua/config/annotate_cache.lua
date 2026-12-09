@@ -1,6 +1,6 @@
 local M = {}
 
-M.PROMPT_VERSION = 1
+M.PROMPT_VERSION = 2
 
 ---@class AnnotateCacheEntry
 ---@field version 1

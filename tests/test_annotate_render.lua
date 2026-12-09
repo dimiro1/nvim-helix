@@ -176,6 +176,19 @@ T['place']['another note replaces an older one on the row'] = function()
   eq(res, { summary = 'new', count = 1, marks = 1 })
 end
 
+T['place']['replaces an older note whose extmark moved away from column zero'] = function()
+  local got = child.lua_get([[(function()
+    local range = { start_row = 2, end_row = 2 }
+    local old = R.place(_G.buf, { line = 3, symbol = 'line', summary = 'old', detail = 'd', scope = 'file' }, range)
+    vim.api.nvim_buf_set_text(_G.buf, 2, 0, 2, 0, { '  ' })
+    local col = vim.api.nvim_buf_get_extmark_by_id(_G.buf, R.ns, old, {})[2]
+    R.place(_G.buf, { line = 3, symbol = 'line', summary = 'new', detail = 'd', scope = 'file' }, range)
+    local notes = R.notes(_G.buf)
+    return { col, #notes, notes[1].summary }
+  end)()]])
+  eq(got, { 2, 1, 'new' })
+end
+
 T['place']['clamps an out-of-range end_row'] = function()
   child.lua([[
     vim.api.nvim_buf_set_lines(_G.buf, 0, -1, false, { 'a', 'b', 'c' })
