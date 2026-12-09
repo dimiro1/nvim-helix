@@ -871,7 +871,7 @@ T['command']['config: the command and its autocmds'] = function()
     end
     return out
   end)()]])
-  eq(events, { CursorMoved = true, WinScrolled = true, BufWipeout = true, BufReadPost = true, BufWritePost = true })
+  eq(events, { CursorMoved = true, WinScrolled = true, ColorScheme = true, BufWipeout = true, BufReadPost = true, BufWritePost = true })
   eq(child.lua_get('{ A.model, A.backend }'), { 'sonnet', 'claude' })
   eq(child.lua_get([[require('config.annotate_stream').backends[A.backend] ~= nil]]), true)
 end

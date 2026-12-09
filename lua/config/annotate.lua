@@ -568,6 +568,12 @@ function M.setup()
       end
     end,
   })
+  vim.api.nvim_create_autocmd('ColorScheme', {
+    group = group,
+    callback = function()
+      render.highlights()
+    end,
+  })
   vim.api.nvim_create_autocmd('BufWipeout', {
     group = group,
     callback = function(ev)

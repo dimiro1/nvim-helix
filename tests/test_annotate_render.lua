@@ -405,11 +405,31 @@ end
 
 T['highlights'] = MiniTest.new_set()
 
-T['highlights']['default links exist after boot'] = function()
-  child.lua([[require('config.annotate_render')]])
-  eq(child.lua_get([[vim.api.nvim_get_hl(0, { name = 'AnnotateNote' }).link]]), 'Comment')
-  eq(child.lua_get([[vim.api.nvim_get_hl(0, { name = 'AnnotateStale' }).link]]), 'NonText')
-  eq(child.lua_get([[vim.api.nvim_get_hl(0, { name = 'AnnotateOverview' }).link]]), 'Special')
+T['highlights']['every group is defined after boot'] = function()
+  eq(child.lua_get([[vim.tbl_map(function(name)
+    return next(vim.api.nvim_get_hl(0, { name = name })) ~= nil
+  end, { 'AnnotateNote', 'AnnotateStale', 'AnnotateOverview' })]]), { true, true, true })
+end
+
+T['highlights']['default links come back after a colorscheme that leaves them out'] = function()
+  child.cmd('colorscheme redshift')
+  child.cmd('colorscheme modus-vivendi')
+  eq(child.lua_get([[vim.tbl_map(function(name)
+    return vim.api.nvim_get_hl(0, { name = name, link = true }).link
+  end, { 'AnnotateNote', 'AnnotateStale', 'AnnotateOverview' })]]), { 'Comment', 'NonText', 'Special' })
+end
+
+T['highlights']['a colorscheme that sets them keeps its own colors'] = function()
+  child.cmd('colorscheme modus-vivendi')
+  child.cmd('colorscheme redshift')
+  local got = child.lua_get([[{
+    note = vim.api.nvim_get_hl(0, { name = 'AnnotateNote', link = false }).fg,
+    comment = vim.api.nvim_get_hl(0, { name = 'Comment', link = false }).fg,
+    palette = require('config.redshift').palette.note,
+  }]])
+  eq(('#%06x'):format(got.note), got.palette)
+  eq(got.palette, '#c0af59')
+  eq(got.note ~= got.comment, true)
 end
 
 return T

@@ -5,9 +5,15 @@ M.ns = vim.api.nvim_create_namespace('annotate')
 local MIN_WIDTH = 20
 local ANCHOR_RADIUS = 3
 
-for name, link in pairs({ AnnotateNote = 'Comment', AnnotateStale = 'NonText', AnnotateOverview = 'Special' }) do
-  vim.api.nvim_set_hl(0, name, { link = link, default = true })
+-- `:colorscheme` clears every group first, so a scheme that leaves these
+-- out would otherwise blank the notes; `default` keeps a scheme's own.
+function M.highlights()
+  for name, link in pairs({ AnnotateNote = 'Comment', AnnotateStale = 'NonText', AnnotateOverview = 'Special' }) do
+    vim.api.nvim_set_hl(0, name, { link = link, default = true })
+  end
 end
+
+M.highlights()
 
 ---@type table<integer, { notes: table<integer, AnnotateNote>, expanded: integer|nil, width: integer|nil }>
 M.state = {}
