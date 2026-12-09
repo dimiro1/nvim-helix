@@ -29,6 +29,7 @@ M.palette = {
   error = '#f46677',
   warning = '#eca351',
   info = '#72cabf',
+  note = '#c0af59', -- :Annotate notes, apart from comments
   -- faint marks
   dim = '#7c808d',
   faint = '#5a5c6d',
@@ -255,6 +256,9 @@ function M.highlights(p)
     LspReferenceTarget = { link = 'LspReferenceText' },
     LspSignatureActiveParameter = { fg = p.strong, bold = true },
     LspInlayHint = { fg = p.faint, underdotted = true },
+    AnnotateNote = { fg = p.note },
+    AnnotateOverview = { fg = p.note, bold = true },
+    AnnotateStale = { fg = p.faint },
     SnippetTabstop = { bg = p.panel },
     SpellBad = { sp = p.error, undercurl = true },
     SpellCap = { sp = p.warning, undercurl = true },

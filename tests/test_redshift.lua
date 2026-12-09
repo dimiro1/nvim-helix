@@ -66,7 +66,7 @@ end
 
 local surfaces = { 'canvas', 'cursorline', 'panel', 'selection', 'added', 'changed', 'removed',
   'added_text', 'changed_text', 'removed_text' }
-local text = { 'strong', 'text', 'comment', 'keyword', 'data', 'error', 'warning', 'info' }
+local text = { 'strong', 'text', 'comment', 'keyword', 'data', 'error', 'warning', 'info', 'note' }
 local ansi = { 'term_red', 'term_green', 'term_yellow', 'term_blue', 'term_magenta', 'term_cyan' }
 
 T['is a dark colorscheme that paints its canvas and a flat gutter'] = function()
@@ -557,6 +557,20 @@ T['statusline accents pass WCAG AA on the bar'] = function()
     if r < 4.5 then table.insert(low, ('%s %.2f'):format(group, r)) end
   end
   eq(low, {})
+end
+
+T['annotations have their own color, never the comment color'] = function()
+  local p = palette()
+  eq({
+    note = hl('AnnotateNote').fg,
+    overview = { hl('AnnotateOverview').fg, hl('AnnotateOverview').bold },
+    stale = hl('AnnotateStale').fg,
+  }, {
+    note = hex(p.note),
+    overview = { hex(p.note), true },
+    stale = hex(p.faint),
+  })
+  eq(p.note ~= p.comment, true)
 end
 
 T['integrations repaint from the palette'] = function()
