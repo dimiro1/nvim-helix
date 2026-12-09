@@ -30,7 +30,7 @@ plugins or shadow Vim grammar keys need to clear those bars, not just work.
 
 - `init.lua` — entry; makes itself location-independent (tests boot
   `nvim --clean -u init.lua`)
-- `lua/config/{options,plugins,anysphere,modus,redshift,lsp,keymaps,pickers,explorer,tree,zoxide,everything,commands,worktrees,review,permalink,processes,statusline,breadcrumbs,terminal,termbg,claude,zoom}.lua`
+- `lua/config/{options,plugins,anysphere,modus,redshift,lsp,keymaps,pickers,explorer,tree,zoxide,everything,commands,worktrees,review,permalink,processes,statusline,breadcrumbs,terminal,termbg,claude,zoom,annotate,annotate_stream,annotate_cache,annotate_render,annotate_context}.lua`
 - `colors/anysphere.lua` — native `:colorscheme anysphere` entry point
 - `lua/config/redshift.lua` + `colors/redshift{,-midnight}.lua` — the user's own dark
   theme: hand-picked palette data, WCAG AA for every text color.
@@ -61,3 +61,6 @@ and cleanup. The integration tests run real Worktrunk and CI installs it;
 missing Worktrunk is a failure, not a skip. PR reviews also require `gh`.
 Their automated tests replace gh with a Python 3 fixture executable;
 `make test-review-live` is an explicitly configured, read-only GitHub check.
+`claude` (Claude Code CLI) is optional: `:Annotate` needs it and refuses
+without it. Its tests replace claude with `tests/helpers/fake-claude.py`
+and never reach the network.

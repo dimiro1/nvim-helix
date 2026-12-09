@@ -1,3 +1,4 @@
+local cache = require('config.annotate_cache')
 local context = require('config.annotate_context')
 local render = require('config.annotate_render')
 local stream = require('config.annotate_stream')
@@ -10,6 +11,9 @@ M.backend = 'claude'
 
 ---@type table<integer, table<string, vim.SystemObj>>
 M.jobs = {}
+
+---@type table<integer, { key?: string, cacheable: boolean }>
+M.state = {}
 
 local TRACK = vim.api.nvim_create_namespace('annotate_track')
 
@@ -28,6 +32,7 @@ local TRACK = vim.api.nvim_create_namespace('annotate_track')
 ---@field notes fun(chunk: string): string[]
 ---@field proc? vim.SystemObj
 ---@field error? string
+---@field done? boolean the backend reported a finished result
 
 -- Every run in flight, from the snapshot through context gathering to the
 -- process exit; M.jobs holds only the spawned processes.
@@ -42,6 +47,54 @@ end
 ---@param msg string
 local function fail(msg)
   vim.notify('Annotate: ' .. msg, vim.log.levels.ERROR)
+end
+
+---@param bufnr integer
+---@return { key?: string, cacheable: boolean }
+local function status(bufnr)
+  M.state[bufnr] = M.state[bufnr] or { cacheable = false }
+  return M.state[bufnr]
+end
+
+--- Writes the buffer's note set under its current content and drops the
+--- entry it replaces.
+---@param bufnr integer
+---@param file_done boolean a file run just completed
+local function persist(bufnr, file_done)
+  local st = status(bufnr)
+  local key = cache.key(M.model, cache.content(bufnr))
+  for _, k in ipairs({ st.key, key }) do
+    local prev = k and cache.read(k)
+    file_done = file_done or (prev ~= nil and prev.file_done == true)
+  end
+  cache.write(key, { version = 1, file_done = file_done, notes = render.notes(bufnr) })
+  if st.key and st.key ~= key then
+    cache.delete(st.key)
+  end
+  st.key = key
+end
+
+---@param bufnr integer
+---@param key string
+---@param entry AnnotateCacheEntry
+local function restore(bufnr, key, entry)
+  render.clear(bufnr)
+  local count = vim.api.nvim_buf_line_count(bufnr)
+  for _, note in ipairs(entry.notes) do
+    local valid = type(note) == 'table' and type(note.line) == 'number'
+      and type(note.summary) == 'string' and type(note.detail) == 'string'
+    if valid and note.line <= count then
+      local start = math.max(note.line - 1, 0)
+      local finish = type(note.end_line) == 'number' and note.end_line - 1 or start
+      render.place(bufnr, note, { start_row = start, end_row = math.max(start, finish) })
+    end
+  end
+  render.attach(bufnr)
+  for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
+    render.refresh(win)
+  end
+  local st = status(bufnr)
+  st.key, st.cacheable = key, true
 end
 
 ---@param run AnnotateRun
@@ -209,6 +262,8 @@ local function on_stdout(run, symbols, chunk)
     local event = backend.parse(line)
     if event and event.error then
       run.error = event.error
+    elseif event and event.done then
+      run.done = true
     elseif event and event.text then
       for _, note in ipairs(run.notes(event.text)) do
         on_note(run, symbols, note)
@@ -229,13 +284,21 @@ local function on_exit(run, symbols, out)
   release(run)
   local stderr = vim.split(vim.trim(out.stderr or ''), '\n')
   local cmd = program()
+  local st = status(run.bufnr)
+  st.cacheable = false
   if run.error then
     fail(run.error)
   elseif out.code ~= 0 then
     fail(stderr[#stderr] ~= '' and stderr[#stderr] or ('%s exited with code %d'):format(cmd, out.code))
   elseif out.signal ~= 0 then
     fail(('%s killed by signal %d'):format(cmd, out.signal))
+  elseif not run.done then
+    fail(cmd .. ' exited without a result')
   else
+    st.cacheable = true
+    if not vim.bo[run.bufnr].modified then
+      persist(run.bufnr, run.scope == 'file')
+    end
     local seconds = math.floor((vim.uv.hrtime() - run.started) / 1e9 + 0.5)
     local msg = ('Annotated %d symbol%s in %ds'):format(run.placed, run.placed == 1 and '' or 's', seconds)
     if run.skipped > 0 then
@@ -360,6 +423,7 @@ local function begin(bufnr, key, scope, prompt)
   end
   runs[bufnr] = runs[bufnr] or {}
   runs[bufnr][key] = run
+  status(bufnr).cacheable = false
   vim.notify('Annotating ' .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ':t') .. '…', vim.log.levels.INFO)
   return run
 end
@@ -387,6 +451,14 @@ function M.run(bufnr, scope, opts)
   bufnr = bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr
   if vim.bo[bufnr].buftype ~= '' or vim.api.nvim_buf_get_name(bufnr) == '' then
     return fail('buffer has no file')
+  end
+  if scope == 'file' and not opts.force then
+    local key = cache.key(M.model, cache.content(bufnr))
+    local entry = cache.read(key)
+    if entry and entry.file_done then
+      restore(bufnr, key, entry)
+      return vim.notify('Annotations restored from cache', vim.log.levels.INFO)
+    end
   end
   local cmd = program()
   if vim.fn.executable(cmd) == 0 then
@@ -436,6 +508,11 @@ function M.clear(bufnr)
   bufnr = bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr
   stop(bufnr)
   render.clear(bufnr)
+  local st = M.state[bufnr]
+  if st and st.key then
+    cache.delete(st.key)
+  end
+  M.state[bufnr] = nil
 end
 
 function M.setup()
@@ -487,6 +564,34 @@ function M.setup()
       if runs[ev.buf] or render.state[ev.buf] then
         stop(ev.buf)
         render.clear(ev.buf)
+      end
+      M.state[ev.buf] = nil
+    end,
+  })
+  vim.api.nvim_create_autocmd('BufReadPost', {
+    group = group,
+    callback = function(ev)
+      if runs[ev.buf] or render.state[ev.buf] then
+        stop(ev.buf)
+        render.clear(ev.buf)
+      end
+      M.state[ev.buf] = nil
+      if vim.bo[ev.buf].buftype ~= '' then
+        return
+      end
+      local key = cache.key(M.model, cache.content(ev.buf))
+      local entry = cache.read(key)
+      if entry then
+        restore(ev.buf, key, entry)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd('BufWritePost', {
+    group = group,
+    callback = function(ev)
+      local st = M.state[ev.buf]
+      if st and st.cacheable and #render.notes(ev.buf) > 0 then
+        persist(ev.buf, false)
       end
     end,
   })

@@ -41,7 +41,7 @@ function M.read(key)
   local text = fd:read('*a')
   fd:close()
   local ok, entry = pcall(vim.json.decode, text)
-  if not ok or type(entry) ~= 'table' or entry.version ~= 1 then
+  if not ok or type(entry) ~= 'table' or entry.version ~= 1 or type(entry.notes) ~= 'table' then
     return nil
   end
   return entry

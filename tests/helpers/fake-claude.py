@@ -46,4 +46,5 @@ for line in notes:
         emit({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0,
                                                 "delta": {"type": "text_delta", "text": part}}})
         time.sleep(delay)
-emit({"type": "result", "is_error": False})
+if fail != "truncate":
+    emit({"type": "result", "is_error": False})

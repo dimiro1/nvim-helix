@@ -95,6 +95,16 @@ T['read of a wrong version is nil'] = function()
   eq(child.lua_get('_G.got == nil'), true)
 end
 
+T['read of an entry whose notes are not a list is nil'] = function()
+  child.lua([[
+    local key = C.key('m', 'x')
+    vim.fn.mkdir(C.dir(), 'p')
+    vim.fn.writefile({ vim.json.encode({ version = 1, file_done = true, notes = 'x' }) }, C.dir() .. '/' .. key .. '.json')
+    _G.got = C.read(key)
+  ]])
+  eq(child.lua_get('_G.got == nil'), true)
+end
+
 T['delete removes the entry and is idempotent'] = function()
   child.lua(('C.write(C.key("m", "x"), %s)'):format(ENTRY))
   child.lua([[C.delete(C.key('m', 'x'))]])

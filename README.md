@@ -49,7 +49,7 @@ when it's on your `PATH`:
 | Tool | What it unlocks | Install |
 |---|---|---|
 | `zoxide` | jump to recently visited directories (`Space z`) | `brew install zoxide` |
-| `claude` | Claude Code inside the editor (`:ClaudeCode`) | `brew install --cask claude-code` |
+| `claude` | Claude Code inside the editor (`:ClaudeCode`) and notes on your code (`:Annotate`) | `brew install --cask claude-code` |
 | `lsof` | `:KillPort` | already on macOS and most Linux systems |
 
 ### Updating plugins
@@ -347,6 +347,38 @@ you can tweak the proposal before saving.
 which you can scroll with the keyboard), even after `Esc Esc` has taken
 you out of typing mode. The same goes for every terminal: there, `Ctrl-o`
 never jumps back to the previous file.
+
+## Annotations
+
+`:Annotate` asks Claude to read the current file and leave notes on it. They
+stream in as dim lines above each function or class worth explaining, a
+moment after you run it. Notes favor connections over narration: who calls
+the code, what it calls, and the route that reaches it, like
+`POST /orders → create → place_order`, plus a word on any idiom that might
+trip you up. A connection Claude can't confirm says "likely". An overview of
+the whole file sits above the first line.
+
+Move the cursor into a function and its note expands to the full
+explanation; move out and it folds back to one line.
+
+| | |
+|---|---|
+| `:Annotate` | notes for the whole file |
+| `:Annotate function` | a deeper walkthrough of the function under the cursor |
+| `:'<,'>Annotate` | a deeper walkthrough of the selected lines |
+| `:Annotate!` | ask again, even if the file already has notes |
+| `:Annotate clear` | remove the notes from this file |
+
+Notes are remembered. Reopen a file you haven't changed and they're back
+instantly, without asking Claude again. When you edit code that has a note,
+the note is drawn fainter to show it may be out of date, and it stays that
+way after you save; run `:Annotate!` for fresh ones. If the file changes
+outside the editor, say after a `git checkout`, its old notes don't come
+back.
+
+The notes are written by `claude`, so it has to be on your `PATH` and
+signed in. Annotating a file takes a single request; you'll see a message
+when it's done, or what went wrong if it fails.
 
 ## Reading the screen
 
