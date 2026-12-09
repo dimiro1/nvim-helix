@@ -113,6 +113,10 @@ local function reconcile(before, buf, cd_file)
   if not target then
     return notify('the current worktree was removed and no other worktree remains', vim.log.levels.ERROR)
   end
+  -- Worktrunk may already have deleted the old cwd, and every cwd lookup
+  -- (statusline BufEnter, vim.fs.root, ui2) fails until we leave it. The :cd
+  -- in evacuate still fires DirChanged for the same directory.
+  vim.uv.chdir(target)
   -- Leaving a workspace deletes every buffer, the finished terminal included,
   -- so its rendered text is replayed in a scratch float afterwards.
   local lines

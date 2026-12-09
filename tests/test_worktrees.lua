@@ -591,6 +591,18 @@ T['in a live instance'][':WtRemove leaves the removed workspace for main and kee
   ]]), { false, 0, true, true, true, true, true, true, true })
 end
 
+-- --foreground deletes the directory before wt exits; by default the deletion
+-- runs in the background and can win the race against the exit callback.
+T['in a live instance'][':WtRemove leaves cleanly when the worktree directory is already gone'] = function()
+  setup_inside_feature()
+  eq(child.lua([[
+    vim.v.errmsg = ''
+    vim.cmd('WtRemove --foreground')
+    assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
+    return { vim.fn.isdirectory(_G.feat), vim.v.errmsg }
+  ]]), { 0, '' })
+end
+
 T['in a live instance'][':WtRemove keeps a dirty worktree and :WtRemove! discards it'] = function()
   setup_inside_feature()
   eq(child.lua([[
