@@ -23,19 +23,31 @@ end
 ---@return string[]
 function M.wrap(text, width)
   width = math.max(width, MIN_WIDTH)
+  local dw = vim.fn.strdisplaywidth
   local lines, cur = {}, ''
   for word in text:gmatch('%S+') do
-    while #word > width do
+    while dw(word) > width do
       if cur ~= '' then
         lines[#lines + 1] = cur
         cur = ''
       end
-      lines[#lines + 1] = word:sub(1, width)
-      word = word:sub(width + 1)
+      local head, used = '', 0
+      for _, ch in ipairs(vim.fn.split(word, '\\zs')) do
+        local w = dw(ch)
+        if used + w > width then
+          break
+        end
+        head, used = head .. ch, used + w
+      end
+      if head == '' then
+        head = vim.fn.strcharpart(word, 0, 1)
+      end
+      lines[#lines + 1] = head
+      word = word:sub(#head + 1)
     end
     if cur == '' then
       cur = word
-    elseif #cur + 1 + #word <= width then
+    elseif dw(cur) + 1 + dw(word) <= width then
       cur = cur .. ' ' .. word
     else
       lines[#lines + 1] = cur
@@ -100,7 +112,7 @@ function M.place(bufnr, note, range)
 
   for id, old in pairs(st.notes) do
     local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, {})
-    if pos[1] == range.start_row then
+    if pos[1] == range.start_row and (old.line == 0) == (note.line == 0) then
       if old.scope == 'deep' and note.scope == 'file' then
         return nil
       end
@@ -109,11 +121,12 @@ function M.place(bufnr, note, range)
     end
   end
 
+  local end_row = math.max(range.start_row, math.min(range.end_row, vim.api.nvim_buf_line_count(bufnr) - 1))
   local indent = vim.api.nvim_buf_call(bufnr, function()
     return vim.fn.indent(range.start_row + 1)
   end)
   local id = vim.api.nvim_buf_set_extmark(bufnr, M.ns, range.start_row, 0, {
-    end_row = range.end_row,
+    end_row = end_row,
     virt_lines_above = true,
     virt_lines = M.virt_lines(note, { expanded = false, indent = indent, width = 0 }),
   })

@@ -42,6 +42,17 @@ T['wrap']['wraps on words within the width'] = function()
   end
 end
 
+T['wrap']['splits multibyte words by display cells without cutting characters'] = function()
+  local input = ('日'):rep(30)
+  local out = R.wrap(input, 20)
+  eq(#out > 1, true)
+  for _, l in ipairs(out) do
+    eq(vim.fn.strdisplaywidth(l) <= 20, true)
+    eq(vim.fn.strchars(l) * 3, #l)
+  end
+  eq(table.concat(out), input)
+end
+
 T['virt_lines'] = MiniTest.new_set()
 
 local base = { line = 3, symbol = 'f', summary = 'S', detail = 'D' }
@@ -163,6 +174,28 @@ T['place']['another note replaces an older one on the row'] = function()
     return { summary = R.notes(_G.buf)[1].summary, count = #R.notes(_G.buf), marks = #vim.api.nvim_buf_get_extmarks(_G.buf, R.ns, 0, -1, {}) }
   end)()]])
   eq(res, { summary = 'new', count = 1, marks = 1 })
+end
+
+T['place']['clamps an out-of-range end_row'] = function()
+  child.lua([[
+    vim.api.nvim_buf_set_lines(_G.buf, 0, -1, false, { 'a', 'b', 'c' })
+    R.place(_G.buf, { line = 2, symbol = 'b', summary = 'A', detail = 'a' }, { start_row = 1, end_row = 9 })
+  ]])
+  eq(marks()[1][4].end_row, 2)
+end
+
+T['place']['overview and a row-0 symbol note coexist'] = function()
+  local res = child.lua_get([[(function()
+    local function count() return #vim.api.nvim_buf_get_extmarks(_G.buf, R.ns, 0, -1, {}) end
+    R.place(_G.buf, { line = 1, symbol = 'line', summary = 'sym', detail = 'd' }, { start_row = 0, end_row = 0 })
+    R.place(_G.buf, { line = 0, symbol = '', summary = 'ov1', detail = 'd' }, { start_row = 0, end_row = 0 })
+    local c1 = count()
+    R.place(_G.buf, { line = 0, symbol = '', summary = 'ov2', detail = 'd' }, { start_row = 0, end_row = 0 })
+    local sums = vim.tbl_map(function(x) return x.summary end, R.notes(_G.buf))
+    table.sort(sums)
+    return { c1 = c1, c2 = count(), sums = sums }
+  end)()]])
+  eq(res, { c1 = 2, c2 = 2, sums = { 'ov2', 'sym' } })
 end
 
 T['notes'] = MiniTest.new_set()
