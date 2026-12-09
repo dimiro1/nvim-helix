@@ -6,7 +6,8 @@ local M = {}
 ---@field name string
 ---@field file string relative to the workspace root
 ---@field line integer 1-based
----@field text? string[] snippet lines starting at `line`; set only on chain roots and references
+---@field text? string[] snippet lines; set only on chain roots and references
+---@field text_line? integer 1-based line number of `text[1]`; defaults to `line`
 
 ---@class AnnotateSymbol
 ---@field name string
@@ -38,7 +39,7 @@ end
 ---@param out string[]
 local function snippet(ref, out)
   for i, text in ipairs(ref.text or {}) do
-    out[#out + 1] = ('  %s:%d | %s'):format(ref.file, ref.line + i - 1, text)
+    out[#out + 1] = ('  %s:%d | %s'):format(ref.file, (ref.text_line or ref.line) + i - 1, text)
   end
 end
 

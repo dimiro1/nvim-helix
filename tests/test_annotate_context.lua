@@ -42,6 +42,22 @@ T['render']['shows the caller chain, root snippet and callees'] = function()
   eq(out:find('calls: charge (service.py:4)', 1, true) ~= nil, true)
 end
 
+T['render']['numbers snippets from text_line while labelling the root at its own line'] = function()
+  local c = fixture()
+  c.entries[1].incoming[1][2] = {
+    name = 'create',
+    file = 'app.py',
+    line = 6,
+    text_line = 3,
+    text = { 'from x import y', '', '@app.post("/orders")', 'def create(cart):', '    return place_order(cart)' },
+  }
+  local out = ctx_mod.render(c)
+  eq(out:find('create (app.py:6)', 1, true) ~= nil, true)
+  eq(out:find('  app.py:3 | from x import y', 1, true) ~= nil, true)
+  eq(out:find('  app.py:5 | @app.post("/orders")', 1, true) ~= nil, true)
+  eq(out:find('  app.py:6 | def create(cart):', 1, true) ~= nil, true)
+end
+
 T['render']['omits empty sections'] = function()
   local out = ctx_mod.render(fixture())
   eq(out:find('referenced at', 1, true), nil)
