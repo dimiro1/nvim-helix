@@ -95,4 +95,19 @@ T['backends.claude']['parses recorded event shapes'] = function()
   eq(B.parse(''), nil)
 end
 
+T['backends.codex'] = MiniTest.new_set()
+
+T['backends.codex']['parses final messages and terminal events'] = function()
+  local parse = S.backends.codex.parse
+  eq(parse('{"type":"item.completed","item":{"type":"agent_message","phase":"final_answer","text":"a\\nb"}}'), { text = 'a\nb\n' })
+  eq(parse('{"type":"item.completed","item":{"type":"agent_message","text":"old CLI"}}'), { text = 'old CLI\n' })
+  eq(parse('{"type":"turn.completed","usage":{}}'), { done = true })
+  eq(parse('{"type":"turn.failed","error":{"message":"failed"}}'), { error = 'failed' })
+  eq(parse('{"type":"error","message":"no credentials"}'), { error = 'no credentials' })
+  eq(parse('{"type":"item.completed","item":{"type":"agent_message","phase":"commentary","text":"working"}}'), nil)
+  eq(parse('{"type":"item.completed","item":{"type":"reasoning","text":"thinking"}}'), nil)
+  eq(parse('{"type":"item.updated","item":{"type":"agent_message","text":"partial"}}'), nil)
+  eq(parse('not json'), nil)
+end
+
 return T

@@ -50,6 +50,7 @@ when it's on your `PATH`:
 |---|---|---|
 | `zoxide` | jump to recently visited directories (`Space z`) | `brew install zoxide` |
 | `claude` | Claude Code inside the editor (`:ClaudeCode`) and notes on your code (`:Annotate`) | `brew install --cask claude-code` |
+| `codex` | Codex backend for `:Annotate` | `brew install --cask codex` |
 | `lsof` | `:KillPort` | already on macOS and most Linux systems |
 
 ### Updating plugins
@@ -350,35 +351,37 @@ never jumps back to the previous file.
 
 ## Annotations
 
-`:Annotate` asks Claude to read the current file and leave notes on it. They
-stream in as dim lines above each function or class worth explaining, a
-moment after you run it. Notes favor connections over narration: who calls
-the code, what it calls, and the route that reaches it, like
-`POST /orders → create → place_order`, plus a word on any idiom that might
-trip you up. A connection Claude can't confirm says "likely". An overview of
-the whole file sits above the first line.
+`:Annotate` asks the selected model to explain the current file. Notes appear
+above the functions or classes worth explaining, with an overview above the
+first line. They show who calls the code, what it calls, and the route that
+reaches it, such as `POST /orders → create → place_order`. Unconfirmed
+connections are marked "likely".
 
-Move the cursor into a function and its note expands to the full
-explanation; move out and it folds back to one line.
+Move the cursor into a function to expand its note. Move out to fold it back
+to one line.
 
-| | |
+| Command | Action |
 |---|---|
-| `:Annotate` | notes for the whole file |
-| `:Annotate function` | a deeper walkthrough of the function under the cursor |
-| `:'<,'>Annotate` | a deeper walkthrough of the selected lines |
-| `:Annotate!` | ask again, even if the file already has notes |
-| `:Annotate clear` | remove the notes from this file |
+| `:Annotate` | Annotate the whole file |
+| `:Annotate function` | Explain the function under the cursor in more depth |
+| `:'<,'>Annotate` | Explain the selected lines |
+| `:Annotate!` | Refresh the file's notes |
+| `:Annotate clear` | Clear the displayed notes and their cache entry |
+| `:AnnotateBackend codex` | Select Codex for new requests |
+| `:AnnotateBackend claude` | Select Claude for new requests |
+| `:AnnotateBackend` | Show the selected backend and model |
 
-Notes are remembered. Reopen a file you haven't changed and they're back
-instantly, without asking Claude again. When you edit code that has a note,
-the note is drawn fainter to show it may be out of date, and it stays that
-way after you save; run `:Annotate!` for fresh ones. If the file changes
-outside the editor, say after a `git checkout`, its old notes don't come
-back.
+Claude is the default and displays notes as they stream. Codex displays notes
+when its reply arrives. Put the selected CLI on your `PATH` and sign in to it.
+The choice lasts for the Neovim session. To start on Codex, set
+`vim.g.annotate_backend = 'codex'` before the config loads. To override a
+model, set `vim.g.annotate_models` to a table keyed by backend name.
 
-The notes are written by `claude`, so it has to be on your `PATH` and
-signed in. Annotating a file takes a single request; you'll see a message
-when it's done, or what went wrong if it fails.
+Reopening an unchanged file restores the selected backend's notes for that
+worktree. Edited notes are drawn fainter and stay that way after you save.
+Run `:Annotate!` to refresh them. A new request in a buffer replaces the
+one already running there. If a run fails, the last completed notes for
+that backend return.
 
 ## Reading the screen
 

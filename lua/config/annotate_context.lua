@@ -304,6 +304,7 @@ end
 ---@param mode 'file'|'deep'
 ---@param target_row? integer 0-based
 ---@param cb fun(ctx: AnnotateContext)
+---@return (fun())? cancel
 function M.gather(bufnr, mode, target_row, cb)
   local limits = M.limits[mode]
   local client = client_for(bufnr, 'textDocument/documentSymbol')
@@ -329,7 +330,7 @@ function M.gather(bufnr, mode, target_row, cb)
   ---@type { symbol: AnnotateSymbol, outgoing: AnnotateRef[], references: AnnotateRef[], callers: table[], roots: table<string, AnnotateRef[]> }[]
   local states = {}
 
-  local function finish(timed_out)
+  local function finish(timed_out, cancelled)
     if done then
       return
     end
@@ -347,6 +348,9 @@ function M.gather(bufnr, mode, target_row, cb)
     end
     for uri in pairs(opened) do
       give_back(client, uri)
+    end
+    if cancelled then
+      return
     end
     for _, st in ipairs(states) do
       local incoming = {}
@@ -564,6 +568,9 @@ function M.gather(bufnr, mode, target_row, cb)
   end)
   if pending == 0 then
     finish()
+  end
+  return function()
+    finish(nil, true)
   end
 end
 

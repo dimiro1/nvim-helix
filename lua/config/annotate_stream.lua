@@ -60,6 +60,7 @@ function M.parse_note(line)
 end
 
 ---@class AnnotateBackend
+---@field isolated? boolean run from an empty directory
 ---@field argv fun(model: string, prompt: string): string[]
 ---@field parse fun(line: string): { text: string }|{ done: true }|{ error: string }|nil
 
@@ -93,6 +94,41 @@ M.backends.claude = {
       elseif ev.is_error == false then
         return { done = true }
       end
+    end
+    return nil
+  end,
+}
+
+M.backends.codex = {
+  isolated = true,
+  argv = function(model, prompt)
+    return {
+      'codex', 'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules',
+      '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never',
+      '--disable', 'shell_tool', '--disable', 'plugins', '--disable', 'multi_agent', '--disable', 'multi_agent_v2',
+      '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
+      '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"',
+      '--model', model, 'Use only the supplied context and source. Do not use tools.\n\n' .. prompt,
+    }
+  end,
+  parse = function(line)
+    local ok, ev = pcall(vim.json.decode, line)
+    if not ok or type(ev) ~= 'table' then
+      return nil
+    end
+    if ev.type == 'item.completed' then
+      local item = ev.item
+      if type(item) == 'table' and item.type == 'agent_message' and type(item.text) == 'string'
+          and (item.phase == nil or item.phase == 'final_answer') then
+        return { text = item.text .. '\n' }
+      end
+    elseif ev.type == 'turn.completed' then
+      return { done = true }
+    elseif ev.type == 'turn.failed' then
+      local message = vim.tbl_get(ev, 'error', 'message')
+      return { error = type(message) == 'string' and message or 'codex turn failed' }
+    elseif ev.type == 'error' and type(ev.message) == 'string' then
+      return { error = ev.message }
     end
     return nil
   end,

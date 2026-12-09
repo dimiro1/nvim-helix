@@ -601,6 +601,19 @@ T['gather']['the budget marks only entries with outstanding requests as incomple
   eq(got.cancelled, 1)
 end
 
+T['gather']['cancellation cancels outstanding requests and suppresses the result'] = function()
+  child.lua([[open_fixture('py', 'service.py')]])
+  local got = child.lua_get([[(function()
+    local cancelled = mock_hierarchy(function() return nil end)
+    local completed = false
+    local cancel = ac.gather(vim.api.nvim_get_current_buf(), 'file', nil, function() completed = true end)
+    cancel()
+    cancel()
+    return { cancelled, completed }
+  end)()]])
+  eq(got, { { 1 }, false })
+end
+
 T['gather']['the budget cuts gathering short and calls back exactly once'] = function()
   skip_without('pyright-langserver')
   child.lua([[open_fixture('py', 'service.py')]])

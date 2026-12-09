@@ -4,9 +4,8 @@ local T = MiniTest.new_set()
 
 local child = MiniTest.new_child_neovim()
 
--- Runs inside a child with the real config. Only claude is replaced, by
--- tests/helpers/fake-claude.py symlinked onto PATH; the LSP may or may not
--- attach, and the run must work either way.
+-- Boots the real config with both model CLIs replaced on PATH. The LSP
+-- may or may not attach, and the run must work either way.
 local function boot()
   child.restart({ '-u', 'init.lua' })
   child.lua([[
@@ -28,7 +27,9 @@ local function boot()
     vim.fn.system({ 'cp', '-R', cwd .. '/tests/fixtures/annotate/notes/.', fixtures .. '/notes' })
     vim.fn.system({ 'cp', '-R', cwd .. '/tests/fixtures/annotate/py/.', repo })
     vim.fn.system({ 'git', 'init', '-q', repo })
-    assert(vim.uv.fs_symlink(cwd .. '/tests/helpers/fake-claude.py', bin .. '/claude'))
+    for _, backend in ipairs({ 'claude', 'codex' }) do
+      assert(vim.uv.fs_symlink(cwd .. '/tests/helpers/fake-annotate.py', bin .. '/' .. backend))
+    end
     vim.env.PATH = bin .. ':' .. vim.env.PATH
     vim.env.NVIM_ANNOTATE_FIXTURES = fixtures
     vim.env.NVIM_ANNOTATE_NOTES = 'service.jsonl'
@@ -50,7 +51,7 @@ local function boot()
     end
     _G.wait_spawn = function()
       return vim.wait(5000, function()
-        return A.jobs[buf] ~= nil and A.jobs[buf].file ~= nil
+        return A.jobs[buf] ~= nil
       end, 10)
     end
     _G.marks = function(ns)
@@ -158,7 +159,7 @@ T['run']['a re-run kills the previous process and completes once'] = function()
   ]])
   eq(child.lua_get('wait_spawn()'), true)
   child.lua([[
-    _G.first = A.jobs[buf].file
+    _G.first = A.jobs[buf]
     vim.cmd('Annotate')
   ]])
   eq(child.lua_get('wait_idle(20000)'), true)
@@ -174,7 +175,7 @@ T['run']['wiping the buffer mid-run cancels it without errors'] = function()
   ]])
   eq(child.lua_get('wait_mark()'), true)
   child.lua([[
-    _G.proc = A.jobs[buf].file
+    _G.proc = A.jobs[buf]
     vim.v.errmsg = ''
     vim.cmd('bwipeout! ' .. buf)
   ]])
@@ -230,34 +231,24 @@ T['deep']['function scope sends one deep request for the function under the curs
   eq(child.lua_get('completions()'), 1)
 end
 
-T['deep']['re-running from another line of the function replaces it and spares a file run'] = function()
+T['deep']['re-running from another line of the function replaces the active run'] = function()
   child.lua([[
     vim.api.nvim_buf_set_lines(buf, 5, 6, false, { '    x = 1', '    y = 2', '    return charge(cart)' })
-    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
-    vim.cmd('Annotate')
-  ]])
-  eq(child.lua_get('wait_spawn()'), true)
-  child.lua([[
     vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
     vim.api.nvim_win_set_cursor(0, { 6, 4 })
     vim.cmd('Annotate function')
   ]])
-  eq(child.lua_get([[vim.wait(5000, function() return A.jobs[buf]['function:4'] ~= nil end, 10)]]), true)
+  eq(child.lua_get('wait_spawn()'), true)
   child.lua([[
-    _G.first, _G.file = A.jobs[buf]['function:4'], A.jobs[buf].file
+    _G.first = A.jobs[buf]
     vim.api.nvim_win_set_cursor(0, { 7, 4 })
     vim.cmd('Annotate function')
   ]])
   eq(child.lua_get('wait_idle(20000)'), true)
-  eq(child.lua_get('{ first:is_closing(), first:wait(1000).signal, file:wait(1000).signal }'), { true, 15, 0 })
-  eq(child.lua_get('completions()'), 2)
-  eq(child.lua_get([[(function()
-    local out = {}
-    for _, n in ipairs(R.notes(buf)) do
-      out[n.symbol] = n.scope
-    end
-    return out
-  end)()]]), { ['service.py'] = 'file', charge = 'file', place_order = 'deep' })
+  eq(child.lua_get('{ first:is_closing(), first:wait(1000).signal }'), { true, 15 })
+  eq(child.lua_get('completions()'), 1)
+  eq(child.lua_get('summary()'), { { 5, 8, 'place_order', 'deep', false } })
 end
 
 T['deep']['without LSP symbols the treesitter ancestor is the function'] = function()
@@ -317,28 +308,28 @@ T['deep']['the deep note wins over a later file run'] = function()
   end)()]]), { ['service.py'] = { 'file', false }, charge = { 'file', false }, place_order = { 'deep', true } })
 end
 
-T['deep']['a deep request does not interrupt a file run'] = function()
+T['deep']['a deep request cancels file context gathering before the model starts'] = function()
   child.lua([[
-    vim.env.NVIM_ANNOTATE_DELAY = '0.3'
+    local context = require('config.annotate_context')
+    local gather = context.gather
+    context.gather = function(b, scope, row, cb)
+      if scope == 'file' then
+        _G.late_context = cb
+        return function() _G.cancelled = true end
+      end
+      return gather(b, scope, row, cb)
+    end
     vim.cmd('Annotate')
   ]])
-  eq(child.lua_get('wait_spawn()'), true)
+  eq(child.lua_get('{ A.busy(buf), A.jobs[buf] == nil, #requests() }'), { true, true, 0 })
   child.lua([[
-    vim.env.NVIM_ANNOTATE_DELAY = '0'
     vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
     vim.api.nvim_win_set_cursor(0, { 6, 4 })
     vim.cmd('Annotate function')
+    late_context({ root = repo, file = 'service.py', symbols = {}, entries = {} })
   ]])
-  eq(child.lua_get('wait_idle(20000)'), true)
-  eq(#child.lua_get('requests()'), 2)
-  eq(child.lua_get('completions()'), 2)
-  eq(child.lua_get([[(function()
-    local out = {}
-    for _, n in ipairs(R.notes(buf)) do
-      out[n.symbol] = n.scope
-    end
-    return out
-  end)()]]), { ['service.py'] = 'file', charge = 'file', place_order = 'deep' })
+  eq(child.lua_get('wait_idle()'), true)
+  eq(child.lua_get('{ cancelled, #requests(), completions(), R.notes(buf)[1].scope }'), { true, 1, 1, 'deep' })
 end
 
 T['deep']['a selection becomes a region note anchored on its first line'] = function()
@@ -422,16 +413,16 @@ T['errors']['a failed exit reports the last stderr line'] = function()
   eq(child.lua_get('completions()'), 0)
 end
 
-T['errors']['a process killed from outside fails, keeping the notes it streamed'] = function()
+T['errors']['a process killed from outside rolls back the notes it streamed'] = function()
   child.lua([[
     vim.env.NVIM_ANNOTATE_DELAY = '0.3'
     vim.cmd('Annotate')
   ]])
   eq(child.lua_get('wait_mark()'), true)
-  child.lua([[A.jobs[buf].file:kill(9)]])
+  child.lua([[A.jobs[buf]:kill(9)]])
   eq(child.lua_get('wait_idle()'), true)
   eq(child.lua_get('last()'), { msg = 'Annotate: claude killed by signal 9', level = child.lua_get('vim.log.levels.ERROR') })
-  eq(child.lua_get('#R.notes(buf) > 0'), true)
+  eq(child.lua_get('#R.notes(buf)'), 0)
   eq(child.lua_get('completions()'), 0)
 end
 
@@ -442,7 +433,7 @@ T['errors']['a run that exits cleanly without a result fails'] = function()
   ]])
   eq(child.lua_get('wait_idle()'), true)
   eq(child.lua_get('last()'), { msg = 'Annotate: claude exited without a result', level = child.lua_get('vim.log.levels.ERROR') })
-  eq(child.lua_get('#R.notes(buf)'), 3)
+  eq(child.lua_get('#R.notes(buf)'), 0)
   eq(child.lua_get('completions()'), 0)
 end
 
@@ -457,8 +448,8 @@ local THREE = {
 T['cache']['a finished run is written under the content key'] = function()
   child.lua([[vim.cmd('Annotate')]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get([[A.state[buf].key == C.key(A.model, C.content(buf))]]), true)
-  eq(child.lua_get('A.state[buf].cacheable'), true)
+  eq(child.lua_get([[A.state[buf].key == C.key(buf, A.backend, A.models[A.backend])]]), true)
+  eq(child.lua_get('A.state[buf].dirty == nil'), true)
   local entry = child.lua_get('C.read(A.state[buf].key)')
   eq(entry.version, 1)
   eq(entry.file_done, true)
@@ -479,7 +470,7 @@ T['cache']['reopening an unchanged file restores the notes without a request'] =
     vim.fn.delete(fixtures .. '/requests.jsonl')
     vim.cmd.edit(repo .. '/service.py')
     _G.buf = vim.api.nvim_get_current_buf()
-    return { summary(), A.busy(), A.state[buf].cacheable, vim.fn.filereadable(fixtures .. '/requests.jsonl') }
+    return { summary(), A.busy(), A.state[buf].dirty == nil, vim.fn.filereadable(fixtures .. '/requests.jsonl') }
   end)()]]), { THREE, false, true, 0 })
   child.type_keys('G')
   eq(child.lua_get('R.state[buf].notes[R.state[buf].expanded].symbol'), 'place_order')
@@ -601,7 +592,7 @@ T['cache']['notes survive a save, re-keyed and stale where edited'] = function()
   ]])
   child.lua([[vim.cmd('write')]])
   eq(child.lua_get('{ cached(old), cached(A.state[buf].key), A.state[buf].key ~= old }'), { false, true, true })
-  eq(child.lua_get('A.state[buf].key == C.key(A.model, C.content(buf))'), true)
+  eq(child.lua_get('A.state[buf].key == C.key(buf, A.backend, A.models[A.backend])'), true)
   eq(child.lua_get('entries()'), 1)
   eq(child.lua_get('C.read(A.state[buf].key).file_done'), true)
   eq(child.lua_get([[(function()
@@ -636,7 +627,7 @@ T['cache']['a run that ends on unsaved edits is written by the next save'] = fun
   eq(child.lua_get('wait_mark()'), true)
   child.lua([[vim.api.nvim_buf_set_lines(buf, -1, -1, false, { '# tail' })]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('{ entries(), A.state[buf].key == nil, A.state[buf].cacheable }'), { 0, true, true })
+  eq(child.lua_get('{ entries(), A.state[buf].key == nil, A.state[buf].dirty }'), { 0, true, true })
   child.lua([[vim.cmd('write')]])
   eq(child.lua_get('{ entries(), cached(A.state[buf].key) }'), { 1, true })
   eq(#child.lua_get('C.read(A.state[buf].key).notes'), 3)
@@ -649,9 +640,37 @@ T['cache']['a save while a run is in flight writes nothing'] = function()
   ]])
   eq(child.lua_get('wait_mark()'), true)
   child.lua([[vim.cmd('write')]])
-  eq(child.lua_get('{ A.busy(buf), A.state[buf].cacheable, entries() }'), { true, false, 0 })
+  eq(child.lua_get('{ A.busy(buf), entries() }'), { true, 0 })
   eq(child.lua_get('wait_idle()'), true)
   eq(child.lua_get('entries()'), 1)
+end
+
+T['cache']['an edit before a streamed note arrives makes that note stale on reopen'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_DELAY = '0.4'
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_spawn()'), true)
+  child.lua([[
+    vim.api.nvim_buf_set_lines(buf, 5, 6, false, { '    return charge(cart) + 1' })
+    vim.cmd('write')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  eq(child.lua_get([[(function()
+    reopen()
+    return summary()[3]
+  end)()]]), { 5, 6, 'place_order', 'file', true })
+end
+
+T['cache']['identical source in a second file does not restore the first file notes'] = function()
+  child.lua([[vim.cmd('Annotate')]])
+  eq(child.lua_get('wait_idle()'), true)
+  child.lua([[
+    vim.fn.writefile(vim.fn.readfile(repo .. '/service.py'), repo .. '/copy.py')
+    vim.cmd.edit(repo .. '/copy.py')
+  ]])
+  eq(child.lua_get('#R.notes(vim.api.nvim_get_current_buf())'), 0)
+  eq(child.lua_get('summary()'), THREE)
 end
 
 T['cache']['clear removes the notes and the entry'] = function()
@@ -675,7 +694,7 @@ T['cache']['clear cancels runs in flight'] = function()
   ]])
   eq(child.lua_get('wait_spawn()'), true)
   child.lua([[
-    _G.proc = A.jobs[buf].file
+    _G.proc = A.jobs[buf]
     vim.cmd('Annotate clear')
   ]])
   eq(child.lua_get('{ A.busy(), proc:wait(1000).signal }'), { false, 15 })
@@ -691,7 +710,7 @@ T['cache']['a failed run is not cached'] = function()
     ]]):format(mode))
     eq(child.lua_get('wait_idle()'), true, mode)
     child.lua([[vim.cmd('write')]])
-    eq(child.lua_get('{ entries(), A.state[buf].cacheable, last().level }'), { 0, false, child.lua_get('vim.log.levels.ERROR') }, mode)
+    eq(child.lua_get('{ entries(), A.state[buf].key == nil, last().level }'), { 0, true, child.lua_get('vim.log.levels.ERROR') }, mode)
   end
 end
 
@@ -717,7 +736,7 @@ T['cache']['deleting the buffer mid-run cancels it and keeps the entry'] = funct
   ]])
   eq(child.lua_get([[vim.wait(5000, function() return A.jobs[buf] ~= nil end, 10)]]), true)
   child.lua([[
-    _G.proc = select(2, next(A.jobs[buf]))
+    _G.proc = A.jobs[buf]
     vim.v.errmsg = ''
     vim.cmd('bdelete ' .. buf)
   ]])
@@ -751,7 +770,7 @@ end
 
 T['cache']['an entry whose notes are not a list is ignored'] = function()
   child.lua([[
-    C.write(C.key(A.model, C.content(buf)), { version = 1, file_done = true, notes = 'x' })
+    C.write(C.key(buf, A.backend, A.models[A.backend]), { version = 1, file_done = true, notes = 'x' })
     reopen()
   ]])
   eq(child.lua_get('#R.notes(buf)'), 0)
@@ -759,7 +778,7 @@ end
 
 T['cache']['notes past the end of the file or malformed are skipped on restore'] = function()
   child.lua([[
-    C.write(C.key(A.model, C.content(buf)), {
+    C.write(C.key(buf, A.backend, A.models[A.backend]), {
       version = 1,
       file_done = true,
       notes = {
@@ -774,33 +793,22 @@ T['cache']['notes past the end of the file or malformed are skipped on restore']
   eq(child.lua_get('summary()'), { { 1, 2, 'charge', 'file', false } })
 end
 
--- Starts a file run that streams every note and then exits 1, and finishes a
--- deep run on place_order while it streams.
-local function deep_inside_failing_file_run(bang)
-  child.lua(([[
-    vim.env.NVIM_ANNOTATE_FAIL = 'late'
-    vim.env.NVIM_ANNOTATE_DELAY = '0.3'
-    vim.cmd('Annotate%s')
-  ]]):format(bang and '!' or ''))
-  eq(child.lua_get('wait_spawn()'), true)
+T['cache']['a deep request replaces a streaming file run and caches only its own notes'] = function()
   child.lua([[
-    vim.env.NVIM_ANNOTATE_FAIL = ''
+    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_mark()'), true)
+  child.lua([[
+    _G.first = A.jobs[buf]
     vim.env.NVIM_ANNOTATE_DELAY = '0'
     vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
     vim.api.nvim_win_set_cursor(0, { 6, 4 })
     vim.cmd('Annotate function')
   ]])
-  eq(child.lua_get([[vim.wait(10000, function() return completions() == 1 end, 10)]]), true)
-  eq(child.lua_get('{ A.busy(buf), A.jobs[buf].file ~= nil, A.state[buf].cacheable }'), { true, true, false })
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('last()'), { msg = 'Annotate: lost connection', level = child.lua_get('vim.log.levels.ERROR') })
-  eq(child.lua_get('#R.notes(buf)'), 3)
-end
-
-T['cache']['a deep run finishing inside a file run that fails is cached on its own'] = function()
-  deep_inside_failing_file_run(false)
-  eq(child.lua_get('{ entries(), C.read(A.state[buf].key).file_done }'), { 1, false })
-  child.lua([[vim.cmd('write')]])
+  eq(child.lua_get('{ first:wait(1000).signal, completions(), entries(), C.read(A.state[buf].key).file_done }'),
+    { 15, 1, 1, false })
   eq(child.lua_get([[(function()
     reopen()
     return summary()
@@ -815,7 +823,13 @@ T['cache']['a failed refresh leaves the complete entry untouched'] = function()
     _G.before = vim.fn.readfile(C.dir() .. '/' .. key .. '.json')
     _G.notices = {}
   ]])
-  deep_inside_failing_file_run(true)
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_FAIL = 'late'
+    vim.cmd('Annotate!')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  eq(child.lua_get('last().msg'), 'Annotate: lost connection')
+  eq(child.lua_get('summary()'), THREE)
   child.lua([[vim.cmd('write')]])
   eq(child.lua_get([[{ entries(), vim.deep_equal(vim.fn.readfile(C.dir() .. '/' .. key .. '.json'), before) }]]), { 1, true })
   eq(child.lua_get([[(function()
@@ -851,7 +865,7 @@ T['cache']['a failed file run does not block a later deep run or rekey on save']
     vim.cmd('Annotate')
   ]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('{ #R.notes(buf), entries() }'), { 3, 0 })
+  eq(child.lua_get('{ #R.notes(buf), entries() }'), { 0, 0 })
   child.lua([[
     vim.env.NVIM_ANNOTATE_FAIL = ''
     vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
@@ -859,10 +873,9 @@ T['cache']['a failed file run does not block a later deep run or rekey on save']
     vim.cmd('Annotate function')
   ]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('{ completions(), entries(), A.state[buf].cacheable }'), { 1, 1, true })
+  eq(child.lua_get('{ completions(), entries() }'), { 1, 1 })
   child.lua([[
     vim.api.nvim_buf_set_lines(buf, 5, 6, false, { '    return charge(cart) + 1' })
-    vim.wait(100, function() return R.notes(buf)[3].stale end, 5)
     vim.cmd('write')
   ]])
   eq(child.lua_get('{ entries(), C.read(A.state[buf].key).file_done }'), { 1, false })
@@ -882,7 +895,7 @@ T['cache']['a failed deep run preserves the cached note it replaced on screen'] 
     vim.cmd('Annotate function')
   ]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('R.notes(buf)[3].scope'), 'deep')
+  eq(child.lua_get('summary()'), THREE)
   child.lua([[
     vim.api.nvim_buf_set_lines(buf, 5, 6, false, { '    return charge(cart) + 1' })
     vim.wait(100, function() return R.notes(buf)[3].stale end, 5)
@@ -895,23 +908,22 @@ T['cache']['a failed deep run preserves the cached note it replaced on screen'] 
   end)()]]), { THREE[1], THREE[2], { 5, 6, 'place_order', 'file', true } })
 end
 
-T['cache']['a failed deep run does not block an overlapping file note from being cached'] = function()
+T['cache']['a file request rolls back a superseded deep run and caches the file notes'] = function()
   child.lua([[
     vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
-    vim.env.NVIM_ANNOTATE_FAIL = 'late'
     vim.env.NVIM_ANNOTATE_DELAY = '1'
     vim.api.nvim_win_set_cursor(0, { 6, 4 })
     vim.cmd('Annotate function')
   ]])
   eq(child.lua_get('wait_mark()'), true)
   child.lua([[
+    _G.first = A.jobs[buf]
     vim.env.NVIM_ANNOTATE_NOTES = 'service.jsonl'
-    vim.env.NVIM_ANNOTATE_FAIL = ''
     vim.env.NVIM_ANNOTATE_DELAY = '0'
     vim.cmd('Annotate')
   ]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('C.read(A.state[buf].key).file_done'), true)
+  eq(child.lua_get('{ first:wait(1000).signal, completions(), C.read(A.state[buf].key).file_done }'), { 15, 1, true })
   eq(child.lua_get([[(function()
     reopen()
     return summary()
@@ -929,27 +941,27 @@ T['cache']['a successful file run clears a failure'] = function()
     vim.cmd('Annotate')
   ]])
   eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('{ A.state[buf].cacheable, entries() }'), { true, 1 })
+  eq(child.lua_get('{ A.state[buf].dirty == nil, entries() }'), { true, 1 })
   eq(child.lua_get('C.read(A.state[buf].key).file_done'), true)
 end
 
-T['cache']['a file run finishing while a deep run streams waits for it'] = function()
+T['cache']['runs in different buffers finish independently'] = function()
   child.lua([[
-    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
-    vim.env.NVIM_ANNOTATE_DELAY = '2'
-    vim.api.nvim_win_set_cursor(0, { 6, 4 })
-    vim.cmd('Annotate function')
+    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
+    vim.cmd('Annotate')
   ]])
-  eq(child.lua_get([[vim.wait(5000, function() return A.jobs[buf] ~= nil and A.jobs[buf]['function:4'] ~= nil end, 10)]]), true)
+  eq(child.lua_get('wait_mark()'), true)
   child.lua([[
-    vim.env.NVIM_ANNOTATE_NOTES = 'service.jsonl'
+    _G.first = A.jobs[buf]
+    vim.fn.writefile(vim.fn.readfile(repo .. '/service.py'), repo .. '/copy.py')
+    vim.cmd.edit(repo .. '/copy.py')
+    _G.copy = vim.api.nvim_get_current_buf()
     vim.env.NVIM_ANNOTATE_DELAY = '0'
     vim.cmd('Annotate')
   ]])
-  eq(child.lua_get([[vim.wait(10000, function() return completions() == 1 end, 10)]]), true)
-  eq(child.lua_get('{ A.busy(buf), A.state[buf].cacheable, entries() }'), { true, false, 0 })
-  eq(child.lua_get('wait_idle()'), true)
-  eq(child.lua_get('{ A.state[buf].cacheable, entries(), C.read(A.state[buf].key).file_done }'), { true, 1, true })
+  eq(child.lua_get('wait_idle(20000)'), true)
+  eq(child.lua_get('{ first:wait(1000).signal, completions(), entries(), A.state[buf].key ~= A.state[copy].key }'),
+    { 0, 2, 2, true })
 end
 
 T['command'] = MiniTest.new_set({ hooks = { pre_case = boot, post_once = child.stop } })
@@ -981,6 +993,68 @@ T['command']['dispatches scopes from the arguments and the range'] = function()
   eq(child.lua_get('last()'), { msg = 'Annotate: unknown argument nonsense', level = child.lua_get('vim.log.levels.ERROR') })
 end
 
+T['command']['switches the backend and restores each backend cache independently'] = function()
+  child.lua([[vim.cmd('Annotate')]])
+  eq(child.lua_get('wait_idle()'), true)
+  child.lua([[
+    _G.claude_key = A.state[buf].key
+    vim.cmd('AnnotateBackend codex')
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  local request = child.lua_get('requests()[2]')
+  eq(request.backend, 'codex')
+  eq(request.argv[#request.argv - 1], 'gpt-6-luna')
+  eq(request.argv[#request.argv]:find('Prompt version', 1, true) ~= nil, true)
+  eq(request.stdin:find('# Source: service.py', 1, true) ~= nil, true)
+  eq(child.lua_get('vim.fn.isdirectory(' .. vim.inspect(request.cwd) .. ')'), 0)
+  eq(child.lua_get('summary()'), THREE)
+  eq(child.lua_get('last().msg:match("skipped %d+ malformed$")'), 'skipped 1 malformed')
+  eq(child.lua_get('{ A.state[buf].backend, A.state[buf].key ~= claude_key, entries() }'), { 'codex', true, 2 })
+  child.lua([[
+    _G.codex_key = A.state[buf].key
+    vim.cmd('AnnotateBackend claude')
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('{ #requests(), A.state[buf].key == claude_key, summary() }'), { 2, true, THREE })
+  child.lua([[
+    vim.cmd('AnnotateBackend codex')
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('{ #requests(), A.state[buf].key == codex_key, summary() }'), { 2, true, THREE })
+end
+
+T['command']['a backend switch leaves an active run on its original backend'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_DELAY = '0.2'
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_spawn()'), true)
+  child.lua([[vim.cmd('AnnotateBackend codex')]])
+  eq(child.lua_get('wait_idle()'), true)
+  eq(child.lua_get('{ A.backend, A.state[buf].backend, requests()[1].backend, summary() }'),
+    { 'codex', 'claude', 'claude', THREE })
+end
+
+T['command']['a failed or empty Codex refresh preserves the displayed notes and cache'] = function()
+  child.lua([[
+    vim.cmd('AnnotateBackend codex')
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  child.lua([[_G.key = A.state[buf].key; _G.entry = C.read(key)]])
+  for mode, notice in pairs({
+    error = 'injected failure',
+    empty = 'codex returned no valid annotations',
+    truncate = 'codex exited without a result',
+  }) do
+    child.lua(('vim.env.NVIM_ANNOTATE_FAIL = %q; vim.cmd("Annotate!")'):format(mode))
+    eq(child.lua_get('wait_idle()'), true)
+    eq(child.lua_get('{ last().msg, summary(), vim.deep_equal(C.read(key), entry) }'),
+      { 'Annotate: ' .. notice, THREE, true })
+  end
+end
+
 T['command']['config: the command and its autocmds'] = function()
   eq(child.lua_get([[(function()
     local cmd = vim.api.nvim_get_commands({}).Annotate
@@ -989,6 +1063,12 @@ T['command']['config: the command and its autocmds'] = function()
   eq(child.lua_get([[vim.fn.getcompletion('Annotate ', 'cmdline')]]), { 'function', 'clear' })
   eq(child.lua_get([[vim.fn.getcompletion('Annotate cl', 'cmdline')]]), { 'clear' })
   eq(child.lua_get([[vim.fn.getcompletion('Annotate f', 'cmdline')]]), { 'function' })
+  eq(child.lua_get([[vim.fn.getcompletion('AnnotateBackend ', 'cmdline')]]), { 'claude', 'codex' })
+  eq(child.lua_get([[vim.fn.getcompletion('AnnotateBackend co', 'cmdline')]]), { 'codex' })
+  child.lua([[vim.cmd('AnnotateBackend')]])
+  eq(child.lua_get('last().msg'), 'Annotation backend: claude (sonnet)')
+  child.lua([[vim.cmd('AnnotateBackend unknown')]])
+  eq(child.lua_get('last().msg'), 'Annotate: unknown backend unknown')
   local events = child.lua_get([[(function()
     local out = {}
     for _, au in ipairs(vim.api.nvim_get_autocmds({ group = 'config.annotate' })) do
@@ -997,7 +1077,7 @@ T['command']['config: the command and its autocmds'] = function()
     return out
   end)()]])
   eq(events, { CursorMoved = true, WinScrolled = true, ColorScheme = true, BufUnload = true, BufWipeout = true, BufReadPost = true, BufWritePost = true })
-  eq(child.lua_get('{ A.model, A.backend }'), { 'sonnet', 'claude' })
+  eq(child.lua_get('{ A.models.claude, A.backend }'), { 'sonnet', 'claude' })
   eq(child.lua_get([[require('config.annotate_stream').backends[A.backend] ~= nil]]), true)
 end
 

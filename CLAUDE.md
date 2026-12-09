@@ -61,6 +61,6 @@ and cleanup. The integration tests run real Worktrunk and CI installs it;
 missing Worktrunk is a failure, not a skip. PR reviews also require `gh`.
 Their automated tests replace gh with a Python 3 fixture executable;
 `make test-review-live` is an explicitly configured, read-only GitHub check.
-`claude` (Claude Code CLI) is optional: `:Annotate` needs it and refuses
-without it. Its tests replace claude with `tests/helpers/fake-claude.py`
-and never reach the network.
+The model CLIs (`claude` and `codex`) are optional. `:Annotate` uses the
+selected CLI. Its tests put `tests/helpers/fake-annotate.py` on PATH under
+both names and run without model credentials or network access.

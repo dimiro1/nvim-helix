@@ -7,7 +7,7 @@ want to know how a piece of code connects to the rest of the system, how an end
 user ends up running it, and what any clever JS/TS or Python idiom or complex
 logic is doing. They do not want basics explained.
 
-`:Annotate` sends the file to Claude together with context gathered from the
+`:Annotate` sends the file to the selected backend with context gathered from the
 LSP. The notes it gets back appear above each important symbol as virtual text,
 so the file reads with a guide alongside it. The buffer text is never changed.
 
@@ -96,7 +96,8 @@ CLI as a subprocess"), since this is the first LLM feature in the config.
 | `:Annotate!` | Same, but ignores and replaces the cache entry. |
 | `:Annotate function` | Deep note for the function under the cursor: the full route trace and the logic walkthrough. Replaces that function's note. |
 | `:'<,'>Annotate` | Deep note for the selected region, anchored above its first line. |
-| `:Annotate clear` | Cancels any run, removes the notes, and deletes the buffer's cache entry. |
+| `:Annotate clear` | Cancels any run, removes the notes, and deletes their cache entry. |
+| `:AnnotateBackend [claude\|codex]` | Shows or selects the backend for new requests. |
 
 Each scope runs as its own job. A buffer can have one whole-file job and one
 deep job per function or region running at the same time. Re-running the
@@ -202,7 +203,7 @@ advertise `callHierarchyProvider = true`, and lua_ls does not.
 
 The backend is a data table with two entries: `argv(model, prompt) →
 string[]`, and `parse(line) → { text = … } | { done = true } | { error =
-… }`. Only `claude` ships in v1:
+… }`. Claude is the default:
 
 ```
 claude -p <prompt> --model <model> --tools "" --strict-mcp-config
@@ -215,10 +216,18 @@ Verified stream shape: `{"type":"stream_event","event":{"type":
 carry the text. A final line holds the result and `is_error`. Text deltas
 are accumulated and split on `\n`, and each complete line is parsed as a
 note as soon as it arrives. The process runs with the workspace root as its
-working directory. The default model is `sonnet`, configurable on the
-module. Measured on this machine: 17.6s and 26 notes for `review.lua`
+working directory. The default model is `sonnet`. Measured on this machine: 17.6s and 26 notes for `review.lua`
 (600 lines) with Sonnet, against 45s and 44 notes with Haiku, which was
 wordier.
+
+The Codex backend invokes `codex exec --json` in an empty temporary
+directory with a read-only sandbox and shell tools, web search, plugins and
+user configuration disabled. It parses completed assistant messages and
+expects `turn.completed`. Its default model is `gpt-6-luna`.
+`vim.g.annotate_models` can override either model.
+
+A buffer has one active run. A new request cancels the previous one and
+discards its provisional notes. Other buffers can run independently.
 
 ### Cache
 
@@ -226,39 +235,38 @@ wordier.
 - The entry is the buffer's whole note set: the overview, the file notes,
   any deep notes, and each note's stale flag. Each note's anchor is stored
   as its current line, read from the extmark.
-- Keyed by `sha256(PROMPT_VERSION, model, content)`, where the content is
-  what is on disk.
-- **Write:** when all runs for the buffer finish, the completed notes are
-  written. If the buffer has unsaved edits, the write waits for the next save.
+- Keyed by the prompt version, backend, model, canonical worktree and file
+  paths, and content. The cache uses the content saved to disk.
+- **Write:** a successful run commits its notes. If the buffer has unsaved
+  edits, the cache write waits for the next save.
   A successful file run replaces the previous file notes and keeps deep notes.
 - **Re-key on save:** on `BufWritePost`, the note set is written under the
   new content's key, with current anchors and stale flags, and the old key
   is deleted. Notes survive edits: notes for changed symbols stay stale and
-  the rest stay as they were. *(Decided by the user: notes survive, marked
-  stale.)*
+  the rest stay as they were. A note that arrives after its source snapshot
+  has been edited is stale when it first appears.
 - **Restore:** on `BufReadPost`, if an entry exists for the file's content,
   its notes render immediately with their stale flags. A file stays
   annotated until `:Annotate clear`, which deletes the entry under the
   current key. Content changed outside Neovim (for example by
   `git checkout`) has no matching entry, so nothing is restored.
 - Connections can go stale when *other* files change, because the cache is
-  keyed only on this file's content. `:Annotate!` refreshes the file.
+  keyed on this file. `:Annotate!` refreshes the file.
 
 ### Errors
 
-- `claude` is not on PATH: error notification; nothing is rendered.
-- Non-zero exit, or `is_error` in the result: error notification with the
-  tail of stderr or the error result. Streamed notes stay visible. The cache
-  keeps notes from completed runs, and a failed refresh preserves any
-  complete cache entry.
+- If the selected CLI is missing, show an error.
+- If the process fails, omits its successful result, or returns zero valid
+  notes, show an error and restore the last completed notes. A failed
+  refresh preserves the completed cache entry.
 - Malformed JSON lines are skipped and counted in the final notification.
 
 ### Tests
 
-- **Fixture:** `tests/helpers/fake-claude.py`, a process-boundary fixture
-  in the style of `fake-gh.py`. It checks the argv, logs requests, replays
-  a stream-json transcript from a fixture file with a configurable delay
-  between lines, and supports injected failures.
+- **Fixture:** `tests/helpers/fake-annotate.py` stands in for both CLIs.
+  It checks argv, logs requests, emits each CLI's events with a configurable
+  delay, and supports injected failures. CI uses the fixture without
+  credentials for either provider.
 - **Pure functions:** the stream parser (partial deltas split across
   chunks), JSON Lines note parsing and anchoring, word wrap, context
   rendering, prompt building and cache keys.
@@ -266,7 +274,7 @@ wordier.
   innermost symbol expands when the cursor enters it and collapses when it
   leaves; edits mark notes stale; the cache restores on reopen; a save
   re-keys the cache and reopening shows the stale flags; a deep run partway
-  through a file run leaves the file run streaming; `topfill` reveals the
+  through a file run replaces it; `topfill` reveals the
   notes above line 1; `!` bypasses the cache; `clear` cancels and removes the cache entry; a
   re-run cancels the previous one; error paths.
 - **LSP integration:** a tiny Python project and a tiny TS project, each
