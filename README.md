@@ -15,7 +15,7 @@ on its own.
 
 ## Getting started
 
-You need Neovim 0.12.2 or newer, plus a few command-line tools:
+You need Neovim 0.12.7 or newer, plus a few command-line tools:
 
 ```sh
 brew install neovim fzf ripgrep tree-sitter-cli worktrunk gh

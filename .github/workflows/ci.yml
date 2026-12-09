@@ -13,7 +13,7 @@ jobs:
       - name: Install Neovim 0.12
         run: |
           curl -fsSL -o /tmp/nvim.tar.gz \
-            https://github.com/neovim/neovim/releases/download/v0.12.2/nvim-linux-x86_64.tar.gz
+            https://github.com/neovim/neovim/releases/download/v0.12.7/nvim-linux-x86_64.tar.gz
           sudo tar -C /opt -xzf /tmp/nvim.tar.gz
           echo "/opt/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
 
