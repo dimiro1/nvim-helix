@@ -349,8 +349,10 @@ function M.setup()
     nargs = '?',
     bang = true,
     range = true,
-    complete = function()
-      return { 'function', 'clear' }
+    complete = function(arglead)
+      return vim.tbl_filter(function(arg)
+        return vim.startswith(arg, arglead)
+      end, { 'function', 'clear' })
     end,
     desc = 'Annotate the file, the function under the cursor or a range with notes from claude',
   })

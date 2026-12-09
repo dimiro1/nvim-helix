@@ -162,7 +162,7 @@ T['run']['wiping the buffer mid-run cancels it without errors'] = function()
   ]])
   eq(child.lua_get('vim.wait(1000, function() return not A.busy() end, 10)'), true)
   child.lua('vim.wait(1500)')
-  eq(child.lua_get('{ vim.v.errmsg, proc:is_closing(), R.state[buf], completions() }'), { '', true, vim.NIL, 0 })
+  eq(child.lua_get('{ vim.v.errmsg, proc:wait(1000).signal, R.state[buf], completions() }'), { '', 15, vim.NIL, 0 })
 end
 
 T['run']['without an LSP, note ranges come from treesitter'] = function()
@@ -290,6 +290,8 @@ T['command']['config: the command and its autocmds'] = function()
     return { cmd.nargs, cmd.bang, cmd.range }
   end)()]]), { '?', true, '.' })
   eq(child.lua_get([[vim.fn.getcompletion('Annotate ', 'cmdline')]]), { 'function', 'clear' })
+  eq(child.lua_get([[vim.fn.getcompletion('Annotate cl', 'cmdline')]]), { 'clear' })
+  eq(child.lua_get([[vim.fn.getcompletion('Annotate f', 'cmdline')]]), { 'function' })
   local events = child.lua_get([[(function()
     local out = {}
     for _, au in ipairs(vim.api.nvim_get_autocmds({ group = 'config.annotate' })) do
