@@ -42,3 +42,7 @@ An isolated Worktrunk-managed workspace whose files retain a GitHub PR's head sn
 HEAD and the index point to its merge base with the PR's target. The PR reads
 as uncommitted changes. Review metadata retains the original head and base
 commits, return workspace, and optional GitHub stack membership.
+
+**Annotation**:
+A model-written note attached to a symbol as virtual text, compact until the cursor enters the symbol.
+_Avoid_: AI comment, hint

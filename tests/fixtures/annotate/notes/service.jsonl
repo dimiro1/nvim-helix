@@ -1,0 +1,5 @@
+```json
+{"line": 0, "symbol": "service.py", "summary": "Order placement behind POST /orders: charges the cart once per key", "detail": "Holds the order service that the orders route in app.py calls. place_order is the entry point; charge stands in for the payment call."}
+{"line": 1, "symbol": "charge", "summary": "Payment stand-in: the charge is the cart's item count", "detail": "Called only from place_order. Returns len(cart) in place of a real payment provider call, so the amount is the number of items."}
+{"line": 5, "symbol": "place_order", "summary": "POST /orders → create → here; delegates to charge", "detail": "Reached from POST /orders through create in app.py, which passes a fixed idempotency key. The key is accepted but unused; the result is whatever charge returns."}
+Those are all the notes for this file.
