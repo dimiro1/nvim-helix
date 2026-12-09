@@ -95,17 +95,14 @@ CLI as a subprocess"), since this is the first LLM feature in the config.
 | `:Annotate` | Whole file: an overview note plus a note for each important symbol. Streams in. |
 | `:Annotate!` | Same, but ignores and replaces the cache entry. |
 | `:Annotate function` | Deep note for the function under the cursor: the full route trace and the logic walkthrough. Replaces that function's note. |
-| `:'<,'>Annotate` | Deep note for the selected region, anchored above its first line. |
+| `:'<,'>Annotate` | Explains only the selected lines and anchors one note above the first line. |
 | `:Annotate clear` | Cancels any run, removes the notes, and deletes their cache entry. |
 | `:AnnotateBackend [claude\|codex]` | Shows or selects the backend for new requests. |
 
-Each scope runs as its own job. A buffer can have one whole-file job and one
-deep job per function or region running at the same time. Re-running the
-same scope cancels only that scope's in-flight job. A deep request partway
-through a whole-file run does not interrupt the file run. When both produce
-a note for the same symbol, the deep note wins. `:Annotate clear` and
-wiping the buffer cancel all of the buffer's jobs. *(Builder's call,
-confirmed during review.)*
+A new request replaces the active run in that buffer. Deep notes take
+precedence when a later file note lands on the same line. A range request
+sends only its selected lines with their original line numbers and skips LSP
+context gathering.
 
 ### What the user sees
 

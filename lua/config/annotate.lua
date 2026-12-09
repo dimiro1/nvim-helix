@@ -27,7 +27,7 @@ local TRACK = vim.api.nvim_create_namespace('annotate_track')
 ---@field bufnr integer
 ---@field backend string
 ---@field model string
----@field scope 'file'|'deep'
+---@field scope 'file'|'deep'|'region'
 ---@field prompt string
 ---@field fixed? { start_row: integer, end_row: integer } snapshot rows every note is forced onto
 ---@field lines string[] the buffer when the run started
@@ -226,6 +226,10 @@ local function on_note(run, symbols, line)
     end
     return
   end
+  if run.scope == 'region' and (run.received_note or note.symbol ~= 'region' or note.line ~= run.fixed.start_row + 1) then
+    run.skipped = run.skipped + 1
+    return
+  end
   local range
   if run.fixed then
     local start, finish = track(run, run.fixed.start_row), track(run, run.fixed.end_row)
@@ -238,7 +242,7 @@ local function on_note(run, symbols, line)
     run.skipped = run.skipped + 1
     return
   end
-  note.scope = run.scope
+  note.scope = run.scope == 'file' and 'file' or 'deep'
   if note.line ~= 0 or run.fixed then
     note.line = range.start_row + 1
   end
@@ -338,7 +342,7 @@ local function spawn(run, ctx)
   local argv = backend.argv(run.model, run.prompt)
   local ok, proc = pcall(vim.system, argv, {
     cwd = cwd,
-    stdin = context.input(ctx, run.lines),
+    stdin = context.input(ctx, run.lines, run.scope == 'region' and run.fixed or nil),
     text = true,
     stdout = function(_, data)
       if data then
@@ -425,7 +429,7 @@ local function ts_function(bufnr, row)
 end
 
 ---@param bufnr integer
----@param scope 'file'|'deep'
+---@param scope 'file'|'deep'|'region'
 ---@param prompt string
 ---@return AnnotateRun
 local function begin(bufnr, scope, prompt)
@@ -492,30 +496,32 @@ function M.run(bufnr, scope, opts)
     return
   end
 
-  local first, last
   if scope == 'region' then
-    first, last = opts.range[1] - 1, opts.range[2] - 1
+    local first, last = opts.range[1], opts.range[2]
+    local run = begin(bufnr, 'region', context.prompt('region', { line = first, end_line = last }))
+    run.fixed = { start_row = first - 1, end_row = last - 1 }
+    run.cancel_context = context.gather(bufnr, 'region', nil, function(ctx)
+      if live(run) then
+        spawn(run, ctx)
+      end
+    end)
+    return
   end
+
   local win = vim.fn.bufwinid(bufnr)
-  local row = first or (opts.row or vim.api.nvim_win_get_cursor(win ~= -1 and win or 0)[1] - 1)
+  local row = opts.row or vim.api.nvim_win_get_cursor(win ~= -1 and win or 0)[1] - 1
   local run = begin(bufnr, 'deep', '')
   run.cancel_context = context.gather(bufnr, 'deep', row, function(ctx)
     if not live(run) then
       return
     end
-    local target = context.enclosing(ctx.symbols, row)
-    local name = target and target.name
-    if scope == 'function' then
-      target = target and { name = target.name, sel_row = target.sel_row, end_row = target.end_row }
-        or ts_function(bufnr, row)
-      if not target then
-        complete(run, false)
-        return fail('no function under cursor')
-      end
-      first, last, name = target.sel_row, target.end_row, target.name
+    local symbol = context.enclosing(ctx.symbols, row) or ts_function(bufnr, row)
+    if not symbol then
+      complete(run, false)
+      return fail('no function under cursor')
     end
-    run.fixed = { start_row = first, end_row = last }
-    run.prompt = context.prompt('deep', { symbol = name or 'region', line = first + 1, end_line = last + 1 })
+    run.fixed = { start_row = symbol.sel_row, end_row = symbol.end_row }
+    run.prompt = context.prompt('deep', { symbol = symbol.name, line = symbol.sel_row + 1, end_line = symbol.end_row + 1 })
     spawn(run, ctx)
   end)
 end

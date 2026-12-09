@@ -332,23 +332,64 @@ T['deep']['a deep request cancels file context gathering before the model starts
   eq(child.lua_get('{ cancelled, #requests(), completions(), R.notes(buf)[1].scope }'), { true, 1, 1, 'deep' })
 end
 
-T['deep']['a selection becomes a region note anchored on its first line'] = function()
-  child.lua([[
-    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
-    vim.cmd('3,5Annotate')
-  ]])
-  eq(child.lua_get('wait_idle()'), true)
-  local reqs = child.lua_get('requests()')
-  eq(#reqs, 1)
-  eq(reqs[1].argv[2]:find('(lines 3-5)', 1, true) ~= nil, true, reqs[1].argv[2])
-  eq(child.lua_get([[(function()
-    local out = {}
-    for id, n in pairs(R.state[buf].notes) do
-      local pos = vim.api.nvim_buf_get_extmark_by_id(buf, R.ns, id, { details = true })
-      table.insert(out, { pos[1], pos[3].end_row, n.scope, n.line })
-    end
-    return out
-  end)()]]), { { 2, 4, 'deep', 3 } })
+for _, backend in ipairs({ 'claude', 'codex' }) do
+  T['deep']['a selection inside setup sends only the selected lines to ' .. backend] = function()
+    child.lua([[
+      vim.fn.writefile({
+        'function M.setup()',
+        "  vim.api.nvim_create_user_command('Annotate', run)",
+        "  vim.api.nvim_create_autocmd('ColorScheme', {",
+        '    callback = function()',
+        '      render.highlights()',
+        '    end,',
+        '  })',
+        "  vim.api.nvim_create_autocmd('BufUnload', cleanup)",
+        'end',
+      }, repo .. '/annotate.lua')
+      vim.cmd.edit(repo .. '/annotate.lua')
+      _G.buf = vim.api.nvim_get_current_buf()
+      vim.fn.writefile({
+        vim.json.encode({
+          line = 3, symbol = 'region', summary = 'Restore annotation colors after a scheme change',
+          detail = 'Changing colorschemes resets highlight groups. This callback restores the annotation colors.',
+        }),
+        vim.json.encode({ line = 1, symbol = 'M.setup', summary = 'Set up all commands', detail = 'Set up everything.' }),
+      }, fixtures .. '/notes/region.jsonl')
+      vim.env.NVIM_ANNOTATE_NOTES = 'region.jsonl'
+
+      local context = require('config.annotate_context')
+      local gather = context.gather
+      context.gather = function(b, mode, row, cb)
+        if mode == 'deep' then
+          cb({
+            root = repo, file = 'annotate.lua',
+            symbols = { { name = 'M.setup', kind = 12, start_row = 0, sel_row = 0, sel_col = 11, end_row = 8 } },
+            entries = { { symbol = 'M.setup', line = 1, incoming = {}, outgoing = {}, references = {} } },
+          })
+          return
+        end
+        return gather(b, mode, row, cb)
+      end
+    ]])
+    child.lua(('vim.cmd("AnnotateBackend %s")'):format(backend))
+    child.type_keys('3GV4j:Annotate<CR>')
+    eq(child.lua_get('wait_idle()'), true)
+    local reqs = child.lua_get('requests()')
+    eq(#reqs, 1)
+    eq(reqs[1].stdin, table.concat({
+      '# Selected source: annotate.lua',
+      "    3|   vim.api.nvim_create_autocmd('ColorScheme', {",
+      '    4|     callback = function()',
+      '    5|       render.highlights()',
+      '    6|     end,',
+      '    7|   })',
+    }, '\n'))
+    local prompt = backend == 'claude' and reqs[1].argv[2] or reqs[1].argv[#reqs[1].argv]
+    eq(prompt:find('selected lines 3-7', 1, true) ~= nil, true)
+    eq(prompt:find('M.setup', 1, true), nil)
+    eq(child.lua_get('summary()'), { { 3, 7, 'region', 'deep', false } })
+    eq(child.lua_get('R.notes(buf)[1].summary'), 'Restore annotation colors after a scheme change')
+  end
 end
 
 T['deep']['no function under the cursor refuses without spawning'] = function()

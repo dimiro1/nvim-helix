@@ -102,6 +102,11 @@ T['input'] = function()
   eq(ctx_mod.input(c, { 'a' }), '# Context\n(no LSP context available)\n\n# Source: x.py\n    1| a')
 end
 
+T['range input keeps the original line numbers and omits enclosing context'] = function()
+  eq(ctx_mod.input(fixture(), { 'before', 'selected', 'after' }, { start_row = 1, end_row = 1 }),
+    '# Selected source: service.py\n    2| selected')
+end
+
 T['prompt'] = MiniTest.new_set()
 
 T['prompt']['file mode states the output contract'] = function()
@@ -125,6 +130,14 @@ T['prompt']['deep mode targets one symbol'] = function()
   eq(p:find('"line": 7', 1, true) ~= nil, true)
   eq(p:find('8 sentences', 1, true) ~= nil, true)
   eq(p:find('`f`', 1, true) ~= nil, true)
+end
+
+T['prompt']['region mode asks for one note based on the excerpt'] = function()
+  local p = ctx_mod.prompt('region', { line = 7, end_line = 9 })
+  for _, text in ipairs({ 'selected lines 7-9', 'exactly one', '"line": 7', '"symbol": "region"' }) do
+    eq(p:find(text, 1, true) ~= nil, true, text)
+  end
+  eq(p:find('route trace', 1, true), nil)
 end
 
 T['flatten'] = MiniTest.new_set()
@@ -543,13 +556,14 @@ T['gather']['only workspace callees count toward the cap'] = function()
   child.lua([[open_fixture('py', 'service.py')]])
   local got = child.lua_get([[(function()
     local root = vim.fs.root(0, '.git')
-    local uri = vim.uri_from_bufnr(0)
+    local uri = vim.lsp.util.make_text_document_params(0).uri
+    local uri_from_fname = vim.uri and vim.uri.from_fname or vim.uri_from_fname
     local pos = { line = 0, character = 4 }
     local range = { start = pos, ['end'] = pos }
     local target = { name = 'charge', uri = uri, selectionRange = range }
     local calls = {}
     for i = 1, 10 do
-      calls[i] = { to = { name = 'external' .. i, uri = vim.uri_from_fname(root .. '-outside/lib.py'), selectionRange = range } }
+      calls[i] = { to = { name = 'external' .. i, uri = uri_from_fname(root .. '-outside/lib.py'), selectionRange = range } }
     end
     calls[11] = { to = target }
     local responses = {
@@ -559,19 +573,29 @@ T['gather']['only workspace callees count toward the cap'] = function()
       ['callHierarchy/outgoingCalls'] = calls,
     }
     mock_hierarchy(function(method) return responses[method] end)
+    local deprecated_uri_calls = {}
+    local deprecate = vim.deprecate
+    vim.deprecate = function(name, ...)
+      if name:match('^vim%.uri_') then
+        deprecated_uri_calls[#deprecated_uri_calls + 1] = name
+      end
+      return deprecate(name, ...)
+    end
     local ctx
     ac.gather(vim.api.nvim_get_current_buf(), 'file', nil, function(c) ctx = c end)
     vim.wait(100, function() return ctx ~= nil end, 5)
-    return { outgoing = ctx.entries[1].outgoing, rendered = ac.render(ctx) }
+    vim.deprecate = deprecate
+    return { outgoing = ctx.entries[1].outgoing, rendered = ac.render(ctx), deprecated_uri_calls = deprecated_uri_calls }
   end)()]])
   eq(got.outgoing, { { name = 'charge', file = 'service.py', line = 1 } })
   eq(got.rendered:find('external', 1, true), nil)
+  eq(got.deprecated_uri_calls, {})
 end
 
 T['gather']['the budget marks only entries with outstanding requests as incomplete'] = function()
   child.lua([[open_fixture('py', 'service.py')]])
   local got = child.lua_get([[(function()
-    local uri = vim.uri_from_bufnr(0)
+    local uri = vim.lsp.util.make_text_document_params(0).uri
     local symbols, items = {}, {}
     for i, name in ipairs({ 'charge', 'place_order' }) do
       local pos = { line = i - 1, character = 4 }

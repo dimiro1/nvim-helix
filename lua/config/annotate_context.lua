@@ -2,6 +2,9 @@ local cache = require('config.annotate_cache')
 
 local M = {}
 
+-- TODO(neovim-0.13): Drop the legacy URI fallback here and in the annotation context test once 0.13 is the minimum.
+local uri_to_fname = vim.uri and vim.uri.to_fname or vim.uri_to_fname
+
 ---@class AnnotateRef
 ---@field name string
 ---@field file string relative to the workspace root
@@ -98,14 +101,20 @@ function M.render(ctx)
 end
 
 ---@param lines string[]
+---@param first? integer 1-based inclusive
+---@param last? integer 1-based inclusive
 ---@return string
-function M.numbered(lines)
+function M.numbered(lines, first, last)
   local out = {}
-  for i, line in ipairs(lines) do
-    out[i] = ('%5d| %s'):format(i, line)
+  for i = first or 1, last or #lines do
+    out[#out + 1] = ('%5d| %s'):format(i, lines[i])
   end
   return table.concat(out, '\n')
 end
+
+local OUTPUT = [[
+Output format: output only JSON Lines, one JSON object per line, with no prose, no markdown and no code fences. Each object has exactly these keys:
+{"line": <integer>, "symbol": "<name>", "summary": "<at most 80 characters>", "detail": "<2-5 sentences>"}]]
 
 local COMMON = [[
 You annotate source code for an experienced engineer reading an unfamiliar codebase. Do not explain basics or restate what the code says.
@@ -121,9 +130,15 @@ Honesty: state a connection as fact only when the supplied context backs it. Pre
 
 Skip trivial symbols (plain getters, constants, imports, boilerplate). Keep every note short: no walls of text.
 
-Output format: output only JSON Lines, one JSON object per line, with no prose, no markdown and no code fences. Each object has exactly these keys:
-{"line": <integer>, "symbol": "<name>", "summary": "<at most 80 characters>", "detail": "<2-5 sentences>"}
+]] .. OUTPUT .. [[
+
 "line" is the 1-based line number of the symbol's first line, taken from the numbers shown in the numbered source, not from the context text.]]
+
+local REGION_RULES = [[
+Explain the selected lines %d-%d for an experienced engineer. Focus on the behavior, purpose, and important constraints of this excerpt. Base the explanation on the supplied lines and leave out surrounding code and unsupported caller or route claims.
+Emit exactly one note with "line": %d and "symbol": "region".
+
+]] .. OUTPUT
 
 local FILE_RULES = [[
 
@@ -131,11 +146,14 @@ local FILE_RULES = [[
 First emit an overview note for the whole file with line 0 and "symbol" set to the file name: what the file is for and where it sits in the application. Then emit selected symbol notes in file order. Aim for roughly one symbol note per 20–30 lines across the file. Write fewer when the source has little that needs explanation.
 Skip a symbol when its note would restate its name, body or signature. Omit filler such as "pure function, exposed for tests" and only mention test exposure if it explains a non-obvious design decision.]]
 
----@param mode 'file'|'deep'
----@param target? { symbol: string, line: integer, end_line: integer }
+---@param mode 'file'|'deep'|'region'
+---@param target? { symbol?: string, line: integer, end_line: integer }
 ---@return string
 function M.prompt(mode, target)
   local head = ('Prompt version %d.\n\n'):format(cache.PROMPT_VERSION)
+  if mode == 'region' and target then
+    return head .. REGION_RULES:format(target.line, target.end_line, target.line)
+  end
   if mode == 'deep' and target then
     return head
       .. COMMON
@@ -154,8 +172,12 @@ end
 
 ---@param ctx AnnotateContext
 ---@param lines string[]
+---@param selection? { start_row: integer, end_row: integer } 0-based inclusive
 ---@return string
-function M.input(ctx, lines)
+function M.input(ctx, lines, selection)
+  if selection then
+    return '# Selected source: ' .. ctx.file .. '\n' .. M.numbered(lines, selection.start_row + 1, selection.end_row + 1)
+  end
   return '# Context\n' .. M.render(ctx) .. '\n\n# Source: ' .. ctx.file .. '\n' .. M.numbered(lines)
 end
 
@@ -239,7 +261,7 @@ local borrowed = {}
 ---@param uri string
 ---@return boolean
 local function buffer_holds(client, uri)
-  local fname = vim.uri_to_fname(uri)
+  local fname = uri_to_fname(uri)
   local real = vim.uv.fs_realpath(fname) or fname
   for b in pairs(client.attached_buffers) do
     local name = vim.api.nvim_buf_get_name(b)
@@ -268,7 +290,7 @@ local function borrow(client, uri, text)
   client:notify('textDocument/didOpen', {
     textDocument = {
       uri = uri,
-      languageId = vim.filetype.match({ filename = vim.uri_to_fname(uri) }) or '',
+      languageId = vim.filetype.match({ filename = uri_to_fname(uri) }) or '',
       version = 0,
       text = text,
     },
@@ -301,13 +323,12 @@ local function workspace_root(bufnr, client)
 end
 
 ---@param bufnr integer
----@param mode 'file'|'deep'
+---@param mode 'file'|'deep'|'region'
 ---@param target_row? integer 0-based
 ---@param cb fun(ctx: AnnotateContext)
 ---@return (fun())? cancel
 function M.gather(bufnr, mode, target_row, cb)
-  local limits = M.limits[mode]
-  local client = client_for(bufnr, 'textDocument/documentSymbol')
+  local client = mode ~= 'region' and client_for(bufnr, 'textDocument/documentSymbol') or nil
   local root = workspace_root(bufnr, client)
   local function realpath(fname)
     return vim.uv.fs_realpath(fname) or fname
@@ -325,6 +346,7 @@ function M.gather(bufnr, mode, target_row, cb)
     return
   end
 
+  local limits = M.limits[mode]
   local done, pending, in_flight, opened = false, 0, {}, {}
   local timer
   ---@type { symbol: AnnotateSymbol, outgoing: AnnotateRef[], references: AnnotateRef[], callers: table[], roots: table<string, AnnotateRef[]> }[]
@@ -425,7 +447,7 @@ function M.gather(bufnr, mode, target_row, cb)
   ---@param first integer 0-based
   ---@param last integer 0-based, inclusive
   local function slice(uri, first, last)
-    local lines = file_lines(vim.uri_to_fname(uri))
+    local lines = file_lines(uri_to_fname(uri))
     return vim.list_slice(lines, math.max(1, first + 1), math.min(#lines, last + 1))
   end
 
@@ -436,7 +458,7 @@ function M.gather(bufnr, mode, target_row, cb)
     local row = loc.range.start.line
     return {
       name = name,
-      file = relative(vim.uri_to_fname(loc.uri)),
+      file = relative(uri_to_fname(loc.uri)),
       line = row + 1,
       text = slice(loc.uri, row, row),
       text_line = row + 1,
@@ -446,7 +468,7 @@ function M.gather(bufnr, mode, target_row, cb)
   ---@param uri string
   local function ensure_open(uri)
     if not opened[uri] then
-      local text = table.concat(file_lines(vim.uri_to_fname(uri)), '\n') .. '\n'
+      local text = table.concat(file_lines(uri_to_fname(uri)), '\n') .. '\n'
       opened[uri] = borrow(client, uri, text) or nil
     end
   end
@@ -495,7 +517,7 @@ function M.gather(bufnr, mode, target_row, cb)
           leaf = true,
           ref = {
             name = from.name,
-            file = relative(vim.uri_to_fname(from.uri)),
+            file = relative(uri_to_fname(from.uri)),
             line = from.selectionRange.start.line + 1,
           },
         }
@@ -509,7 +531,7 @@ function M.gather(bufnr, mode, target_row, cb)
   end
 
   local hierarchy = client:supports_method('textDocument/prepareCallHierarchy', bufnr)
-  local uri = vim.uri_from_bufnr(bufnr)
+  local uri = vim.lsp.util.make_text_document_params(bufnr).uri
 
   local function gather_symbol(symbol)
     local st = { symbol = symbol, outgoing = {}, references = {}, callers = {}, roots = {} }
@@ -532,7 +554,7 @@ function M.gather(bufnr, mode, target_row, cb)
           end
           local to = call.to
           if vim.startswith(to.uri, 'file:') then
-            local file = vim.fs.relpath(root, realpath(vim.uri_to_fname(to.uri)))
+            local file = vim.fs.relpath(root, realpath(uri_to_fname(to.uri)))
             if file then
               st.outgoing[#st.outgoing + 1] = {
                 name = to.name,

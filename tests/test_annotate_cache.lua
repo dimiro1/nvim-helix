@@ -37,8 +37,8 @@ local ENTRY = [[{
   },
 }]]
 
-T['PROMPT_VERSION is 2'] = function()
-  eq(child.lua_get('C.PROMPT_VERSION'), 2)
+T['PROMPT_VERSION is 3'] = function()
+  eq(child.lua_get('C.PROMPT_VERSION'), 3)
 end
 
 T['dir lives under the cache directory'] = function()
