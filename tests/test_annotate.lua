@@ -192,6 +192,120 @@ T['run']['moving into a symbol expands its note'] = function()
   eq(child.lua_get('R.state[buf].notes[R.state[buf].expanded].symbol'), 'charge')
 end
 
+T['deep'] = MiniTest.new_set({ hooks = { pre_case = boot, post_once = child.stop } })
+
+T['deep']['function scope sends one deep request for the function under the cursor'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.api.nvim_win_set_cursor(0, { 6, 4 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  local reqs = child.lua_get('requests()')
+  eq(#reqs, 1)
+  eq(reqs[1].argv[2]:find('exactly one', 1, true) ~= nil, true)
+  eq(reqs[1].argv[2]:find('`place_order` (lines 5-6)', 1, true) ~= nil, true, reqs[1].argv[2])
+  eq(child.lua_get([[vim.tbl_map(function(n)
+    return { n.symbol, n.line, n.scope, n.detail:find('POST /orders', 1, true) ~= nil }
+  end, R.notes(buf))]]), { { 'place_order', 5, 'deep', true } })
+  eq(child.lua_get([[A.jobs[buf] == nil and A.busy() == false]]), true)
+  eq(child.lua_get('completions()'), 1)
+end
+
+T['deep']['re-running the same function cancels only its own job'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.env.NVIM_ANNOTATE_DELAY = '0.5'
+    vim.api.nvim_win_set_cursor(0, { 6, 4 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get([[vim.wait(5000, function() return A.jobs[buf] ~= nil and A.jobs[buf]['function:4'] ~= nil end, 10)]]), true)
+  child.lua([[
+    _G.first = A.jobs[buf]['function:4']
+    vim.api.nvim_win_set_cursor(0, { 5, 0 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get('wait_idle(20000)'), true)
+  eq(child.lua_get('{ first:is_closing(), first:wait(1000).signal }'), { true, 15 })
+  eq(child.lua_get('completions()'), 1)
+end
+
+T['deep']['the deep note wins over a later file run'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.api.nvim_win_set_cursor(0, { 6, 4 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_NOTES = 'service.jsonl'
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  eq(child.lua_get([[(function()
+    local out = {}
+    for _, n in ipairs(R.notes(buf)) do
+      out[n.symbol] = { n.scope, n.detail:find('POST /orders', 1, true) ~= nil }
+    end
+    return out
+  end)()]]), { ['service.py'] = { 'file', false }, charge = { 'file', false }, place_order = { 'deep', true } })
+end
+
+T['deep']['a deep request does not interrupt a file run'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_DELAY = '0.3'
+    vim.cmd('Annotate')
+  ]])
+  eq(child.lua_get('wait_spawn()'), true)
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_DELAY = '0'
+    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.api.nvim_win_set_cursor(0, { 6, 4 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get('wait_idle(20000)'), true)
+  eq(#child.lua_get('requests()'), 2)
+  eq(child.lua_get('completions()'), 2)
+  eq(child.lua_get([[(function()
+    local out = {}
+    for _, n in ipairs(R.notes(buf)) do
+      out[n.symbol] = n.scope
+    end
+    return out
+  end)()]]), { ['service.py'] = 'file', charge = 'file', place_order = 'deep' })
+end
+
+T['deep']['a selection becomes a region note anchored on its first line'] = function()
+  child.lua([[
+    vim.env.NVIM_ANNOTATE_NOTES = 'deep.jsonl'
+    vim.cmd('3,5Annotate')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  local reqs = child.lua_get('requests()')
+  eq(#reqs, 1)
+  eq(reqs[1].argv[2]:find('(lines 3-5)', 1, true) ~= nil, true, reqs[1].argv[2])
+  eq(child.lua_get([[(function()
+    local out = {}
+    for id, n in pairs(R.state[buf].notes) do
+      local pos = vim.api.nvim_buf_get_extmark_by_id(buf, R.ns, id, { details = true })
+      table.insert(out, { pos[1], pos[3].end_row, n.scope, n.line })
+    end
+    return out
+  end)()]]), { { 2, 4, 'deep', 3 } })
+end
+
+T['deep']['no function under the cursor refuses without spawning'] = function()
+  child.lua([[
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    vim.cmd('Annotate function')
+  ]])
+  eq(child.lua_get('wait_idle()'), true)
+  eq(child.lua_get('last()'), { msg = 'Annotate: no function under cursor', level = child.lua_get('vim.log.levels.ERROR') })
+  child.lua('vim.wait(300)')
+  eq(child.lua_get('requests()'), {})
+  eq(child.lua_get('{ A.busy(), A.jobs[buf] == nil, marks(vim.api.nvim_get_namespaces().annotate_track) }'), { false, true, 0 })
+end
+
 T['refuse'] = MiniTest.new_set({ hooks = { pre_case = boot, post_once = child.stop } })
 
 T['refuse']['buffers without a file'] = function()

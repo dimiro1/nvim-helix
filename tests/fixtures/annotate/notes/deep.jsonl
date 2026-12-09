@@ -1,0 +1,1 @@
+{"line": 6, "symbol": "place_order", "summary": "POST /orders → create → place_order → charge", "detail": "Route: a client calls POST /orders, handled by create in app.py, which calls place_order with a fixed idempotency key. Walkthrough: place_order ignores the key and returns what charge computes, the cart item count."}

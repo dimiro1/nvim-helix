@@ -17,6 +17,8 @@ local TRACK = vim.api.nvim_create_namespace('annotate_track')
 ---@field bufnr integer
 ---@field key string
 ---@field scope 'file'|'deep'
+---@field prompt string
+---@field fixed? { start_row: integer, end_row: integer } snapshot rows every note is forced onto
 ---@field lines string[] the buffer when the run started
 ---@field marks integer[] a TRACK mark per snapshot line, following it through edits
 ---@field started number
@@ -173,14 +175,20 @@ local function on_note(run, symbols, line)
     end
     return
   end
-  local row = render.anchor(run.lines, note)
-  local range = row and range_for(run, symbols, note, row)
+  local range
+  if run.fixed then
+    local start, finish = track(run, run.fixed.start_row), track(run, run.fixed.end_row)
+    range = start and { start_row = start, end_row = math.max(start, finish or start) }
+  else
+    local row = render.anchor(run.lines, note)
+    range = row and range_for(run, symbols, note, row)
+  end
   if not range then
     run.skipped = run.skipped + 1
     return
   end
   note.scope = run.scope
-  if note.line ~= 0 then
+  if note.line ~= 0 or run.fixed then
     note.line = range.start_row + 1
   end
   if render.place(run.bufnr, note, range) and note.line ~= 0 then
@@ -229,7 +237,7 @@ local function on_exit(run, symbols, out)
     fail(('%s killed by signal %d'):format(cmd, out.signal))
   else
     local seconds = math.floor((vim.uv.hrtime() - run.started) / 1e9 + 0.5)
-    local msg = ('Annotated %d symbols in %ds'):format(run.placed, seconds)
+    local msg = ('Annotated %d symbol%s in %ds'):format(run.placed, run.placed == 1 and '' or 's', seconds)
     if run.skipped > 0 then
       msg = msg .. (', skipped %d malformed'):format(run.skipped)
     end
@@ -240,7 +248,7 @@ end
 ---@param run AnnotateRun
 ---@param ctx AnnotateContext
 local function spawn(run, ctx)
-  local argv = stream.backends[M.backend].argv(M.model, context.prompt('file'))
+  local argv = stream.backends[M.backend].argv(M.model, run.prompt)
   local ok, proc = pcall(vim.system, argv, {
     cwd = ctx.root,
     stdin = context.input(ctx, run.lines),
@@ -280,29 +288,47 @@ function M.busy(bufnr)
 end
 
 ---@param bufnr integer
----@param scope 'file'|'function'|'region'
----@param opts? { force?: boolean, range?: integer[] }
-function M.run(bufnr, scope, opts)
-  bufnr = bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr
-  if vim.bo[bufnr].buftype ~= '' or vim.api.nvim_buf_get_name(bufnr) == '' then
-    return fail('buffer has no file')
+---@param row integer 0-based
+---@return { name: string, sel_row: integer, end_row: integer }|nil
+local function ts_function(bufnr, row)
+  local parser = vim.treesitter.get_parser(bufnr, nil, { error = false })
+  if not parser then
+    return nil
   end
-  local cmd = program()
-  if vim.fn.executable(cmd) == 0 then
-    return fail(cmd .. ' not found on PATH')
+  parser:parse({ row, row + 1 })
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+  local col = (line:find('%S') or 1) - 1
+  local node = parser:named_node_for_range({ row, col, row, col }, { ignore_injections = true })
+  while node do
+    local kind = node:type()
+    if kind:find('function') or kind:find('method') then
+      local name = node:field('name')[1]
+      local end_row, end_col = select(3, node:range()), select(4, node:range())
+      return {
+        name = name and vim.treesitter.get_node_text(name, bufnr) or 'function',
+        sel_row = node:start(),
+        end_row = (end_col == 0 and end_row > node:start()) and end_row - 1 or end_row,
+      }
+    end
+    node = node:parent()
   end
-  if scope ~= 'file' then
-    return fail('unsupported scope ' .. scope)
-  end
+  return nil
+end
 
-  local key = 'file'
+---@param bufnr integer
+---@param key string
+---@param scope 'file'|'deep'
+---@param prompt string
+---@return AnnotateRun
+local function begin(bufnr, key, scope, prompt)
   cancel(bufnr, key)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   ---@type AnnotateRun
   local run = {
     bufnr = bufnr,
     key = key,
-    scope = 'file',
+    scope = scope,
+    prompt = prompt,
     lines = lines,
     marks = {},
     started = vim.uv.hrtime(),
@@ -316,12 +342,74 @@ function M.run(bufnr, scope, opts)
   end
   runs[bufnr] = runs[bufnr] or {}
   runs[bufnr][key] = run
-
   vim.notify('Annotating ' .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ':t') .. '…', vim.log.levels.INFO)
-  context.gather(bufnr, 'file', nil, function(ctx)
-    if live(run) then
-      spawn(run, ctx)
+  return run
+end
+
+--- The job's real key is only known once the LSP has named the function, so
+--- a re-run from another line of the same function still replaces it.
+---@param run AnnotateRun
+---@param key string
+local function rekey(run, key)
+  if run.key == key then
+    return
+  end
+  runs[run.bufnr][run.key] = nil
+  cancel(run.bufnr, key)
+  run.key = key
+  runs[run.bufnr] = runs[run.bufnr] or {}
+  runs[run.bufnr][key] = run
+end
+
+---@param bufnr integer
+---@param scope 'file'|'function'|'region'
+---@param opts? { force?: boolean, range?: integer[], row?: integer }
+function M.run(bufnr, scope, opts)
+  opts = opts or {}
+  bufnr = bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr
+  if vim.bo[bufnr].buftype ~= '' or vim.api.nvim_buf_get_name(bufnr) == '' then
+    return fail('buffer has no file')
+  end
+  local cmd = program()
+  if vim.fn.executable(cmd) == 0 then
+    return fail(cmd .. ' not found on PATH')
+  end
+
+  if scope == 'file' then
+    local run = begin(bufnr, 'file', 'file', context.prompt('file'))
+    return context.gather(bufnr, 'file', nil, function(ctx)
+      if live(run) then
+        spawn(run, ctx)
+      end
+    end)
+  end
+
+  local first, last
+  if scope == 'region' then
+    first, last = opts.range[1] - 1, opts.range[2] - 1
+  end
+  local win = vim.fn.bufwinid(bufnr)
+  local row = first or (opts.row or vim.api.nvim_win_get_cursor(win ~= -1 and win or 0)[1] - 1)
+  local run = begin(bufnr, first and ('region:%d-%d'):format(first, last) or ('function:' .. row), 'deep', '')
+  context.gather(bufnr, 'deep', row, function(ctx)
+    if not live(run) then
+      return
     end
+    local target = context.enclosing(ctx.symbols, row)
+    local name = target and target.name
+    if scope == 'function' then
+      target = target and { name = target.name, sel_row = target.sel_row, end_row = target.end_row }
+        or ts_function(bufnr, row)
+      if not target then
+        release(run)
+        return fail('no function under cursor')
+      end
+      first, last, name = target.sel_row, target.end_row, target.name
+      rekey(run, 'function:' .. first)
+    end
+    run.fixed = { start_row = first, end_row = last }
+    run.prompt = context.prompt('deep', { symbol = name or 'region', line = first + 1, end_line = last + 1 })
+    spawn(run, ctx)
   end)
 end
 
