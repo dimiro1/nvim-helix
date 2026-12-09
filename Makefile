@@ -30,7 +30,7 @@ bootstrap: $(XDG)/config/nvim
 # Test-only: `make run` keeps the real dir so /ide can find that session.
 test: export CLAUDE_CONFIG_DIR := $(XDG)/claude
 test: bootstrap
-	nvim --headless -c "lua require('mini.test').setup()" -c "lua MiniTest.run()"
+	nvim --headless -c "lua require('mini.test').setup()" -c "lua MiniTest.run($(if $(FILE),{ collect = { find_files = function() return { '$(FILE)' } end } }))"
 
 # Optional real GitHub compatibility check; the default suite mocks gh only.
 # Supply a repo, stack number, and the known open PR order (comma-separated).
