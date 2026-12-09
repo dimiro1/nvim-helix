@@ -14,6 +14,7 @@ local M = {}
 ---@field kind integer
 ---@field start_row integer 0-based
 ---@field sel_row integer 0-based
+---@field sel_col integer 0-based column of the name
 ---@field end_row integer 0-based
 
 ---@class AnnotateEntry
@@ -140,6 +141,348 @@ end
 ---@return string
 function M.input(ctx, lines)
   return '# Context\n' .. M.render(ctx) .. '\n\n# Source: ' .. ctx.file .. '\n' .. M.numbered(lines)
+end
+
+M.limits = {
+  file = { depth_in = 3, depth_out = 1, callers = 5, callees = 10, symbols = 40, budget_ms = 1500 },
+  deep = { depth_in = 5, depth_out = 1, callers = 5, callees = 10, symbols = 1, budget_ms = 3000 },
+}
+
+local CALLABLE = { [6] = true, [9] = true, [12] = true }
+local NESTED = { [5] = true, [6] = true, [9] = true, [12] = true }
+local TOP_LEVEL = { [13] = true, [14] = true }
+local ROOT_REFERENCES = 3
+local FALLBACK_REFERENCES = 10
+
+---@param result? lsp.DocumentSymbol[]
+---@return AnnotateSymbol[]
+function M.flatten(result)
+  local out = {}
+  local function walk(list, top)
+    for _, s in ipairs(list or {}) do
+      if NESTED[s.kind] or (top and TOP_LEVEL[s.kind]) then
+        out[#out + 1] = {
+          name = s.name,
+          kind = s.kind,
+          start_row = s.range.start.line,
+          sel_row = s.selectionRange.start.line,
+          sel_col = s.selectionRange.start.character,
+          end_row = s.range['end'].line,
+        }
+      end
+      walk(s.children, false)
+    end
+  end
+  walk(result, true)
+  return out
+end
+
+---@param symbols AnnotateSymbol[]
+---@param row integer 0-based
+---@return AnnotateSymbol|nil
+function M.enclosing(symbols, row)
+  local best
+  for _, s in ipairs(symbols) do
+    if CALLABLE[s.kind] and s.start_row <= row and row <= s.end_row then
+      if not best or s.end_row - s.start_row <= best.end_row - best.start_row then
+        best = s
+      end
+    end
+  end
+  return best
+end
+
+---@param bufnr integer
+---@param method string
+---@return vim.lsp.Client|nil
+local function client_for(bufnr, method)
+  return vim.lsp.get_clients({ bufnr = bufnr, method = method })[1]
+end
+
+---@param bufnr integer
+---@param cb fun(symbols: AnnotateSymbol[])
+function M.symbols(bufnr, cb)
+  local client = client_for(bufnr, 'textDocument/documentSymbol')
+  if not client then
+    return cb({})
+  end
+  client:request('textDocument/documentSymbol', { textDocument = vim.lsp.util.make_text_document_params(bufnr) }, function(err, result)
+    cb(err and {} or M.flatten(result))
+  end, bufnr)
+end
+
+---@param bufnr integer
+---@param client? vim.lsp.Client
+---@return string
+local function workspace_root(bufnr, client)
+  local root = vim.fs.root(bufnr, '.git') or (client and client.root_dir) or vim.fn.getcwd()
+  return vim.uv.fs_realpath(root) or root
+end
+
+---@param bufnr integer
+---@param mode 'file'|'deep'
+---@param target_row? integer 0-based
+---@param cb fun(ctx: AnnotateContext)
+function M.gather(bufnr, mode, target_row, cb)
+  local limits = M.limits[mode]
+  local client = client_for(bufnr, 'textDocument/documentSymbol')
+  local root = workspace_root(bufnr, client)
+  local function relative(fname)
+    local real = vim.uv.fs_realpath(fname) or fname
+    return vim.fs.relpath(root, real) or real
+  end
+  ---@type AnnotateContext
+  local ctx = { root = root, file = relative(vim.api.nvim_buf_get_name(bufnr)), symbols = {}, entries = {} }
+  if not client then
+    vim.schedule(function()
+      cb(ctx)
+    end)
+    return
+  end
+
+  local done, pending, in_flight, opened = false, 0, {}, {}
+  local timer
+  ---@type { symbol: AnnotateSymbol, outgoing: AnnotateRef[], references: AnnotateRef[], callers: table[], roots: table<string, true> }[]
+  local states = {}
+
+  local function finish()
+    if done then
+      return
+    end
+    done = true
+    if timer and not timer:is_closing() then
+      timer:close()
+    end
+    for id in pairs(in_flight) do
+      client:cancel_request(id)
+    end
+    for uri in pairs(opened) do
+      client:notify('textDocument/didClose', { textDocument = { uri = uri } })
+    end
+    for _, st in ipairs(states) do
+      local incoming = {}
+      for _, node in ipairs(st.callers) do
+        if node.leaf then
+          local path = {}
+          local n = node
+          while n do
+            table.insert(path, 1, n.ref)
+            n = n.parent
+          end
+          incoming[#incoming + 1] = path
+        end
+      end
+      ctx.entries[#ctx.entries + 1] = {
+        symbol = st.symbol.name,
+        line = st.symbol.sel_row + 1,
+        incoming = incoming,
+        outgoing = st.outgoing,
+        references = st.references,
+      }
+    end
+    cb(ctx)
+  end
+
+  local function request(method, params, handler)
+    if done then
+      return
+    end
+    local id
+    pending = pending + 1
+    local ok, req_id = client:request(method, params, function(err, result)
+      if id then
+        in_flight[id] = nil
+      end
+      if done then
+        return
+      end
+      pending = pending - 1
+      if not err then
+        handler(result or {})
+      end
+      if pending == 0 then
+        finish()
+      end
+    end, bufnr)
+    if ok and req_id then
+      id = req_id
+      in_flight[id] = true
+    else
+      pending = pending - 1
+    end
+  end
+
+  local files = {}
+  local function file_lines(fname)
+    if not files[fname] then
+      local buf = vim.fn.bufnr(fname)
+      if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then
+        files[fname] = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      elseif vim.fn.filereadable(fname) == 1 then
+        files[fname] = vim.fn.readfile(fname)
+      else
+        files[fname] = {}
+      end
+    end
+    return files[fname]
+  end
+
+  ---@param uri string
+  ---@param first integer 0-based
+  ---@param last integer 0-based, inclusive
+  local function slice(uri, first, last)
+    local lines = file_lines(vim.uri_to_fname(uri))
+    return vim.list_slice(lines, math.max(1, first + 1), math.min(#lines, last + 1))
+  end
+
+  ---@param name string
+  ---@param loc lsp.Location
+  ---@return AnnotateRef
+  local function reference(name, loc)
+    local row = loc.range.start.line
+    return {
+      name = name,
+      file = relative(vim.uri_to_fname(loc.uri)),
+      line = row + 1,
+      text = slice(loc.uri, row, row),
+      text_line = row + 1,
+    }
+  end
+
+  -- tsserver answers references only inside documents the client has open,
+  -- so a root in another file is opened for the run and closed in finish().
+  -- Hazard: if the user opens that file mid-run, the server sees two opens.
+  ---@param uri string
+  local function ensure_open(uri)
+    if opened[uri] then
+      return
+    end
+    local fname = vim.uri_to_fname(uri)
+    local real = vim.uv.fs_realpath(fname) or fname
+    for b in pairs(client.attached_buffers) do
+      local name = vim.api.nvim_buf_get_name(b)
+      if (vim.uv.fs_realpath(name) or name) == real then
+        return
+      end
+    end
+    opened[uri] = true
+    client:notify('textDocument/didOpen', {
+      textDocument = {
+        uri = uri,
+        languageId = vim.filetype.match({ filename = fname }) or '',
+        version = 0,
+        text = table.concat(file_lines(fname), '\n') .. '\n',
+      },
+    })
+  end
+
+  local function references(uri, pos, cap, name, into)
+    ensure_open(uri)
+    request('textDocument/references', {
+      textDocument = { uri = uri },
+      position = pos,
+      context = { includeDeclaration = false },
+    }, function(locs)
+      for i = 1, math.min(cap, #locs) do
+        into[#into + 1] = reference(name, locs[i])
+      end
+    end)
+  end
+
+  local function walk_incoming(st, item, parent, level, per_level)
+    request('callHierarchy/incomingCalls', { item = item }, function(calls)
+      if #calls == 0 then
+        if parent then
+          local row = item.selectionRange.start.line
+          parent.ref.text_line = math.max(1, row - 3 + 1)
+          parent.ref.text = slice(item.uri, row - 3, row + 1)
+          local key = item.uri .. ':' .. row
+          if not st.roots[key] then
+            st.roots[key] = true
+            references(item.uri, item.selectionRange.start, ROOT_REFERENCES, item.name, st.references)
+          end
+        end
+        return
+      end
+      if level > limits.depth_in then
+        return
+      end
+      for _, call in ipairs(calls) do
+        per_level[level] = per_level[level] or 0
+        if per_level[level] >= limits.callers then
+          break
+        end
+        per_level[level] = per_level[level] + 1
+        local from = call.from
+        local node = {
+          parent = parent,
+          leaf = true,
+          ref = {
+            name = from.name,
+            file = relative(vim.uri_to_fname(from.uri)),
+            line = from.selectionRange.start.line + 1,
+          },
+        }
+        if parent then
+          parent.leaf = false
+        end
+        st.callers[#st.callers + 1] = node
+        walk_incoming(st, from, node, level + 1, per_level)
+      end
+    end)
+  end
+
+  local hierarchy = client:supports_method('textDocument/prepareCallHierarchy', bufnr)
+  local uri = vim.uri_from_bufnr(bufnr)
+
+  local function gather_symbol(symbol)
+    local st = { symbol = symbol, outgoing = {}, references = {}, callers = {}, roots = {} }
+    states[#states + 1] = st
+    local pos = { line = symbol.sel_row, character = symbol.sel_col }
+    if not hierarchy then
+      references(uri, pos, FALLBACK_REFERENCES, symbol.name, st.references)
+      return
+    end
+    request('textDocument/prepareCallHierarchy', { textDocument = { uri = uri }, position = pos }, function(items)
+      local item = items[1]
+      if not item then
+        return
+      end
+      walk_incoming(st, item, nil, 1, {})
+      request('callHierarchy/outgoingCalls', { item = item }, function(calls)
+        for i = 1, math.min(limits.callees, #calls) do
+          local to = calls[i].to
+          st.outgoing[#st.outgoing + 1] = {
+            name = to.name,
+            file = relative(vim.uri_to_fname(to.uri)),
+            line = to.selectionRange.start.line + 1,
+          }
+        end
+      end)
+    end)
+  end
+
+  timer = vim.defer_fn(finish, limits.budget_ms)
+  request('textDocument/documentSymbol', { textDocument = { uri = uri } }, function(result)
+    ctx.symbols = M.flatten(result)
+    if mode == 'deep' then
+      local symbol = target_row and M.enclosing(ctx.symbols, target_row)
+      if symbol then
+        gather_symbol(symbol)
+      end
+      return
+    end
+    local taken = 0
+    for _, symbol in ipairs(ctx.symbols) do
+      if CALLABLE[symbol.kind] and taken < limits.symbols then
+        taken = taken + 1
+        gather_symbol(symbol)
+      end
+    end
+  end)
+  if pending == 0 then
+    finish()
+  end
 end
 
 return M

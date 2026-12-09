@@ -109,4 +109,298 @@ T['prompt']['deep mode targets one symbol'] = function()
   eq(p:find('`f`', 1, true) ~= nil, true)
 end
 
+T['flatten'] = MiniTest.new_set()
+
+local function sym(name, kind, start, sel, finish, children)
+  return {
+    name = name,
+    kind = kind,
+    range = { start = { line = start, character = 0 }, ['end'] = { line = finish, character = 0 } },
+    selectionRange = { start = { line = sel, character = 4 }, ['end'] = { line = sel, character = 8 } },
+    children = children,
+  }
+end
+
+T['flatten']['keeps callables and classes at any depth, values only at the top'] = function()
+  local result = {
+    sym('VERSION', 14, 0, 0, 0),
+    sym('cache', 13, 1, 1, 1),
+    sym('Shop', 5, 3, 3, 20, {
+      sym('LIMIT', 14, 4, 4, 4),
+      sym('__init__', 9, 5, 5, 7, { sym('local_var', 13, 6, 6, 6) }),
+      sym('buy', 6, 8, 9, 12, { sym('inner', 12, 10, 10, 11) }),
+    }),
+    sym('Status', 10, 22, 22, 25),
+    sym('main', 12, 27, 27, 30),
+  }
+  local names = vim.tbl_map(function(s)
+    return s.name
+  end, ctx_mod.flatten(result))
+  eq(names, { 'VERSION', 'cache', 'Shop', '__init__', 'buy', 'inner', 'main' })
+end
+
+T['flatten']['converts ranges to 0-based rows and keeps the name column'] = function()
+  eq(ctx_mod.flatten({ sym('buy', 6, 8, 9, 12) }), {
+    { name = 'buy', kind = 6, start_row = 8, sel_row = 9, sel_col = 4, end_row = 12 },
+  })
+end
+
+T['flatten']['tolerates a nil result'] = function()
+  eq(ctx_mod.flatten(nil), {})
+end
+
+T['enclosing'] = MiniTest.new_set()
+
+local enclosing_symbols = {
+  { name = 'Shop', kind = 5, start_row = 0, sel_row = 0, sel_col = 6, end_row = 20 },
+  { name = 'buy', kind = 6, start_row = 2, sel_row = 2, sel_col = 6, end_row = 10 },
+  { name = 'inner', kind = 12, start_row = 4, sel_row = 4, sel_col = 8, end_row = 6 },
+  { name = 'LIMIT', kind = 14, start_row = 22, sel_row = 22, sel_col = 0, end_row = 22 },
+}
+
+T['enclosing']['returns the innermost callable around the row'] = function()
+  eq(ctx_mod.enclosing(enclosing_symbols, 5).name, 'inner')
+  eq(ctx_mod.enclosing(enclosing_symbols, 4).name, 'inner')
+  eq(ctx_mod.enclosing(enclosing_symbols, 6).name, 'inner')
+  eq(ctx_mod.enclosing(enclosing_symbols, 8).name, 'buy')
+  eq(ctx_mod.enclosing(enclosing_symbols, 2).name, 'buy')
+end
+
+T['enclosing']['ignores classes and values'] = function()
+  eq(ctx_mod.enclosing(enclosing_symbols, 15), nil)
+  eq(ctx_mod.enclosing(enclosing_symbols, 22), nil)
+  eq(ctx_mod.enclosing(enclosing_symbols, 40), nil)
+end
+
+T['limits'] = function()
+  eq(ctx_mod.limits, {
+    file = { depth_in = 3, depth_out = 1, callers = 5, callees = 10, symbols = 40, budget_ms = 1500 },
+    deep = { depth_in = 5, depth_out = 1, callers = 5, callees = 10, symbols = 1, budget_ms = 3000 },
+  })
+end
+
+local child = MiniTest.new_child_neovim()
+
+T['gather'] = MiniTest.new_set({
+  hooks = {
+    pre_case = function()
+      child.restart({ '-u', 'init.lua' })
+      child.lua([[
+        _G.ac = require('config.annotate_context')
+
+        _G.open_fixture = function(name, file)
+          local dir = vim.fn.tempname()
+          vim.fn.mkdir(dir, 'p')
+          vim.fn.system({ 'cp', '-R', vim.fn.getcwd() .. '/tests/fixtures/annotate/' .. name .. '/.', dir })
+          vim.fn.system({ 'git', 'init', '-q', dir })
+          vim.cmd.edit(dir .. '/' .. file)
+        end
+
+        -- Servers index in the background: early answers can be empty, so
+        -- re-run gather until the predicate holds or 30s pass. Re-runs are
+        -- spaced out: back-to-back gathers keep vim.wait's event queue full,
+        -- which starves both the server attach and vim.wait's own timeout.
+        _G.gather_until = function(mode, row, pred)
+          vim.wait(15000, function()
+            return #vim.lsp.get_clients({ bufnr = 0 }) > 0
+          end, 50)
+          local found, running, last = nil, false, 0
+          vim.wait(30000, function()
+            if found then
+              return true
+            end
+            if not running and vim.uv.now() - last >= 250 then
+              running = true
+              last = vim.uv.now()
+              ac.gather(0, mode, row, function(ctx)
+                running = false
+                if pred(ctx) then
+                  found = ctx
+                end
+              end)
+            end
+            return false
+          end, 50)
+          return found
+        end
+
+        _G.entry = function(ctx, symbol)
+          for _, e in ipairs(ctx.entries) do
+            if e.symbol == symbol then
+              return e
+            end
+          end
+        end
+      ]])
+    end,
+    post_once = child.stop,
+  },
+})
+
+local function skip_without(binary)
+  if child.lua_get(('vim.fn.executable(%q)'):format(binary)) ~= 1 then
+    MiniTest.skip(binary .. ' not on PATH')
+  end
+end
+
+T['gather']['symbols: lists the buffer symbols from the server'] = function()
+  skip_without('pyright-langserver')
+  child.lua([[open_fixture('py', 'service.py')]])
+  local symbols = child.lua_get([[(function()
+    vim.wait(15000, function()
+      return #vim.lsp.get_clients({ bufnr = 0 }) > 0
+    end, 50)
+    local got
+    ac.symbols(0, function(s)
+      got = s
+    end)
+    vim.wait(10000, function()
+      return got ~= nil
+    end, 50)
+    return got
+  end)()]])
+  eq(symbols, {
+    { name = 'charge', kind = 12, start_row = 0, sel_row = 0, sel_col = 4, end_row = 1 },
+    { name = 'place_order', kind = 12, start_row = 4, sel_row = 4, sel_col = 4, end_row = 5 },
+  })
+end
+
+T['gather']['symbols: without a client calls back with none'] = function()
+  child.lua([[vim.cmd.edit(vim.fn.tempname() .. '.txt')]])
+  eq(child.lua_get([[(function()
+    local got
+    ac.symbols(0, function(s)
+      got = s
+    end)
+    return got
+  end)()]]), {})
+end
+
+T['gather']['pyright: caller chain ends at the decorated route'] = function()
+  skip_without('pyright-langserver')
+  child.lua([[open_fixture('py', 'service.py')]])
+  local ctx = child.lua_get([[gather_until('file', nil, function(ctx)
+    local e = entry(ctx, 'place_order')
+    return e ~= nil and #e.incoming > 0 and #e.outgoing > 0
+  end)]])
+  eq(type(ctx), 'table')
+  eq(ctx.file, 'service.py')
+  local e
+  for _, x in ipairs(ctx.entries) do
+    if x.symbol == 'place_order' then
+      e = x
+    end
+  end
+  eq(e.line, 5)
+  eq(e.incoming[1][1].name, 'create')
+  eq(e.incoming[1][1].file, 'app.py')
+  eq(e.incoming[1][1].line, 7)
+  local root = e.incoming[1][#e.incoming[1]]
+  eq(root.text_line, 4)
+  eq(vim.tbl_contains(root.text, '@app.post("/orders")'), true)
+  eq(vim.tbl_contains(root.text, 'def create(cart):'), true)
+  local callees = vim.tbl_map(function(r)
+    return r.name
+  end, e.outgoing)
+  eq(vim.tbl_contains(callees, 'charge'), true)
+  local names = vim.tbl_map(function(s)
+    return s.name
+  end, ctx.symbols)
+  eq(names, { 'charge', 'place_order' })
+  eq(ctx.root, child.lua_get([[vim.uv.fs_realpath(vim.fs.root(0, '.git'))]]))
+end
+
+T['gather']['ts_ls: deep run reaches the router registration'] = function()
+  skip_without('typescript-language-server')
+  child.lua([[open_fixture('ts', 'service.ts')]])
+  local ctx = child.lua_get([[gather_until('deep', 5, function(ctx)
+    local e = ctx.entries[1]
+    return e ~= nil and #e.incoming > 0 and #e.references > 0
+  end)]])
+  eq(type(ctx), 'table')
+  eq(#ctx.entries, 1)
+  local e = ctx.entries[1]
+  eq(e.symbol, 'placeOrder')
+  local path = vim.tbl_map(function(r)
+    return r.name
+  end, e.incoming[1])
+  eq(vim.tbl_contains(path, 'create'), true)
+  local root = e.incoming[1][#e.incoming[1]]
+  eq(root.file, 'handlers.ts')
+  eq(vim.tbl_contains(root.text, 'export function create(c) {'), true)
+  local registration
+  for _, ref in ipairs(e.references) do
+    for _, line in ipairs(ref.text) do
+      if line:find("router.post('/orders', create)", 1, true) then
+        registration = ref
+      end
+    end
+  end
+  eq(registration ~= nil, true)
+  eq(registration.file, 'server.ts')
+  eq(registration.text_line, registration.line)
+end
+
+T['gather']['lua_ls: falls back to references without a call hierarchy'] = function()
+  skip_without('lua-language-server')
+  child.lua([[open_fixture('lua', 'mod.lua')]])
+  local ctx = child.lua_get([[gather_until('file', nil, function(ctx)
+    local e = entry(ctx, 'helper')
+    return e ~= nil and #e.references >= 2
+  end)]])
+  eq(type(ctx), 'table')
+  local e
+  for _, x in ipairs(ctx.entries) do
+    if x.symbol == 'helper' then
+      e = x
+    end
+  end
+  eq(#e.references >= 2, true)
+  eq(e.incoming, {})
+  eq(e.references[1].file, 'mod.lua')
+  eq(e.references[1].text[1]:find('helper()', 1, true) ~= nil, true)
+end
+
+T['gather']['without an LSP client calls back at once with no entries'] = function()
+  child.lua([[vim.cmd.edit(vim.fn.tempname() .. '.txt')]])
+  local got = child.lua_get([[(function()
+    local ctx, start = nil, vim.uv.hrtime()
+    ac.gather(0, 'file', nil, function(c)
+      ctx = c
+    end)
+    vim.wait(100, function()
+      return ctx ~= nil
+    end, 5)
+    return { ctx = ctx, ms = (vim.uv.hrtime() - start) / 1e6 }
+  end)()]])
+  eq(got.ctx.entries, {})
+  eq(got.ctx.symbols, {})
+  eq(got.ms < 100, true)
+end
+
+T['gather']['the budget cuts gathering short and calls back exactly once'] = function()
+  skip_without('pyright-langserver')
+  child.lua([[open_fixture('py', 'service.py')]])
+  local got = child.lua_get([[(function()
+    vim.wait(15000, function()
+      return #vim.lsp.get_clients({ bufnr = 0 }) > 0
+    end, 20)
+    ac.limits.file.budget_ms = 1
+    local calls, first_ms, start = 0, nil, vim.uv.hrtime()
+    ac.gather(0, 'file', nil, function()
+      calls = calls + 1
+      first_ms = first_ms or (vim.uv.hrtime() - start) / 1e6
+    end)
+    vim.wait(200, function()
+      return calls > 0
+    end, 5)
+    -- let the server answer the requests issued before the timer fired
+    vim.wait(3000)
+    return { calls = calls, ms = first_ms, attached = #vim.lsp.get_clients({ bufnr = 0 }) }
+  end)()]])
+  eq(got.attached, 1)
+  eq(got.calls, 1)
+  eq(got.ms < 200, true)
+end
+
 return T

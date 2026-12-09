@@ -17,13 +17,15 @@ jobs:
           sudo tar -C /opt -xzf /tmp/nvim.tar.gz
           echo "/opt/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
 
-      # fzf + ripgrep back the pickers; the tree-sitter CLI builds parsers.
-      # gopls is intentionally absent: its integration test self-skips.
+      # fzf + ripgrep back the pickers; the tree-sitter CLI builds parsers;
+      # pyright and typescript-language-server back the LSP integration
+      # tests. gopls, jdtls and lua-language-server are intentionally absent:
+      # their integration tests self-skip.
       - name: Install tooling
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q fzf ripgrep
-          npm install -g tree-sitter-cli
+          npm install -g tree-sitter-cli pyright typescript typescript-language-server
 
       - name: Install Worktrunk for review integration tests
         run: cargo install --locked worktrunk --version 0.83.0
