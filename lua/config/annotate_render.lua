@@ -9,8 +9,11 @@ for name, link in pairs({ AnnotateNote = 'Comment', AnnotateStale = 'NonText', A
   vim.api.nvim_set_hl(0, name, { link = link, default = true })
 end
 
----@type table<integer, { notes: table<integer, AnnotateNote> }>
+---@type table<integer, { notes: table<integer, AnnotateNote>, expanded: integer|nil, width: integer|nil }>
 M.state = {}
+
+---@type table<integer, true>
+M.attached = {}
 
 ---@param text string
 ---@return string
@@ -66,7 +69,11 @@ end
 function M.virt_lines(note, opts)
   local hl = note.stale and 'AnnotateStale' or note.line == 0 and 'AnnotateOverview' or 'AnnotateNote'
   local prefix = string.rep(' ', opts.indent) .. '┊ '
-  local texts = opts.expanded and M.wrap(flatten(note.detail), opts.width - opts.indent - 2) or { flatten(note.summary) }
+  local detail = flatten(note.detail)
+  local texts = { flatten(note.summary) }
+  if opts.expanded and detail:match('%S') then
+    texts = M.wrap(detail, opts.width - opts.indent - 2)
+  end
   local out = {}
   for _, text in ipairs(texts) do
     out[#out + 1] = { { prefix .. text, hl } }
@@ -131,7 +138,160 @@ function M.place(bufnr, note, range)
     virt_lines = M.virt_lines(note, { expanded = false, indent = indent, width = 0 }),
   })
   st.notes[id] = note
+
+  M.settle(bufnr, range.start_row, M.state[bufnr].width or 80)
   return id
+end
+
+---@param bufnr integer
+---@param id integer
+---@param width integer
+local function put(bufnr, id, width)
+  local st = M.state[bufnr]
+  local note = st and st.notes[id]
+  local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, { details = true })
+  if not note or not pos[1] then
+    return
+  end
+  local indent = vim.api.nvim_buf_call(bufnr, function()
+    return vim.fn.indent(pos[1] + 1)
+  end)
+  vim.api.nvim_buf_set_extmark(bufnr, M.ns, pos[1], 0, {
+    id = id,
+    end_row = pos[3].end_row,
+    virt_lines_above = true,
+    virt_lines = M.virt_lines(note, { expanded = st.expanded == id, indent = indent, width = width }),
+  })
+end
+
+-- Same-row virt_lines render in mark insertion order and set_extmark with an id
+-- re-inserts, so every update on a row rewrites the whole row: overview first,
+-- then outer-to-inner symbol notes.
+---@param bufnr integer
+---@param row integer
+---@param width integer
+function M.settle(bufnr, row, width)
+  local st = M.state[bufnr]
+  local ids = {}
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, 0 }, { details = true })) do
+    if st.notes[m[1]] and m[2] == row then
+      ids[#ids + 1] = { id = m[1], end_row = m[4].end_row }
+    end
+  end
+  table.sort(ids, function(a, b)
+    local ao, bo = st.notes[a.id].line == 0, st.notes[b.id].line == 0
+    if ao ~= bo then
+      return ao
+    end
+    if a.end_row ~= b.end_row then
+      return a.end_row > b.end_row
+    end
+    return a.id < b.id
+  end)
+  for _, e in ipairs(ids) do
+    put(bufnr, e.id, width)
+  end
+end
+
+---@param bufnr integer
+---@param id integer
+---@param width integer
+local function render(bufnr, id, width)
+  local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, {})
+  if pos[1] then
+    M.settle(bufnr, pos[1], width)
+  end
+end
+
+---@param win integer
+function M.refresh(win)
+  win = win == 0 and vim.api.nvim_get_current_win() or win
+  local bufnr = vim.api.nvim_win_get_buf(win)
+  local st = M.state[bufnr]
+  if not st then
+    return
+  end
+  local width = vim.api.nvim_win_get_width(win) - vim.fn.getwininfo(win)[1].textoff
+  local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+
+  local target, best_span, best_start
+  local hits = vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, 0 }, { overlap = true, details = true })
+  for _, m in ipairs(hits) do
+    if st.notes[m[1]] then
+      local span = m[4].end_row - m[2]
+      if not target or span < best_span or (span == best_span and m[2] > best_start) then
+        target, best_span, best_start = m[1], span, m[2]
+      end
+    end
+  end
+
+  st.width = width
+  if st.expanded ~= target then
+    local old = st.expanded
+    st.expanded = target
+    if old then
+      render(bufnr, old, width)
+    end
+  end
+  if target then
+    render(bufnr, target, width)
+  end
+
+  vim.api.nvim_win_call(win, function()
+    local view = vim.fn.winsaveview()
+    if view.topline ~= 1 then
+      return
+    end
+    local sum = 0
+    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { 0, 0 }, { 0, -1 }, { details = true })) do
+      if m[4].virt_lines_above then
+        sum = sum + #m[4].virt_lines
+      end
+    end
+    if view.topfill < sum then
+      vim.fn.winrestview({ topfill = sum })
+    end
+  end)
+end
+
+---@param bufnr integer
+---@param first_row integer
+---@param last_row integer
+function M.mark_stale(bufnr, first_row, last_row)
+  local st = M.state[bufnr]
+  if not st or not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  last_row = math.max(first_row, last_row)
+  for id, note in pairs(st.notes) do
+    local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, { details = true })
+    if pos[1] and pos[1] <= last_row and pos[3].end_row >= first_row then
+      note.stale = true
+      render(bufnr, id, st.width or 80)
+    end
+  end
+end
+
+---@param bufnr integer
+function M.attach(bufnr)
+  if M.attached[bufnr] then
+    return
+  end
+  M.attached[bufnr] = true
+  vim.api.nvim_buf_attach(bufnr, false, {
+    on_lines = function(_, buf, _, first, _, last_new)
+      if not M.state[buf] then
+        M.attached[buf] = nil
+        return true
+      end
+      vim.schedule(function()
+        M.mark_stale(buf, first, last_new)
+      end)
+    end,
+    on_detach = function(_, buf)
+      M.attached[buf] = nil
+    end,
+  })
 end
 
 ---@param bufnr integer

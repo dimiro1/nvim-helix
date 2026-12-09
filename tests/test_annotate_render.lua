@@ -198,6 +198,165 @@ T['place']['overview and a row-0 symbol note coexist'] = function()
   eq(res, { c1 = 2, c2 = 2, sums = { 'ov2', 'sym' } })
 end
 
+T['virt_lines']['expanded falls back to the summary when the detail is blank'] = function()
+  local out = R.virt_lines({ line = 3, symbol = 'f', summary = 'Sum', detail = '  \n ' }, { expanded = true, indent = 0, width = 80 })
+  eq(#out, 1)
+  eq(out[1][1][1], '┊ Sum')
+end
+
+T['refresh'] = MiniTest.new_set()
+
+local function setup_win(nlines)
+  child.o.lines = 40
+  child.o.columns = 80
+  child.lua(([[
+    local lines = {}
+    for i = 1, %d do lines[i] = 'line ' .. i end
+    vim.api.nvim_buf_set_lines(_G.buf, 0, -1, false, lines)
+    vim.api.nvim_set_current_buf(_G.buf)
+  ]]):format(nlines or 30))
+end
+
+local LONG = string.rep('detail words ', 15)
+
+local function place_nested()
+  return child.lua_get(([[(function()
+    local o = R.place(_G.buf, { line = 3, symbol = 'line', summary = 'outer', detail = %q }, { start_row = 2, end_row = 20 })
+    local i = R.place(_G.buf, { line = 6, symbol = 'line', summary = 'inner', detail = %q }, { start_row = 5, end_row = 8 })
+    return { o, i }
+  end)()]]):format(LONG, LONG))
+end
+
+local function vcount(id)
+  return child.lua_get(([[#vim.api.nvim_buf_get_extmark_by_id(_G.buf, R.ns, %d, { details = true })[3].virt_lines]]):format(id))
+end
+
+local function cursor_refresh(row)
+  child.lua(([[vim.api.nvim_win_set_cursor(0, { %d, 0 }); R.refresh(0)]]):format(row))
+end
+
+T['refresh']['expands the innermost note under the cursor'] = function()
+  setup_win()
+  local ids = place_nested()
+  local expected = child.lua_get(([[#R.wrap(%q, 80 - vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff - 0 - 2)]]):format(LONG:gsub('%s+', ' ')))
+  cursor_refresh(6)
+  eq(vcount(ids[2]), expected)
+  eq(vcount(ids[1]), 1)
+  eq(expected > 1, true)
+  eq(child.lua_get(([[R.state[_G.buf].expanded]])), ids[2])
+end
+
+T['refresh']['moving to the outer range swaps the expansion'] = function()
+  setup_win()
+  local ids = place_nested()
+  cursor_refresh(6)
+  cursor_refresh(15)
+  eq(vcount(ids[1]) > 1, true)
+  eq(vcount(ids[2]), 1)
+end
+
+T['refresh']['outside every note collapses all'] = function()
+  setup_win()
+  local ids = place_nested()
+  cursor_refresh(6)
+  cursor_refresh(25)
+  eq(vcount(ids[1]), 1)
+  eq(vcount(ids[2]), 1)
+  eq(child.lua_get([[R.state[_G.buf].expanded]]), vim.NIL)
+end
+
+T['refresh']['reveals the overview then the symbol note above line 1'] = function()
+  setup_win()
+  child.lua([[
+    R.place(_G.buf, { line = 0, symbol = '', summary = 'OV', detail = 'OVERVIEW detail' }, { start_row = 0, end_row = 0 })
+    R.place(_G.buf, { line = 1, symbol = 'line', summary = 'SYMBOL', detail = 'sd' }, { start_row = 0, end_row = 10 })
+    vim.cmd('normal! gg')
+    R.refresh(0)
+  ]])
+  local rows = child.get_screenshot().text
+  eq(table.concat(rows[1]):find('OVERVIEW', 1, true) ~= nil, true)
+  eq(table.concat(rows[2]):find('SYMBOL', 1, true) ~= nil, true)
+  eq(table.concat(rows[3]):find('line 1', 1, true) ~= nil, true)
+end
+
+T['refresh']['keeps the overview on top when the symbol note was placed first'] = function()
+  setup_win()
+  child.lua([[
+    R.place(_G.buf, { line = 1, symbol = 'line', summary = 'SYMBOL', detail = 'sd' }, { start_row = 0, end_row = 10 })
+    R.place(_G.buf, { line = 0, symbol = '', summary = 'OVERVIEW', detail = 'od' }, { start_row = 0, end_row = 0 })
+    vim.cmd('normal! gg')
+    vim.api.nvim_win_set_cursor(0, { 5, 0 })
+    R.refresh(0)
+  ]])
+  local rows = child.get_screenshot().text
+  eq(table.concat(rows[1]):find('OVERVIEW', 1, true) ~= nil, true)
+  eq(table.concat(rows[2]):find('SYMBOL', 1, true) ~= nil or table.concat(rows[2]):find('sd', 1, true) ~= nil, true)
+end
+
+T['refresh']['does not touch topfill when scrolled past line 1'] = function()
+  setup_win()
+  child.lua([[
+    R.place(_G.buf, { line = 0, symbol = '', summary = 'OV', detail = 'od' }, { start_row = 0, end_row = 0 })
+    vim.api.nvim_win_set_cursor(0, { 15, 0 })
+    vim.fn.winrestview({ topline = 10 })
+    R.refresh(0)
+  ]])
+  eq(child.lua_get([[vim.fn.winsaveview().topfill]]), 0)
+  eq(child.lua_get([[vim.fn.winsaveview().topline]]), 10)
+end
+
+T['mark_stale'] = MiniTest.new_set()
+
+T['mark_stale']['flags only notes intersecting an edit'] = function()
+  setup_win()
+  local ids = child.lua_get([[(function()
+    local a = R.place(_G.buf, { line = 6, symbol = 'line', summary = 'A', detail = 'a' }, { start_row = 5, end_row = 8 })
+    local b = R.place(_G.buf, { line = 13, symbol = 'line', summary = 'B', detail = 'b' }, { start_row = 12, end_row = 14 })
+    R.attach(_G.buf)
+    R.attach(_G.buf)
+    vim.api.nvim_buf_set_lines(_G.buf, 6, 7, false, { 'changed' })
+    vim.wait(1000, function() return R.state[_G.buf].notes[a].stale == true end)
+    return { a, b }
+  end)()]])
+  local st = child.lua_get(([[{ a = R.state[_G.buf].notes[%d].stale, b = R.state[_G.buf].notes[%d].stale }]]):format(ids[1], ids[2]))
+  eq(st.a, true)
+  eq(st.b == nil or st.b == vim.NIL or st.b == false, true)
+  local function hl(id)
+    return child.lua_get(([[vim.api.nvim_buf_get_extmark_by_id(_G.buf, R.ns, %d, { details = true })[3].virt_lines[1][1][2] ]]):format(id))
+  end
+  eq(hl(ids[1]), 'AnnotateStale')
+  eq(hl(ids[2]), 'AnnotateNote')
+end
+
+T['mark_stale']['attach registers a single on_lines callback'] = function()
+  setup_win()
+  child.lua([[
+    R.place(_G.buf, { line = 6, symbol = 'line', summary = 'A', detail = 'a' }, { start_row = 5, end_row = 8 })
+    R.attach(_G.buf)
+    R.attach(_G.buf)
+    _G.calls = 0
+    local orig = R.mark_stale
+    R.mark_stale = function(...) _G.calls = _G.calls + 1; return orig(...) end
+    vim.api.nvim_buf_set_lines(_G.buf, 6, 7, false, { 'x' })
+    vim.wait(500, function() return _G.calls > 0 end)
+    vim.wait(100)
+  ]])
+  eq(child.lua_get([[_G.calls]]), 1)
+end
+
+T['mark_stale']['callback detaches once state is gone'] = function()
+  setup_win()
+  child.lua([[
+    R.place(_G.buf, { line = 6, symbol = 'line', summary = 'A', detail = 'a' }, { start_row = 5, end_row = 8 })
+    R.attach(_G.buf)
+    R.clear(_G.buf)
+    vim.api.nvim_buf_set_lines(_G.buf, 6, 7, false, { 'x' })
+    vim.wait(100)
+  ]])
+  eq(child.lua_get([[R.state[_G.buf] == nil]]), true)
+  eq(child.lua_get([[R.attached[_G.buf] == nil]]), true)
+end
+
 T['notes'] = MiniTest.new_set()
 
 T['notes']['sorts by line and keeps the overview at 0'] = function()
