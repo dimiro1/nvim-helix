@@ -66,6 +66,7 @@ T['real Lua captures distinguish declarations, calls, properties and literals'] 
     { 4, 0, 'function.builtin', 0x82d2ce },
     { 5, 3, 'comment', 0x6d6d6d },
   }
+  -- TODO(neovim-0.13): Use get_captures(buf, { row, col }) here and in the Modus and Redshift tests.
   for _, sample in ipairs(samples) do
     local captures = child.lua_get(([[vim.treesitter.get_captures_at_pos(0, %d, %d)]]):format(
       sample[1], sample[2]

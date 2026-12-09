@@ -55,6 +55,8 @@ when it's on your `PATH`:
 
 ### Updating plugins
 
+<!-- TODO(neovim-0.13): Use :packupdate in these instructions once 0.13 is the minimum. -->
+
 Run `:lua vim.pack.update()`, look over what changed, and `:write` to
 accept. Plugin versions are pinned in `nvim-pack-lock.json`, so every
 machine gets the same ones.

@@ -34,6 +34,8 @@ local function flatten(text)
   return (text:gsub('%s+', ' '))
 end
 
+-- TODO(neovim-0.13): Try virt_lines_overflow='wrap' for split widths and check
+-- continuation prefixes and the visible height of notes above line 1.
 ---@param text string
 ---@param width integer
 ---@return string[]

@@ -45,6 +45,8 @@ end
 
 -- Only used inside a review task. Network commands yield, so editing remains
 -- responsive. The task's xpcall handles errors after each scheduled resume.
+-- TODO(neovim-0.13): Replace the coroutine scheduling here and in task()
+-- with vim.async.run and vim.async.await for vim.system.
 local function command(argv, cwd)
   local thread = coroutine.running()
   vim.system(argv, { cwd = cwd, text = true }, function(result)

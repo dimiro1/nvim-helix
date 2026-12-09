@@ -10,6 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # TODO(neovim-0.13): Update the CI version and the README minimum together.
       - name: Install Neovim 0.12
         run: |
           curl -fsSL -o /tmp/nvim.tar.gz \
