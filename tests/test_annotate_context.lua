@@ -71,6 +71,17 @@ T['render']['lists references with snippets'] = function()
   eq(out:find('  b.py:9 | place_order(c)', 1, true) ~= nil, true)
 end
 
+T['render']['labels root references with the root name, apart from the entry references'] = function()
+  local c = fixture()
+  c.entries[1].incoming[1][2].references = {
+    { name = 'route', file = 'server.py', line = 9, text = { 'router.add(route)' } },
+  }
+  local out = ctx_mod.render(c)
+  eq(out:find('route referenced at: server.py:9', 1, true) ~= nil, true)
+  eq(out:find('  server.py:9 | router.add(route)', 1, true) ~= nil, true)
+  eq(out:find('\nreferenced at:', 1, true), nil)
+end
+
 T['render']['separates entries with a blank line'] = function()
   local c = fixture()
   c.entries[2] = { symbol = 'other', line = 30, incoming = {}, outgoing = {}, references = {} }
@@ -224,6 +235,29 @@ T['gather'] = MiniTest.new_set({
           return found
         end
 
+        _G.root_references = function(ctx)
+          local e = ctx.entries[1]
+          local path = e and e.incoming[1]
+          local root = path and path[#path]
+          return root and root.references and #root.references or 0
+        end
+
+        -- Records didOpen/didClose sent for `basename`, plus marks the test
+        -- pushes itself, in the order they happen.
+        _G.watch_documents = function(basename)
+          local log = {}
+          local client = vim.lsp.get_clients({ bufnr = 0 })[1]
+          local notify = client.notify
+          client.notify = function(self, method, params)
+            local uri = vim.tbl_get(params or {}, 'textDocument', 'uri')
+            if uri and vim.fs.basename(uri) == basename and method:find('^textDocument/did[OC]') then
+              log[#log + 1] = method:sub(#'textDocument/' + 1)
+            end
+            return notify(self, method, params)
+          end
+          return log
+        end
+
         _G.entry = function(ctx, symbol)
           for _, e in ipairs(ctx.entries) do
             if e.symbol == symbol then
@@ -314,8 +348,7 @@ T['gather']['ts_ls: deep run reaches the router registration'] = function()
   skip_without('typescript-language-server')
   child.lua([[open_fixture('ts', 'service.ts')]])
   local ctx = child.lua_get([[gather_until('deep', 5, function(ctx)
-    local e = ctx.entries[1]
-    return e ~= nil and #e.incoming > 0 and #e.references > 0
+    return root_references(ctx) > 0
   end)]])
   eq(type(ctx), 'table')
   eq(#ctx.entries, 1)
@@ -328,8 +361,9 @@ T['gather']['ts_ls: deep run reaches the router registration'] = function()
   local root = e.incoming[1][#e.incoming[1]]
   eq(root.file, 'handlers.ts')
   eq(vim.tbl_contains(root.text, 'export function create(c) {'), true)
+  eq(e.references, {})
   local registration
-  for _, ref in ipairs(e.references) do
+  for _, ref in ipairs(root.references) do
     for _, line in ipairs(ref.text) do
       if line:find("router.post('/orders', create)", 1, true) then
         registration = ref
@@ -339,6 +373,106 @@ T['gather']['ts_ls: deep run reaches the router registration'] = function()
   eq(registration ~= nil, true)
   eq(registration.file, 'server.ts')
   eq(registration.text_line, registration.line)
+end
+
+T['gather']['ts_ls: a root file opened for references is closed after each run'] = function()
+  skip_without('typescript-language-server')
+  child.lua([[open_fixture('ts', 'service.ts')]])
+  local got = child.lua_get([[(function()
+    vim.wait(15000, function()
+      return #vim.lsp.get_clients({ bufnr = 0 }) > 0
+    end, 50)
+    local log = watch_documents('handlers.ts')
+    local ctx = gather_until('deep', 5, function(ctx)
+      return root_references(ctx) > 0
+    end)
+    return { found = ctx ~= nil, log = log }
+  end)()]])
+  eq(got.found, true)
+  eq(#got.log >= 2, true)
+  for i, method in ipairs(got.log) do
+    eq(method, i % 2 == 1 and 'didOpen' or 'didClose')
+  end
+  eq(#got.log % 2, 0)
+end
+
+T['gather']['ts_ls: a root file the user opens mid-run stays open'] = function()
+  skip_without('typescript-language-server')
+  child.lua([[open_fixture('ts', 'service.ts')]])
+  local got = child.lua_get([[(function()
+    gather_until('deep', 5, function(ctx)
+      return root_references(ctx) > 0
+    end)
+    local log = watch_documents('handlers.ts')
+    local client = vim.lsp.get_clients({ bufnr = 0 })[1]
+    local notify = client.notify
+    client.notify = function(self, method, params)
+      local r = notify(self, method, params)
+      if method == 'textDocument/didOpen' and #log == 1 then
+        vim.schedule(function()
+          vim.cmd('split ' .. vim.fn.fnameescape(vim.fs.dirname(vim.api.nvim_buf_get_name(0)) .. '/handlers.ts'))
+          vim.cmd('wincmd p')
+        end)
+      end
+      return r
+    end
+    local ctx
+    ac.gather(0, 'deep', 5, function(c)
+      ctx = c
+    end)
+    vim.wait(10000, function()
+      return ctx ~= nil
+    end, 20)
+    vim.wait(500)
+    return { refs = ctx and root_references(ctx) or -1, log = log }
+  end)()]])
+  eq(got.refs > 0, true)
+  eq(got.log, { 'didOpen', 'didOpen' })
+end
+
+T['gather']['ts_ls: overlapping runs share one open of the root file'] = function()
+  skip_without('typescript-language-server')
+  child.lua([[open_fixture('ts', 'service.ts')]])
+  local got = child.lua_get([[(function()
+    gather_until('deep', 5, function(ctx)
+      return root_references(ctx) > 0
+    end)
+    ac.limits.deep.budget_ms = 20000
+    local log = watch_documents('handlers.ts')
+    -- hold every references answer until both runs have asked, so neither
+    -- run can finish before the other one has borrowed the document
+    local client = vim.lsp.get_clients({ bufnr = 0 })[1]
+    local request, held = client.request, {}
+    client.request = function(self, method, params, handler, bufnr)
+      if method == 'textDocument/references' then
+        local inner = handler
+        handler = function(err, result, ctx, config)
+          held[#held + 1] = function()
+            inner(err, result, ctx, config)
+          end
+        end
+      end
+      return request(self, method, params, handler, bufnr)
+    end
+    local results = {}
+    for _, name in ipairs({ 'a', 'b' }) do
+      ac.gather(0, 'deep', 5, function(c)
+        log[#log + 1] = 'finish ' .. name
+        results[name] = root_references(c)
+      end)
+    end
+    local both = vim.wait(10000, function()
+      return #held == 2
+    end, 20)
+    for _, release in ipairs(held) do
+      release()
+    end
+    return { both = both, log = log, results = results }
+  end)()]])
+  eq(got.both, true)
+  eq(got.results.a > 0, true)
+  eq(got.results.b > 0, true)
+  eq(got.log, { 'didOpen', 'finish a', 'didClose', 'finish b' })
 end
 
 T['gather']['lua_ls: falls back to references without a call hierarchy'] = function()

@@ -8,6 +8,7 @@ local M = {}
 ---@field line integer 1-based
 ---@field text? string[] snippet lines; set only on chain roots and references
 ---@field text_line? integer 1-based line number of `text[1]`; defaults to `line`
+---@field references? AnnotateRef[] places that reference this root; set only on chain roots
 
 ---@class AnnotateSymbol
 ---@field name string
@@ -22,7 +23,7 @@ local M = {}
 ---@field line integer
 ---@field incoming AnnotateRef[][] each path runs from the nearest caller up to the root
 ---@field outgoing AnnotateRef[]
----@field references AnnotateRef[]
+---@field references AnnotateRef[] references to the entry's own symbol (servers without a call hierarchy)
 
 ---@class AnnotateContext
 ---@field root string
@@ -44,6 +45,19 @@ local function snippet(ref, out)
   end
 end
 
+---@param label string
+---@param refs AnnotateRef[]
+---@param out string[]
+local function referenced(label, refs, out)
+  local places = vim.tbl_map(function(ref)
+    return ('%s:%d'):format(ref.file, ref.line)
+  end, refs)
+  out[#out + 1] = label .. 'referenced at: ' .. table.concat(places, ', ')
+  for _, ref in ipairs(refs) do
+    snippet(ref, out)
+  end
+end
+
 ---@param entry AnnotateEntry
 ---@return string
 local function render_entry(entry)
@@ -54,21 +68,19 @@ local function render_entry(entry)
       parts[#parts + 1] = loc(ref)
     end
     out[#out + 1] = 'called by: ' .. table.concat(parts, ' ← ')
-    if #path > 0 then
-      snippet(path[#path], out)
+    local root = path[#path]
+    if root then
+      snippet(root, out)
+      if root.references and #root.references > 0 then
+        referenced(root.name .. ' ', root.references, out)
+      end
     end
   end
   if #entry.outgoing > 0 then
     out[#out + 1] = 'calls: ' .. table.concat(vim.tbl_map(loc, entry.outgoing), ', ')
   end
   if #entry.references > 0 then
-    local places = vim.tbl_map(function(ref)
-      return ('%s:%d'):format(ref.file, ref.line)
-    end, entry.references)
-    out[#out + 1] = 'referenced at: ' .. table.concat(places, ', ')
-    for _, ref in ipairs(entry.references) do
-      snippet(ref, out)
-    end
+    referenced('', entry.references, out)
   end
   return table.concat(out, '\n')
 end
@@ -211,6 +223,71 @@ function M.symbols(bufnr, cb)
   end, bufnr)
 end
 
+-- tsserver answers references only inside documents the client has open,
+-- so gather opens a root's file itself when no buffer holds it. The count
+-- per client and URI spans overlapping runs: closing on one run's finish
+-- would pull the document out from under the other run, and closing a
+-- document the user opened meanwhile would drop it from the server.
+---@type table<integer, table<string, integer>>
+local borrowed = {}
+
+---@param client vim.lsp.Client
+---@param uri string
+---@return boolean
+local function buffer_holds(client, uri)
+  local fname = vim.uri_to_fname(uri)
+  local real = vim.uv.fs_realpath(fname) or fname
+  for b in pairs(client.attached_buffers) do
+    local name = vim.api.nvim_buf_get_name(b)
+    if (vim.uv.fs_realpath(name) or name) == real then
+      return true
+    end
+  end
+  return false
+end
+
+---@param client vim.lsp.Client
+---@param uri string
+---@param text string
+---@return boolean borrowed whether the caller must call give_back
+local function borrow(client, uri, text)
+  local counts = borrowed[client.id] or {}
+  borrowed[client.id] = counts
+  if counts[uri] then
+    counts[uri] = counts[uri] + 1
+    return true
+  end
+  if buffer_holds(client, uri) then
+    return false
+  end
+  counts[uri] = 1
+  client:notify('textDocument/didOpen', {
+    textDocument = {
+      uri = uri,
+      languageId = vim.filetype.match({ filename = vim.uri_to_fname(uri) }) or '',
+      version = 0,
+      text = text,
+    },
+  })
+  return true
+end
+
+---@param client vim.lsp.Client
+---@param uri string
+local function give_back(client, uri)
+  local counts = borrowed[client.id]
+  counts[uri] = counts[uri] - 1
+  if counts[uri] > 0 then
+    return
+  end
+  counts[uri] = nil
+  -- the user opened the file mid-run: Neovim's didOpen already reached the
+  -- server, so the document is theirs now and must stay open
+  if not buffer_holds(client, uri) then
+    client:notify('textDocument/didClose', { textDocument = { uri = uri } })
+  end
+end
+
 ---@param bufnr integer
 ---@param client? vim.lsp.Client
 ---@return string
@@ -242,7 +319,7 @@ function M.gather(bufnr, mode, target_row, cb)
 
   local done, pending, in_flight, opened = false, 0, {}, {}
   local timer
-  ---@type { symbol: AnnotateSymbol, outgoing: AnnotateRef[], references: AnnotateRef[], callers: table[], roots: table<string, true> }[]
+  ---@type { symbol: AnnotateSymbol, outgoing: AnnotateRef[], references: AnnotateRef[], callers: table[], roots: table<string, AnnotateRef[]> }[]
   local states = {}
 
   local function finish()
@@ -257,7 +334,7 @@ function M.gather(bufnr, mode, target_row, cb)
       client:cancel_request(id)
     end
     for uri in pairs(opened) do
-      client:notify('textDocument/didClose', { textDocument = { uri = uri } })
+      give_back(client, uri)
     end
     for _, st in ipairs(states) do
       local incoming = {}
@@ -349,31 +426,12 @@ function M.gather(bufnr, mode, target_row, cb)
     }
   end
 
-  -- tsserver answers references only inside documents the client has open,
-  -- so a root in another file is opened for the run and closed in finish().
-  -- Hazard: if the user opens that file mid-run, the server sees two opens.
   ---@param uri string
   local function ensure_open(uri)
-    if opened[uri] then
-      return
+    if not opened[uri] then
+      local text = table.concat(file_lines(vim.uri_to_fname(uri)), '\n') .. '\n'
+      opened[uri] = borrow(client, uri, text) or nil
     end
-    local fname = vim.uri_to_fname(uri)
-    local real = vim.uv.fs_realpath(fname) or fname
-    for b in pairs(client.attached_buffers) do
-      local name = vim.api.nvim_buf_get_name(b)
-      if (vim.uv.fs_realpath(name) or name) == real then
-        return
-      end
-    end
-    opened[uri] = true
-    client:notify('textDocument/didOpen', {
-      textDocument = {
-        uri = uri,
-        languageId = vim.filetype.match({ filename = fname }) or '',
-        version = 0,
-        text = table.concat(file_lines(fname), '\n') .. '\n',
-      },
-    })
   end
 
   local function references(uri, pos, cap, name, into)
@@ -398,9 +456,10 @@ function M.gather(bufnr, mode, target_row, cb)
           parent.ref.text = slice(item.uri, row - 3, row + 1)
           local key = item.uri .. ':' .. row
           if not st.roots[key] then
-            st.roots[key] = true
-            references(item.uri, item.selectionRange.start, ROOT_REFERENCES, item.name, st.references)
+            st.roots[key] = {}
+            references(item.uri, item.selectionRange.start, ROOT_REFERENCES, item.name, st.roots[key])
           end
+          parent.ref.references = st.roots[key]
         end
         return
       end
