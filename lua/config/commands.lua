@@ -4,12 +4,7 @@
 -- resolved lazily (only for the previewed command) and cached.
 local M = {}
 
-local function fzf()
-  return require('fzf-lua')
-end
-
 M._help_cache = {} -- { [name] = lines | false }
-M._defs = {} -- palette name -> definition, for the previewer lookup
 -- M._tag_index is built once on first help lookup: { [':cmd'] = doc file }
 
 -- Drop *tag* anchors and trailing whitespace; |links| stay as readable text.
@@ -150,31 +145,30 @@ function M.prefill(name)
   vim.fn.feedkeys(':' .. name, 'nt')
 end
 
-local previewer = require('config.pickers').previewer(function(name)
-  return M.preview_entry(name, M._defs[name])
-end)
-
 -- Command palette (Space ?): a name list with a docs preview; Enter prefills
 -- the cmdline.
 function M.pick()
-  local names = {}
-  M._defs = {}
-  for _, rec in ipairs(M.list()) do
-    names[#names + 1] = rec.name
-    M._defs[rec.name] = rec.definition
-  end
-  table.sort(names)
-  fzf().fzf_exec(names, {
+  local items = M.list()
+  table.sort(items, function(a, b) return a.name < b.name end)
+  local preview
+  vim.ui.select(items, {
+    kind = 'command',
     prompt = require('config.pickers').PROMPTS.command_palette,
-    previewer = previewer,
-    actions = {
-      default = function(selected)
-        if selected[1] then
-          M.prefill(selected[1])
-        end
-      end,
-    },
-  })
+    format_item = function(item) return item.name end,
+    preview_item = function(item)
+      if not preview or not vim.api.nvim_buf_is_valid(preview) then
+        preview = vim.api.nvim_create_buf(false, true)
+        vim.bo[preview].filetype = 'help'
+      end
+      vim.api.nvim_buf_set_lines(preview, 0, -1, false, M.docs(item.name, item.definition))
+      return { buf = preview }
+    end,
+  }, function(item)
+    if preview and vim.api.nvim_buf_is_valid(preview) then
+      vim.api.nvim_buf_delete(preview, { force = true })
+    end
+    if item then M.prefill(item.name) end
+  end)
 end
 
 return M

@@ -2,7 +2,6 @@ local M = {}
 
 M.ns = vim.api.nvim_create_namespace('annotate')
 
-local MIN_WIDTH = 20
 local ANCHOR_RADIUS = 3
 
 -- `:colorscheme` clears every group first, so a scheme that leaves these
@@ -20,7 +19,6 @@ M.highlights()
 ---@field provisional table<integer, true>
 ---@field hidden table<integer, true>
 ---@field expanded? integer
----@field width? integer
 
 ---@type table<integer, AnnotateRenderState>
 M.state = {}
@@ -34,66 +32,15 @@ local function flatten(text)
   return (text:gsub('%s+', ' '))
 end
 
--- TODO(neovim-0.13): Try virt_lines_overflow='wrap' for split widths and check
--- continuation prefixes and the visible height of notes above line 1.
----@param text string
----@param width integer
----@return string[]
-function M.wrap(text, width)
-  width = math.max(width, MIN_WIDTH)
-  local dw = vim.fn.strdisplaywidth
-  local lines, cur = {}, ''
-  for word in text:gmatch('%S+') do
-    while dw(word) > width do
-      if cur ~= '' then
-        lines[#lines + 1] = cur
-        cur = ''
-      end
-      local head, used = '', 0
-      for _, ch in ipairs(vim.fn.split(word, '\\zs')) do
-        local w = dw(ch)
-        if used + w > width then
-          break
-        end
-        head, used = head .. ch, used + w
-      end
-      if head == '' then
-        head = vim.fn.strcharpart(word, 0, 1)
-      end
-      lines[#lines + 1] = head
-      word = word:sub(#head + 1)
-    end
-    if cur == '' then
-      cur = word
-    elseif dw(cur) + 1 + dw(word) <= width then
-      cur = cur .. ' ' .. word
-    else
-      lines[#lines + 1] = cur
-      cur = word
-    end
-  end
-  if cur ~= '' then
-    lines[#lines + 1] = cur
-  end
-  return lines
-end
-
 ---@param note AnnotateNote
----@param opts { expanded: boolean, indent: integer, width: integer }
+---@param opts { expanded: boolean, indent: integer }
 ---@return table
 function M.virt_lines(note, opts)
   local hl = note.stale and 'AnnotateStale' or note.line == 0 and 'AnnotateOverview' or 'AnnotateNote'
   local prefix = string.rep(' ', opts.indent) .. '┊ '
   local detail = flatten(note.detail)
-  local texts = { flatten(note.summary) }
-  if opts.expanded and detail:match('%S') then
-    texts = M.wrap(detail, opts.width - opts.indent - 2)
-  end
-  local out = {}
-  for _, text in ipairs(texts) do
-    out[#out + 1] = { { prefix .. text, hl } }
-  end
-  return out
+  local text = opts.expanded and detail:match('%S') and detail or flatten(note.summary)
+  return { { { prefix .. text, hl } } }
 end
 
 ---@param lines string[]
@@ -126,8 +73,7 @@ end
 
 ---@param bufnr integer
 ---@param id integer
----@param width integer
-local function put(bufnr, id, width)
+local function put(bufnr, id)
   local st = M.state[bufnr]
   local note = st and st.notes[id]
   local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, { details = true })
@@ -137,11 +83,13 @@ local function put(bufnr, id, width)
   local indent = vim.api.nvim_buf_call(bufnr, function()
     return vim.fn.indent(pos[1] + 1)
   end)
+  local expanded = st.expanded == id
   vim.api.nvim_buf_set_extmark(bufnr, M.ns, pos[1], 0, {
     id = id,
     end_row = pos[3].end_row,
     virt_lines_above = true,
-    virt_lines = M.virt_lines(note, { expanded = st.expanded == id, indent = indent, width = width }),
+    virt_lines = M.virt_lines(note, { expanded = expanded, indent = indent }),
+    virt_lines_overflow = expanded and 'wrap' or 'trunc',
   })
 end
 
@@ -150,8 +98,7 @@ end
 -- then outer-to-inner symbol notes.
 ---@param bufnr integer
 ---@param row integer
----@param width integer
-function M.settle(bufnr, row, width)
+local function settle(bufnr, row)
   local st = M.state[bufnr]
   local ids = {}
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { row, 0 }, { row, -1 }, { details = true })) do
@@ -170,7 +117,7 @@ function M.settle(bufnr, row, width)
     return a.id < b.id
   end)
   for _, e in ipairs(ids) do
-    put(bufnr, e.id, width)
+    put(bufnr, e.id)
   end
 end
 
@@ -219,7 +166,7 @@ function M.place(bufnr, note, range, provisional)
   local id = vim.api.nvim_buf_set_extmark(bufnr, M.ns, row, 0, { end_row = end_row })
   st.notes[id] = note
   st.provisional[id] = provisional and true or nil
-  M.settle(bufnr, row, st.width or 80)
+  settle(bufnr, row)
   return id
 end
 
@@ -250,17 +197,16 @@ function M.finish(bufnr, success, replace_file)
     end
   end
   for row in pairs(reveal) do
-    M.settle(bufnr, row, st.width or 80)
+    settle(bufnr, row)
   end
 end
 
 ---@param bufnr integer
 ---@param id integer
----@param width integer
-local function render(bufnr, id, width)
+local function render(bufnr, id)
   local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.ns, id, {})
   if pos[1] then
-    M.settle(bufnr, pos[1], width)
+    settle(bufnr, pos[1])
   end
 end
 
@@ -275,12 +221,8 @@ end
 local function reveal(win, bufnr, force)
   local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
   local row = view.lnum - 1
-  local sum = 0
-  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { 0, 0 }, { 0, -1 }, { details = true })) do
-    if m[4].virt_lines_above then
-      sum = sum + #m[4].virt_lines
-    end
-  end
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, M.ns, { 0, 0 }, { 0, -1 }, { type = 'virt_lines', limit = 1 })
+  local sum = #marks > 0 and vim.api.nvim_win_text_height(win, { start_row = 0, end_row = 0, end_vcol = 0 }).fill or 0
   local prev = vim.w[win].annotate_view
   if prev and prev.buf ~= bufnr then
     prev = nil
@@ -310,7 +252,6 @@ function M.refresh(win, rendered)
   if not st then
     return
   end
-  local width = vim.api.nvim_win_get_width(win) - vim.fn.getwininfo(win)[1].textoff
   local row = vim.api.nvim_win_get_cursor(win)[1] - 1
 
   local target, best_span, best_start
@@ -324,16 +265,15 @@ function M.refresh(win, rendered)
     end
   end
 
-  st.width = width
   if st.expanded ~= target then
     local old = st.expanded
     st.expanded = target
     if old then
-      render(bufnr, old, width)
+      render(bufnr, old)
     end
-  end
-  if target then
-    render(bufnr, target, width)
+    if target then
+      render(bufnr, target)
+    end
   end
 
   reveal(win, bufnr, rendered == true)
@@ -364,7 +304,7 @@ function M.mark_stale(bufnr, first_row, last_row)
       end
       for _, id in ipairs(redraw) do
         if not st.hidden[id] then
-          render(bufnr, id, st.width or 80)
+          render(bufnr, id)
         end
       end
     end)

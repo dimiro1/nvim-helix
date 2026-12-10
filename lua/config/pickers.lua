@@ -147,19 +147,18 @@ function M.worktrees()
     return vim.notify('no git worktrees here', vim.log.levels.WARN)
   end
   local current = workspaces.canonical(workspaces.current_root())
-  local lines, by_line = M.worktree_labels(entries, current), {}
+  local labels = M.worktree_labels(entries, current)
+  local items = {}
   for i, wt in ipairs(entries) do
-    by_line[lines[i]] = wt.path
+    items[i] = { path = wt.path, label = labels[i] }
   end
-  fzf().fzf_exec(lines, {
+  vim.ui.select(items, {
+    kind = 'worktree',
     prompt = M.PROMPTS.worktrees,
-    actions = {
-      default = function(selected)
-        local target = by_line[selected[1]]
-        if target then workspaces.switch(target) end
-      end,
-    },
-  })
+    format_item = function(item) return item.label end,
+  }, function(item)
+    if item then workspaces.switch(item.path) end
+  end)
 end
 
 -- Pickers implemented in their own modules, re-exported under their picker name

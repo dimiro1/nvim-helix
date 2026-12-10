@@ -53,7 +53,7 @@ so the file reads with a guide alongside it. The buffer text is never changed.
 
 ## Constraints
 
-- Neovim 0.12; native-first (ADR 0004); no new plugins.
+- Neovim 0.13 with built-in APIs (ADR 0004).
 - The module lives in `lua/config/annotate.lua`, with helper modules under
   `lua/config/annotate_*.lua` if splitting helps. No codenames.
 - Every change ships with mini.test tests and passes `make check`.
@@ -110,17 +110,16 @@ context gathering.
   `┊ <summary>`, indented to match the symbol. The summary is about 80
   characters at most.
 - **Expanded:** while the cursor is inside a symbol's range, that symbol's
-  note expands to the full `detail`, word-wrapped to the window width.
+  note expands to the full `detail`, which Neovim wraps to each window's width.
   Only one note is expanded at a time: the innermost symbol containing the
   cursor. This follows the diagnostics behavior the user already has
   (compact everywhere, expanded on the cursor line).
 - **Overview:** the file overview sits above line 1. It is compact unless
   the cursor is on line 1.
-- **Notes above line 1:** Neovim only draws virtual lines above row 0 when
-  the window's `topfill` is set. This was verified on 0.12.7: they don't
-  show on open or after `gg`, only after `<C-y>`. Whenever the window's
-  `topline` is 1, the plugin sets `topfill` with `winrestview` so the
-  overview and any note on a line-1 symbol show. It does this after
+- **Notes above line 1:** The renderer uses `nvim_win_text_height` to count
+  the screen rows of the virtual lines above line 1. When the window's
+  `topline` is 1, the renderer sets `topfill` with `winrestview` to reveal
+  the overview and any note on a line-1 symbol. It does this after
   rendering, on `CursorMoved`, and on `WinScrolled` when the view returns
   to the top. It never scrolls a window that isn't already at the top,
   and once the user scrolls down into those lines (`<C-e>` lowers
@@ -221,7 +220,9 @@ The Codex backend invokes `codex exec --json` in an empty temporary
 directory with a read-only sandbox and shell tools, web search, plugins and
 user configuration disabled. It parses completed assistant messages and
 expects `turn.completed`. Its default model is `gpt-6-luna`.
-`vim.g.annotate_models` can override either model.
+`vim.g.annotate_models` can override either model. Claude is the startup
+default. `:AnnotateBackend!` stores the selected backend in the local Neovim state
+directory. A valid `vim.g.annotate_backend` set before startup takes precedence.
 
 A buffer has one active run. A new request cancels the previous one and
 discards its provisional notes. Other buffers can run independently.
@@ -265,7 +266,7 @@ discards its provisional notes. Other buffers can run independently.
   delay, and supports injected failures. CI uses the fixture without
   credentials for either provider.
 - **Pure functions:** the stream parser (partial deltas split across
-  chunks), JSON Lines note parsing and anchoring, word wrap, context
+  chunks), JSON Lines note parsing and anchoring, virtual-line rendering, context
   rendering, prompt building and cache keys.
 - **Behavior, in a booted child:** notes appear as they stream; the
   innermost symbol expands when the cursor enters it and collapses when it

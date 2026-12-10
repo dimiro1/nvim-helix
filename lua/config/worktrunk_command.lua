@@ -18,7 +18,7 @@ local function complete(lead, line, cursor, build_args)
   local candidates = worktrunk.complete(assert(vim.uv.cwd()), args)
   if lead ~= '' then
     local query = args[#args] or lead
-    if vim.tbl_contains(vim.opt.wildoptions:get(), 'fuzzy') then
+    if vim.tbl_contains(vim.split(vim.o.wildoptions, ',', { plain = true }), 'fuzzy') then
       candidates = vim.fn.matchfuzzy(candidates, query)
     else
       candidates = vim.tbl_filter(function(value) return vim.startswith(value, query) end, candidates)

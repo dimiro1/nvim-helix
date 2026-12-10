@@ -1,13 +1,8 @@
-# Helix-flavored Neovim
+# Personal Neovim configuration
 
-A Neovim 0.12 setup for people who like how [Helix](https://helix-editor.com)
-*feels*: pickers for everything, a Space menu that tells you what's next,
-LSP actions one keystroke away. It keeps Vim's editing language — motions,
-operators, text objects, registers — exactly as you know it.
-
-The rule of thumb: if it's about **finding, navigating, or acting on code**,
-it works like Helix. If it's about **editing text**, it's plain Vim. When in
-doubt, press `Space` and read the menu.
+A personal Neovim 0.13 setup with fuzzy pickers, Git workspaces, LSP navigation,
+and source annotations. Press `Space` to discover commands for finding and
+acting on code. Editing uses Vim's motions, operators, text objects, and registers.
 
 It also leans on what Neovim already ships. Completion, plugin management,
 and LSP are all built in; plugins are only here for things Neovim can't do
@@ -15,7 +10,7 @@ on its own.
 
 ## Getting started
 
-You need Neovim 0.12.7 or newer, plus a few command-line tools:
+You need Neovim 0.13.0 or newer, plus a few command-line tools:
 
 ```sh
 brew install neovim fzf ripgrep tree-sitter-cli worktrunk gh
@@ -55,11 +50,10 @@ when it's on your `PATH`:
 
 ### Updating plugins
 
-<!-- TODO(neovim-0.13): Use :packupdate in these instructions once 0.13 is the minimum. -->
-
-Run `:lua vim.pack.update()`, look over what changed, and `:write` to
+Run `:packupdate`, look over what changed, and `:write` to
 accept. Plugin versions are pinned in `nvim-pack-lock.json`, so every
-machine gets the same ones.
+machine can use the same ones. After pulling a lockfile change, run
+`:packupdate ++lockfile` and `:write` to sync the installed plugins.
 
 ## Finding things
 
@@ -371,13 +365,15 @@ to one line.
 | `:Annotate clear` | Clear the displayed notes and their cache entry |
 | `:AnnotateBackend codex` | Select Codex for new requests |
 | `:AnnotateBackend claude` | Select Claude for new requests |
+| `:AnnotateBackend!` | Save the current backend as the default on this machine |
 | `:AnnotateBackend` | Show the selected backend and model |
 
 Claude is the default and displays notes as they stream. Codex displays notes
 when its reply arrives. Put the selected CLI on your `PATH` and sign in to it.
-The choice lasts for the Neovim session. To start on Codex, set
-`vim.g.annotate_backend = 'codex'` before the config loads. To override a
-model, set `vim.g.annotate_models` to a table keyed by backend name.
+Choose a backend, then use `:AnnotateBackend!` to save it for future sessions.
+You can also select and save in one step with `:AnnotateBackend! codex`.
+An explicit `vim.g.annotate_backend` set before startup takes precedence. Set
+`vim.g.annotate_models` to a table keyed by backend name to override a model.
 
 Reopening an unchanged file restores the selected backend's notes for that
 worktree. Edited notes are drawn fainter and stay that way after you save.
@@ -491,8 +487,7 @@ Worktrunk is required for the integration tests and installed in CI. Tests
 check its actual worktree paths, custom path templates, cleanup, diff counts,
 and branch divergence. Missing Worktrunk is a test failure.
 
-Why things are the way they are — the choice of each plugin, the keybinding
-boundary between Helix and Vim — is written up in [`docs/adr/`](docs/adr/).
+The plugin choices and keybinding policy are documented in [`docs/adr/`](docs/adr/).
 
 ---
 

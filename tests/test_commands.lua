@@ -27,12 +27,66 @@ T['the command palette reads its prompt from the shared standard'] = function()
   eq(
     child.lua_get([[(function()
       local last
-      require('fzf-lua').fzf_exec = function(_, o) last = o end
+      vim.ui.select = function(_, o) last = o end
       require('config.commands').pick()
       return last and last.prompt
     end)()]]),
     child.lua_get([[require('config.pickers').PROMPTS.command_palette]])
   )
+end
+
+T['the command palette previews help and prefills the chosen command'] = function()
+  eq(child.lua([[
+    local commands = require('config.commands')
+    local chosen, preview, displayed, text
+    commands.list = function()
+      return { { name = 'TestZulu', definition = 'Zulu body' }, { name = 'TestAlpha', definition = 'Alpha body' } }
+    end
+    commands.prefill = function(name) chosen = name end
+    vim.ui.select = function(items, opts, on_choice)
+      displayed = opts.format_item(items[1])
+      preview = opts.preview_item(items[1]).buf
+      text = vim.api.nvim_buf_get_lines(preview, 0, -1, false)
+      on_choice(items[2])
+    end
+    commands.pick()
+    return { displayed, text, chosen, vim.api.nvim_buf_is_valid(preview) }
+  ]]), { 'TestAlpha', { 'Alpha body' }, 'TestZulu', false })
+end
+
+T['cancelling the command palette cleans up its preview and preserves the cmdline'] = function()
+  eq(child.lua([[
+    local commands = require('config.commands')
+    local preview
+    commands.prefill = function() error('command prefilled on cancel') end
+    vim.ui.select = function(items, opts, on_choice)
+      preview = opts.preview_item(items[1]).buf
+      on_choice(nil)
+    end
+    commands.pick()
+    return vim.api.nvim_buf_is_valid(preview)
+  ]]), false)
+end
+
+T['the registered picker displays a command preview and accepts the choice'] = function()
+  child.o.columns = 120
+  child.o.lines = 35
+  child.lua([[
+    local commands = require('config.commands')
+    commands.list = function() return { { name = 'TestPalettePreview', definition = 'Preview integration fixture' } } end
+    commands.prefill = function(name) _G.choice = name end
+    commands.pick()
+  ]])
+  eq(child.lua_get([[vim.wait(5000, function()
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local buf = vim.api.nvim_win_get_buf(win)
+      if vim.bo[buf].filetype == 'help' and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == 'Preview integration fixture' then
+        return true
+      end
+    end
+  end, 20)]]), true)
+  child.type_keys('<CR>')
+  eq(child.lua_get([[vim.wait(5000, function() return _G.choice == 'TestPalettePreview' end, 20)]]), true)
 end
 
 T['extract_help takes the prose after an anchor-only line'] = function()

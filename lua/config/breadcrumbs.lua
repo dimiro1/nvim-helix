@@ -33,8 +33,7 @@ function M.scope_names()
   if not ok_parser or parser == nil then
     return {}
   end
-  -- 0.12 parses asynchronously on redraw; without forcing the (incremental,
-  -- cheap-when-clean) parse here the tree may not exist at eval time
+  -- Parse before reading the tree so breadcrumbs can render before redraw.
   parser:parse()
   local ok, node = pcall(vim.treesitter.get_node)
   if not ok or node == nil then

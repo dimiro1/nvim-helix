@@ -43,16 +43,19 @@ local function git_sync(root, ...)
   return out and vim.trim(out), err
 end
 
--- Only used inside a review task. Network commands yield, so editing remains
--- responsive. The task's xpcall handles errors after each scheduled resume.
--- TODO(neovim-0.13): Replace the coroutine scheduling here and in task()
--- with vim.async.run and vim.async.await for vim.system.
+-- Network commands yield inside a review task so editing stays responsive.
+---@async
 local function command(argv, cwd)
-  local thread = coroutine.running()
-  vim.system(argv, { cwd = cwd, text = true }, function(result)
-    vim.schedule(function() coroutine.resume(thread, result) end)
+  ---@type vim.SystemCompleted?
+  local result
+  vim.async.await(function(done)
+    local process = vim.system(argv, { cwd = cwd, text = true }, vim.schedule_wrap(function(out)
+      result = out
+      done()
+    end))
+    return process --[[@as vim.async.Closable]]
   end)
-  local out = coroutine.yield()
+  local out = assert(result)
   check(out.code == 0, argv[1] .. ': ' .. vim.trim(out.stderr or 'command failed'))
   return vim.trim(out.stdout or '')
 end
@@ -363,17 +366,16 @@ end
 local function task(fn)
   if M.busy then return vim.notify('a review command is already running', vim.log.levels.WARN) end
   M.busy = true
-  coroutine.resume(coroutine.create(function()
-    local ok, err = xpcall(function()
-      local root = workspaces.canonical(workspaces.current_root())
-      unchanged(root)
-      local available, wt_err = worktrunk.check(root)
-      check(available, wt_err)
-      fn(read(root), root)
-    end, function(err) return tostring(err) end)
+  vim.async.run(function()
+    local root = workspaces.canonical(workspaces.current_root())
+    unchanged(root)
+    local available, wt_err = worktrunk.check(root)
+    check(available, wt_err)
+    return fn(read(root), root)
+  end):on_complete(function(err)
     M.busy = false
-    if not ok then vim.notify('review: ' .. err, vim.log.levels.ERROR) end
-  end))
+    if err then vim.notify('review: ' .. tostring(err), vim.log.levels.ERROR) end
+  end)
 end
 
 function M.review_pr(number)

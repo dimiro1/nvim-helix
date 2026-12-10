@@ -25,7 +25,7 @@ modules).
 - New plugin under native vim.pack; `nvim-pack-lock.json` gains a flash entry,
   written by vim.pack on install. mini.jump2d's setup is removed.
 - flash's `char` mode (rebinds `f`/`t`/`F`/`T`/`;`/`,`) and `search` mode
-  (hooks `/`) are disabled. Those are Vim grammar keys the Fidelity Rule keeps
+  (hooks `/`) are disabled. Those are Vim grammar keys the keybinding policy keeps
   stock, so flash only ever fires from its explicit `gw` invocation.
 - Jump labels are the colemak home row plus a few easy neighbours
   (`arstneiodhgm`), lowercase only — uppercase labels are disabled so excess

@@ -2,8 +2,7 @@ local cache = require('config.annotate_cache')
 
 local M = {}
 
--- TODO(neovim-0.13): Drop the legacy URI fallback here and in the annotation context test once 0.13 is the minimum.
-local uri_to_fname = vim.uri and vim.uri.to_fname or vim.uri_to_fname
+local uri_to_fname = vim.uri.to_fname
 
 ---@class AnnotateRef
 ---@field name string

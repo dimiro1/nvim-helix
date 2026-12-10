@@ -1077,6 +1077,28 @@ T['command']['a backend switch leaves an active run on its original backend'] = 
     { 'codex', 'claude', 'claude', THREE })
 end
 
+T['command']['a saved backend survives startup while a plain switch stays in the session'] = function()
+  local state = vim.fn.tempname()
+  child.lua([[
+    vim.env.XDG_STATE_HOME = ...
+    vim.cmd('AnnotateBackend codex')
+    vim.cmd('AnnotateBackend!')
+  ]], { state })
+  eq(child.lua_get('last().msg'), 'Saved annotation backend: codex (gpt-6-luna)')
+  eq(child.lua_get('A.backend'), 'codex')
+  child.lua([[
+    vim.cmd('AnnotateBackend! unknown')
+    vim.cmd('AnnotateBackend claude')
+  ]])
+  eq(child.lua_get('A.backend'), 'claude')
+  eq(vim.fn.readfile(state .. '/nvim/annotate-backend'), { 'codex' })
+  local startup = ('lua vim.env.XDG_STATE_HOME = %q'):format(state)
+  child.restart({ '--cmd', startup, '-u', 'init.lua' })
+  eq(child.lua_get([[require('config.annotate').backend]]), 'codex')
+  child.restart({ '--cmd', startup .. "; vim.g.annotate_backend = 'claude'", '-u', 'init.lua' })
+  eq(child.lua_get([[require('config.annotate').backend]]), 'claude')
+end
+
 T['command']['a failed or empty Codex refresh preserves the displayed notes and cache'] = function()
   child.lua([[
     vim.cmd('AnnotateBackend codex')

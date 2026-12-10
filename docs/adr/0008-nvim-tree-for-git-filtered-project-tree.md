@@ -33,8 +33,7 @@ without adding a second picker engine or required dependencies.
 - Git metadata and ignored files are hidden, dotfiles are visible, and
   navigating the tree never changes the editor's cwd.
 - Worktree switching closes tree windows before saving native sessions and
-  reopens the sidebar at the target root without taking focus. nvim-tree's
-  own session restoration requires Neovim 0.13; saving its scratch buffers
-  on 0.12 would restore empty placeholder windows.
+  reopens the sidebar at the target root without taking focus. The reopen
+  runs after nvim-tree's scheduled `SessionLoadPost` restore.
 - The plugin and its lock entry are managed by native vim.pack. Optional
   file icons are disabled so no icon provider is needed.

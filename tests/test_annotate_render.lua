@@ -24,39 +24,10 @@ local function marks()
   return child.lua_get([[vim.api.nvim_buf_get_extmarks(_G.buf, R.ns, 0, -1, { details = true })]])
 end
 
-T['wrap'] = MiniTest.new_set()
-
-T['wrap']['clamps a tiny width to 20'] = function()
-  eq(R.wrap('a b c', 3), { 'a b c' })
-end
-
-T['wrap']['splits a word longer than the width'] = function()
-  eq(R.wrap(string.rep('x', 30), 20), { string.rep('x', 20), string.rep('x', 10) })
-end
-
-T['wrap']['wraps on words within the width'] = function()
-  local out = R.wrap(string.rep('word ', 40), 20)
-  eq(#out > 1, true)
-  for _, l in ipairs(out) do
-    eq(#l <= 20, true)
-  end
-end
-
-T['wrap']['splits multibyte words by display cells without cutting characters'] = function()
-  local input = ('日'):rep(30)
-  local out = R.wrap(input, 20)
-  eq(#out > 1, true)
-  for _, l in ipairs(out) do
-    eq(vim.fn.strdisplaywidth(l) <= 20, true)
-    eq(vim.fn.strchars(l) * 3, #l)
-  end
-  eq(table.concat(out), input)
-end
-
 T['virt_lines'] = MiniTest.new_set()
 
 local base = { line = 3, symbol = 'f', summary = 'S', detail = 'D' }
-local compact = { expanded = false, indent = 4, width = 80 }
+local compact = { expanded = false, indent = 4 }
 
 T['virt_lines']['compact renders the summary'] = function()
   eq(R.virt_lines(base, compact), { { { '    ┊ S', 'AnnotateNote' } } })
@@ -72,14 +43,10 @@ T['virt_lines']['overview uses the overview group'] = function()
   eq(R.virt_lines(note, compact)[1][1][2], 'AnnotateOverview')
 end
 
-T['virt_lines']['expanded wraps the detail'] = function()
-  local note = vim.tbl_extend('force', base, { detail = string.rep('word ', 40) })
-  local out = R.virt_lines(note, { expanded = true, indent = 2, width = 40 })
-  eq(#out > 1, true)
-  for _, l in ipairs(out) do
-    eq(vim.startswith(l[1][1], '  ┊ '), true)
-    eq(vim.fn.strdisplaywidth(l[1][1]) <= 40, true)
-  end
+T['virt_lines']['expanded supplies the full indented detail to the window'] = function()
+  local detail = ('word '):rep(40) .. 'end'
+  local note = vim.tbl_extend('force', base, { detail = detail })
+  eq(R.virt_lines(note, { expanded = true, indent = 2 }), { { { '  ┊ ' .. detail, 'AnnotateNote' } } })
 end
 
 T['virt_lines']['collapses newlines in the summary'] = function()
@@ -89,7 +56,7 @@ end
 
 T['virt_lines']['collapses newlines in the detail'] = function()
   local note = vim.tbl_extend('force', base, { detail = 'one\ntwo' })
-  eq(R.virt_lines(note, { expanded = true, indent = 0, width = 80 }), { { { '┊ one two', 'AnnotateNote' } } })
+  eq(R.virt_lines(note, { expanded = true, indent = 0 }), { { { '┊ one two', 'AnnotateNote' } } })
 end
 
 T['anchor'] = MiniTest.new_set()
@@ -212,7 +179,7 @@ T['place']['overview and a row-0 symbol note coexist'] = function()
 end
 
 T['virt_lines']['expanded falls back to the summary when the detail is blank'] = function()
-  local out = R.virt_lines({ line = 3, symbol = 'f', summary = 'Sum', detail = '  \n ' }, { expanded = true, indent = 0, width = 80 })
+  local out = R.virt_lines({ line = 3, symbol = 'f', summary = 'Sum', detail = '  \n ' }, { expanded = true, indent = 0 })
   eq(#out, 1)
   eq(out[1][1][1], '┊ Sum')
 end
@@ -240,8 +207,8 @@ local function place_nested()
   end)()]]):format(LONG, LONG))
 end
 
-local function vcount(id)
-  return child.lua_get(([[#vim.api.nvim_buf_get_extmark_by_id(_G.buf, R.ns, %d, { details = true })[3].virt_lines]]):format(id))
+local function vcount(row)
+  return child.lua_get(([[vim.api.nvim_win_text_height(0, { start_row = %d, end_row = %d, end_vcol = 0 }).fill]]):format(row, row))
 end
 
 local function cursor_refresh(row)
@@ -251,31 +218,71 @@ end
 T['refresh']['expands the innermost note under the cursor'] = function()
   setup_win()
   local ids = place_nested()
-  local expected = child.lua_get(([[#R.wrap(%q, 80 - vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff - 0 - 2)]]):format(LONG:gsub('%s+', ' ')))
   cursor_refresh(6)
-  eq(vcount(ids[2]), expected)
-  eq(vcount(ids[1]), 1)
-  eq(expected > 1, true)
+  eq(vcount(5) > 1, true)
+  eq(vcount(2), 1)
   eq(child.lua_get(([[R.state[_G.buf].expanded]])), ids[2])
 end
 
 T['refresh']['moving to the outer range swaps the expansion'] = function()
   setup_win()
-  local ids = place_nested()
+  place_nested()
   cursor_refresh(6)
   cursor_refresh(15)
-  eq(vcount(ids[1]) > 1, true)
-  eq(vcount(ids[2]), 1)
+  eq(vcount(2) > 1, true)
+  eq(vcount(5), 1)
 end
 
 T['refresh']['outside every note collapses all'] = function()
   setup_win()
-  local ids = place_nested()
+  place_nested()
   cursor_refresh(6)
   cursor_refresh(25)
-  eq(vcount(ids[1]), 1)
-  eq(vcount(ids[2]), 1)
+  eq(vcount(2), 1)
+  eq(vcount(5), 1)
   eq(child.lua_get([[R.state[_G.buf].expanded]]), vim.NIL)
+end
+
+T['refresh']['wraps a note above line 1 to each split width even with nowrap'] = function()
+  setup_win()
+  local counts = child.lua_get([[(function()
+    local wide = vim.api.nvim_get_current_win()
+    vim.cmd.vsplit()
+    local narrow = vim.api.nvim_get_current_win()
+    vim.cmd('vertical resize 18')
+    vim.wo[narrow].wrap = false
+    R.place(_G.buf, { line = 1, symbol = 'line', summary = 'S', detail = ('word '):rep(28) }, { start_row = 0, end_row = 9 })
+    local result = {}
+    for _, win in ipairs({ wide, narrow }) do
+      R.refresh(win)
+      local height = vim.api.nvim_win_text_height(win, { start_row = 0, end_row = 0, end_vcol = 0 }).fill
+      result[#result + 1] = { height, vim.api.nvim_win_call(win, vim.fn.winsaveview).topfill }
+    end
+    return result
+  end)()]])
+  eq(counts[1][1] > 1, true)
+  eq(counts[2][1] > counts[1][1], true)
+  eq(counts[1][2], counts[1][1])
+  eq(counts[2][2], counts[2][1])
+end
+
+T['refresh']['shows a long multibyte word across the screen rows above line 1'] = function()
+  setup_win()
+  child.lua([[
+    R.place(_G.buf, { line = 1, symbol = 'line', summary = 'S', detail = ('日'):rep(85) .. 'end' }, { start_row = 0, end_row = 9 })
+  ]])
+  cursor_refresh(1)
+  local height = vcount(0)
+  eq(height > 2, true)
+  local rows = child.get_screenshot().text
+  local count = 0
+  for i = 1, height do
+    local _, characters = table.concat(rows[i]):gsub('日', '')
+    count = count + characters
+  end
+  eq(count, 85)
+  eq(table.concat(rows[height]):find('end', 1, true) ~= nil, true)
+  eq(table.concat(rows[height + 1]):find('line 1', 1, true) ~= nil, true)
 end
 
 T['refresh']['reveals the overview then the symbol note above line 1'] = function()

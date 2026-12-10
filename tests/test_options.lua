@@ -38,11 +38,11 @@ T['soft wrap is on'] = function()
   eq(child.lua_get([[vim.o.breakindent]]), true)
 end
 
-T['floats get borders (helix popup-border)'] = function()
+T['floats get single borders'] = function()
   eq(child.lua_get([[vim.o.winborder]]), 'single')
 end
 
-T['tabs are four wide (helix tab-width)'] = function()
+T['tabs are four columns wide'] = function()
   eq(child.lua_get([[vim.o.tabstop]]), 4)
   eq(child.lua_get([[vim.o.shiftwidth]]), 4)
   -- expandtab is left to ftplugins so Go keeps real tabs
@@ -54,7 +54,7 @@ T['native as-you-type completion is on'] = function()
   eq(child.lua_get([[vim.o.complete]]), 'o^10,.^5,w^5,b^5')
 end
 
-T['completeopt matches the helix-style menu'] = function()
+T['completion uses a fuzzy menu without preselection'] = function()
   local completeopt = child.lua_get([[vim.o.completeopt]])
   for _, flag in ipairs({ 'menuone', 'noselect', 'fuzzy', 'popup' }) do
     eq(completeopt:find(flag, 1, true) ~= nil, true)
@@ -95,7 +95,7 @@ T['experimental ui2 message layer activates with a UI'] = function()
   eq(child.lua_get([[#vim.api.nvim_get_autocmds({ group = 'nvim.ui2' }) > 0]]), true)
 end
 
-T['search is smart-case like helix'] = function()
+T['search is smart-case'] = function()
   eq(child.lua_get([[vim.o.ignorecase]]), true)
   eq(child.lua_get([[vim.o.smartcase]]), true)
 end

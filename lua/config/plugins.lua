@@ -144,7 +144,7 @@ function M.setup()
   })
 
   -- Pair textobjects beyond stock Vim: q (nearest quotes of any kind) and
-  -- m (helix's "closest surrounding pair"). Only iq/aq/im/am are mapped, in
+  -- m (the closest surrounding pair). Only iq/aq/im/am are mapped, in
   -- config.keymaps; the module-wide i/a remap is disabled so stock objects
   -- (ib, i(, iw, …) keep Vim grammar semantics.
   require('mini.ai').setup({
@@ -182,13 +182,12 @@ function M.setup()
 
   require('mini.diff').setup({
     -- Explicit 'sign': mini.diff defaults to tinting line numbers whenever
-    -- 'number' is on, which leaves the gutter empty. Glyphs are Helix's
-    -- diff gutter.
+    -- 'number' is on, which leaves the gutter empty.
     view = {
       style = 'sign',
       signs = { add = '▍', change = '▍', delete = '▔' },
     },
-    -- Helix unimpaired keys for changes; apply/reset/textobject keep
+    -- Unimpaired-style hunk navigation. Apply/reset/textobject keep
     -- mini.diff defaults (gh/gH/gh).
     mappings = {
       goto_first = '[G',

@@ -1,9 +1,9 @@
--- Editor options mirroring the user's Helix config where Neovim differs.
+-- Editor options for the personal configuration.
 local M = {}
 
 local o = vim.o
 
--- helix: line-number = "relative" (hybrid: absolute on cursor line)
+-- Relative line numbers with the absolute number on the cursor line.
 o.number = true
 o.relativenumber = true
 o.signcolumn = 'yes'
@@ -21,15 +21,12 @@ o.showmode = false
 -- picker (Space b) and the statusline already names the current file.
 o.showtabline = 0
 
--- helix: popup-border = "all"
 o.winborder = 'single'
 
--- helix: tab-width = 4 (display and indent width; expandtab stays with
--- the ftplugins so Go keeps real tabs)
+-- Display and indent width. The ftplugins set expandtab so Go keeps tabs.
 o.tabstop = 4
 o.shiftwidth = 4
 
--- helix: soft-wrap.enable = true
 o.wrap = true
 o.linebreak = true
 o.breakindent = true
@@ -50,14 +47,14 @@ vim.g.neovide_input_macos_option_key_is_meta = 'both'
 
 -- What a workspace session captures; 'terminal' deliberately
 -- excluded for clean restores.
-o.sessionoptions = 'blank,buffers,curdir,folds,help,tabpages,winsize'
+o.sessionoptions = { 'blank', 'buffers', 'curdir', 'folds', 'help', 'tabpages', 'winsize' }
 
 -- Native as-you-type completion. Sources, in order: 'o' = LSP (omnifunc),
 -- '.' = current buffer, 'w' = other windows, 'b' = other loaded buffers;
 -- ^N caps how many matches each source may contribute.
 o.autocomplete = true
-o.complete = 'o^10,.^5,w^5,b^5'
-o.completeopt = 'menuone,noselect,fuzzy,popup'
+o.complete = { 'o^10', '.^5', 'w^5', 'b^5' }
+o.completeopt = { 'menuone', 'noselect', 'fuzzy', 'popup' }
 -- 'c' silences "match 1 of N" while completing; 'S' drops the built-in
 -- '[1/5]' search-count message, which the statusline now renders itself.
 o.shortmess = o.shortmess .. 'cS'
@@ -65,7 +62,7 @@ o.shortmess = o.shortmess .. 'cS'
 -- Cmdline autocompletion (:h cmdline-autocompletion): popup menu as you
 -- type, nothing preselected so the typed text is never clobbered, fuzzy
 -- filtering to match the pickers.
-o.wildmode = 'noselect:lastused,full'
+o.wildmode = { 'noselect:lastused', 'full' }
 o.wildcharm = 26 -- Ctrl-Z; completion trigger usable from cmdline mappings
 vim.opt.wildoptions:append('fuzzy')
 vim.api.nvim_create_autocmd('CmdlineChanged', {
@@ -76,8 +73,7 @@ vim.api.nvim_create_autocmd('CmdlineChanged', {
   end,
 })
 
--- helix: end-of-line-diagnostics everywhere except the cursor line, which
--- gets the expanded inline rendering (inline-diagnostics.cursor-line)
+-- Show compact diagnostics on other lines and expanded ones on the cursor line.
 vim.diagnostic.config({
   severity_sort = true,
   signs = true,

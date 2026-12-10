@@ -13,7 +13,7 @@ so the plugin passes ADR 0004's bar.
   is optional, and adding it would pull in a large plugin to show one split.
 - Commands only, as with Fugitive (ADR 0009): `:ClaudeCode`,
   `:'<,'>ClaudeCodeSend`, `:ClaudeCodeAdd %`. The README's `<Leader>a*`
-  keys would shadow Helix's `Space a` code action (ADR 0002). Diffs are
+  keys would shadow the `Space a` code action (ADR 0002). Diffs are
   accepted with `:w` and rejected with `:q` in the proposal buffer.
 - The server starts with Neovim (`auto_start`), so a `claude` started in
   any terminal can attach to it with `/ide`.

@@ -49,7 +49,7 @@ T['tree-sitter'] = MiniTest.new_set({
   },
 })
 
-T['tree-sitter'][']f jumps between function starts like helix'] = function()
+T['tree-sitter'][']f jumps between function starts'] = function()
   child.type_keys(']f')
   eq(child.lua_get([[vim.api.nvim_win_get_cursor(0)]])[1], 3)
   child.type_keys(']f')
@@ -168,7 +168,7 @@ T['pairs']['vam includes the pair characters'] = function()
   eq(yanked(), '[baz]')
 end
 
-T['pairs']['m treats quotes as pairs like helix mm-family'] = function()
+T['pairs']['m treats quotes as surrounding pairs'] = function()
   set_line('foo("baz")', 6)
   child.type_keys('vim', 'y')
   eq(yanked(), 'baz')

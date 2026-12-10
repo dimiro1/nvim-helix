@@ -67,7 +67,7 @@ T['nothing gr-prefixed shadows gr — in any mode, ever'] = function()
   eq(leftovers, {})
 end
 
-T['helix LSP gotos are mapped'] = function()
+T['LSP jumps are mapped'] = function()
   for _, lhs in ipairs({ 'gd', 'gy', 'gi', 'gr' }) do
     eq(
       child.lua_get(([[vim.tbl_isempty(vim.fn.maparg('%s', 'n', false, true))]]):format(lhs)),
@@ -82,6 +82,19 @@ T['gw jumps with flash labels in normal and visual mode'] = function()
   end
   -- gW is unmapped: flash owns the lowercase gw, no capital sibling
   eq(child.lua_get([[vim.fn.maparg('gW', 'n')]]), '')
+end
+
+T['gw searches and jumps to a visible match'] = function()
+  child.o.lines = 20
+  child.o.columns = 80
+  child.lua([[
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'start', '', '  needle here', '', 'end' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  ]])
+  child.type_keys(25, 'gw', 'needle', '<CR>')
+  eq(vim.wait(2000, function() return not child.is_blocked() end, 20), true)
+  eq(child.lua_get([[vim.api.nvim_win_get_cursor(0)]]), { 3, 2 })
+  eq(child.lua_get([[vim.fn.execute('messages'):find('Flash error', 1, true)]]), vim.NIL)
 end
 
 T['flash leaves the f/t/F/T and / search grammar stock'] = function()

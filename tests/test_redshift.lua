@@ -521,7 +521,7 @@ T['real Lua captures separate definitions, calls, keywords, and data'] = functio
     { 5, 3, 'comment', p.comment },
   }
   for _, sample in ipairs(samples) do
-    local captures = child.lua_get(([[vim.treesitter.get_captures_at_pos(0, %d, %d)]]):format(
+    local captures = child.lua_get(([[vim.treesitter.get_captures(0, { %d, %d })]]):format(
       sample[1], sample[2]
     ))
     local found = false

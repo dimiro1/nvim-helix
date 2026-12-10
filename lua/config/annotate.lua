@@ -5,8 +5,19 @@ local stream = require('config.annotate_stream')
 
 local M = {}
 
+local function backend_path()
+  return vim.fn.stdpath('state') .. '/annotate-backend'
+end
+
+local function default_backend()
+  local configured = vim.g.annotate_backend
+  if stream.backends[configured] then return configured end
+  local ok, lines = pcall(vim.fn.readfile, backend_path(), '', 1)
+  return ok and stream.backends[lines[1]] and lines[1] or 'claude'
+end
+
 M.models = vim.tbl_extend('force', { claude = 'sonnet', codex = 'gpt-6-luna' }, vim.g.annotate_models or {})
-M.backend = stream.backends[vim.g.annotate_backend] and vim.g.annotate_backend or 'claude'
+M.backend = default_backend()
 
 ---@type table<integer, vim.SystemObj>
 M.jobs = {}
@@ -564,21 +575,32 @@ function M.setup()
   })
 
   vim.api.nvim_create_user_command('AnnotateBackend', function(cmd)
-    if cmd.args ~= '' then
-      if not stream.backends[cmd.args] then
-        return fail('unknown backend ' .. cmd.args)
-      end
-      M.backend = cmd.args
+    local backend = cmd.args ~= '' and cmd.args or M.backend
+    if not stream.backends[backend] then
+      return fail('unknown backend ' .. backend)
     end
-    vim.notify(('Annotation backend: %s (%s)'):format(M.backend, M.models[M.backend]), vim.log.levels.INFO)
+    if cmd.bang then
+      local ok, result = pcall(function()
+        local path = backend_path()
+        vim.fs.mkdir(vim.fs.dirname(path), { parents = true })
+        return vim.fn.writefile({ backend }, path)
+      end)
+      if not ok or result ~= 0 then
+        return fail('could not save the default backend')
+      end
+    end
+    M.backend = backend
+    local action = cmd.bang and 'Saved annotation backend' or 'Annotation backend'
+    vim.notify(('%s: %s (%s)'):format(action, backend, M.models[backend]), vim.log.levels.INFO)
   end, {
     nargs = '?',
+    bang = true,
     complete = function(arglead)
       return vim.tbl_filter(function(name)
         return vim.startswith(name, arglead)
       end, vim.fn.sort(vim.tbl_keys(stream.backends)))
     end,
-    desc = 'Show or select the annotation backend',
+    desc = 'Show, select, or save the annotation backend',
   })
 
   local group = vim.api.nvim_create_augroup('config.annotate', { clear = true })
@@ -593,8 +615,8 @@ function M.setup()
   vim.api.nvim_create_autocmd('WinScrolled', {
     group = group,
     callback = function(ev)
-      local win = tonumber(ev.match)
-      if win and vim.api.nvim_win_is_valid(win) and render.state[vim.api.nvim_win_get_buf(win)] then
+      local win = ev.win
+      if win ~= 0 and vim.api.nvim_win_is_valid(win) and render.state[vim.api.nvim_win_get_buf(win)] then
         render.refresh(win)
       end
     end,

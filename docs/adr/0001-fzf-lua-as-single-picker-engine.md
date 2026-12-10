@@ -1,6 +1,6 @@
 # fzf-lua as the single picker engine
 
-Helix presents one picker UI for every item kind (files, buffers, symbols, diagnostics, jumplist, global search, command palette, resume), using fzf match syntax and an always-visible preview pane. We chose **fzf-lua** to recreate that: it covers the full Helix picker set with one plugin, uses exact fzf syntax, and shows the preview pane permanently — the two properties that make pickers *feel* like Helix.
+Use **fzf-lua** for a consistent fuzzy picker across files, buffers, symbols, diagnostics, jumps, global search, and commands. Its match syntax and preview pane carry across pickers. Lists of structured choices can use `vim.ui.select`, which fzf-lua renders on the same picker surface.
 
 ## Considered Options
 

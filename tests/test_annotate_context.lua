@@ -557,13 +557,12 @@ T['gather']['only workspace callees count toward the cap'] = function()
   local got = child.lua_get([[(function()
     local root = vim.fs.root(0, '.git')
     local uri = vim.lsp.util.make_text_document_params(0).uri
-    local uri_from_fname = vim.uri and vim.uri.from_fname or vim.uri_from_fname
     local pos = { line = 0, character = 4 }
     local range = { start = pos, ['end'] = pos }
     local target = { name = 'charge', uri = uri, selectionRange = range }
     local calls = {}
     for i = 1, 10 do
-      calls[i] = { to = { name = 'external' .. i, uri = uri_from_fname(root .. '-outside/lib.py'), selectionRange = range } }
+      calls[i] = { to = { name = 'external' .. i, uri = vim.uri.from_fname(root .. '-outside/lib.py'), selectionRange = range } }
     end
     calls[11] = { to = target }
     local responses = {

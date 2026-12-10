@@ -1,7 +1,5 @@
--- The Helix keymap as data: Helix owns Space mode and LSP gotos;
--- Vim owns the grammar. Tree-sitter objects/moves are Vim-idiomatic
--- additions. ]t/[t and ]a/[a deliberately shadow Neovim's tag/arglist
--- defaults: Helix's type/argument navigation is a named project goal.
+-- Space mode, LSP jumps, and editing extensions. ]t/[t and ]a/[a
+-- replace tag and argument list navigation with Tree-sitter motions.
 local M = {}
 
 local function pick(name)
@@ -207,9 +205,7 @@ M.specs = {
   { { 'x', 'o' }, 'ia', textobject('@parameter.inner'), 'Argument (inner)' },
   { { 'x', 'o' }, 'aa', textobject('@parameter.outer'), 'Argument (around)' },
 
-  -- Pattern-based pair text objects (mini.ai): new keys, no stock object
-  -- shadowed — quotes q has no Vim counterpart, m mirrors helix's
-  -- "closest surrounding pair"
+  -- Pattern-based text objects for quotes and the nearest surrounding pair.
   { { 'x', 'o' }, 'iq', pair_textobject('i', 'q'), 'Quotes (inner)' },
   { { 'x', 'o' }, 'aq', pair_textobject('a', 'q'), 'Quotes (around)' },
   { { 'x', 'o' }, 'im', pair_textobject('i', 'm'), 'Surrounding pair (inner)' },
@@ -277,7 +273,7 @@ M.specs = {
     expr = true,
   },
 
-  -- Unimpaired-style moves between text objects (Helix keys)
+  -- Unimpaired-style moves between text objects
   { { 'n', 'x', 'o' }, ']f', move('next_start', '@function.outer'), 'Next function' },
   { { 'n', 'x', 'o' }, '[f', move('previous_start', '@function.outer'), 'Previous function' },
   { { 'n', 'x', 'o' }, ']t', move('next_start', '@class.outer'), 'Next type' },
@@ -286,9 +282,8 @@ M.specs = {
   { { 'n', 'x', 'o' }, '[a', move('previous_start', '@parameter.inner'), 'Previous argument' },
 }
 
--- Neovim ships a growing family of gr* LSP defaults (gra gri grn grr grt
--- grx as of 0.12). Any survivor keeps Helix's `gr` ambiguous behind a
--- timeout, so sweep the whole prefix instead of naming versions.
+-- Remove the default gr* mappings by prefix so the references mapping
+-- on gr can run immediately.
 function M.remove_default_gr_family()
   for _, mode in ipairs({ 'n', 'x' }) do
     for _, map in ipairs(vim.api.nvim_get_keymap(mode)) do

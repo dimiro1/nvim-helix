@@ -154,7 +154,7 @@ T['claudecode server starts at boot and advertises this Neovim to the CLI'] = fu
   eq(vim.startswith(lock.dir, vim.fn.getcwd() .. '/.testenv/'), true, lock.dir)
 end
 
-T['mini.diff draws Helix-style gutter signs, not tinted line numbers'] = function()
+T['mini.diff draws gutter signs'] = function()
   -- 'number' is on, which would otherwise flip mini.diff to number style
   eq(child.lua_get([[vim.o.number]]), true)
   eq(child.lua_get([[MiniDiff.config.view.style]]), 'sign')
@@ -248,7 +248,7 @@ T['mini.ai leaves the i/a grammar unshadowed'] = function()
   eq(shadowed, {})
 end
 
-T['neovim 0.12 node objects in/an survive: not replaced by mini.ai'] = function()
+T['Neovim node objects in and an keep their defaults'] = function()
   -- in/an are core defaults (select child/parent node); mini.ai's
   -- inside_next/around_next would sit on the same keys if ever re-enabled
   for _, mode in ipairs({ 'x', 'o' }) do
@@ -387,7 +387,7 @@ T['which-key shows the text operations after Space o'] = function()
   eq(text:find('Evaluate', 1, true) ~= nil, true)
 end
 
-T['hunk navigation uses helix keys'] = function()
+T['hunk navigation uses bracket keys'] = function()
   eq(child.lua_get([[vim.fn.maparg(']g', 'n') ~= '']]), true)
   eq(child.lua_get([[vim.fn.maparg('[g', 'n') ~= '']]), true)
 end

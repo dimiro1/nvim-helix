@@ -286,7 +286,7 @@ T['gopls actually attaches to a go buffer'] = function()
   eq(attached, true)
   -- attach wires document highlight on cursor hold
   local highlight_hooks = child.lua_get(
-    [[#vim.api.nvim_get_autocmds({ event = 'CursorHold', buffer = 0 })]]
+    [[#vim.api.nvim_get_autocmds({ event = 'CursorHold', buf = 0 })]]
   )
   eq(highlight_hooks > 0, true)
 end

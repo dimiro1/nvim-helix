@@ -185,6 +185,23 @@ T['a closed tree stays closed across a switch'] = function()
   eq(child.lua_get([[require('nvim-tree.api').tree.is_visible({ any_tabpage = true })]]), false)
 end
 
+T['two switches before the scheduled reopen show the last workspace tree'] = function()
+  child.lua([[
+    tree_fixture.git('worktree', 'add', '-q', tree_fixture.base .. '/feature', '-b', 'feature')
+    vim.cmd.cd(tree_fixture.root)
+    require('config.worktrees').on_first_visit = function() vim.cmd.edit('clean.txt') end
+  ]])
+  open_tree()
+  child.lua([[
+    local worktrees = require('config.worktrees')
+    assert(worktrees.switch(tree_fixture.base .. '/feature'))
+    assert(worktrees.switch(tree_fixture.root))
+  ]])
+  wait_for([[require('nvim-tree.api').tree.is_visible()]])
+  eq(child.lua_get([[require('nvim-tree.api').tree.get_nodes().absolute_path]]), child.lua_get('tree_fixture.root'))
+  eq(child.lua_get([[vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':t')]]), 'clean.txt')
+end
+
 T['a saved session never contains the tree'] = function()
   child.lua([[vim.cmd.cd(tree_fixture.root)]])
   open_tree()

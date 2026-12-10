@@ -478,8 +478,7 @@ function M.search_count()
   return M.search_segment(r.current, r.total)
 end
 
--- In-flight LSP progress, keyed 'client_id:token'; fed by the LspProgress
--- event (0.12's vim.ui.progress_status() does not see LSP work).
+-- LspProgress events track work by client ID and token.
 M.progress = {}
 
 function M.track_progress(data)

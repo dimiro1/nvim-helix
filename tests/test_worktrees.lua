@@ -476,10 +476,10 @@ T['in a live instance'][':WtCreate enters the new workspace and the picker can r
     local target = vim.fs.dirname(_G.repo) .. '/extra trees/topic'
     local entered = vim.uv.cwd() == target and _G.first_visit == target
 
-    require('fzf-lua').fzf_exec = function(rows, opts)
-      for _, row in ipairs(rows) do
-        if vim.startswith(row, 'main ') then
-          opts.actions.default({ row })
+    vim.ui.select = function(items, opts, on_choice)
+      for _, item in ipairs(items) do
+        if vim.startswith(opts.format_item(item), 'main ') then
+          on_choice(item)
           return
         end
       end
@@ -737,8 +737,12 @@ T['in a live instance']['the picker reads its prompt from the shared standard'] 
     vim.cmd.cd(repo)
 
     local last
-    require('fzf-lua').fzf_exec = function(_, opts) last = opts end
+    vim.ui.select = function(_, opts, on_choice)
+      last = opts
+      on_choice(nil)
+    end
     require('config.pickers').worktrees()
+    assert(vim.fn.getcwd() == vim.uv.fs_realpath(repo))
     return last and last.prompt
   end)()]])
   eq(got, child.lua_get([[require('config.pickers').PROMPTS.worktrees]]))

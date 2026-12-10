@@ -1,5 +1,4 @@
--- Report the colorscheme's background to the terminal via OSC 11 — the
--- same escape Helix emits on startup and theme change. Terminals like
+-- Report the colorscheme's background to the terminal via OSC 11. Terminals like
 -- Ghostty derive their window chrome (tab bar, titlebar) from the
 -- reported default background, not from the colors apps paint on cells,
 -- so without this the tabs keep the terminal's own background. OSC 111

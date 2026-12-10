@@ -10,11 +10,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # TODO(neovim-0.13): Update the CI version and the README minimum together.
-      - name: Install Neovim 0.12
+      - name: Install Neovim 0.13
         run: |
           curl -fsSL -o /tmp/nvim.tar.gz \
-            https://github.com/neovim/neovim/releases/download/v0.12.7/nvim-linux-x86_64.tar.gz
+            https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz
           sudo tar -C /opt -xzf /tmp/nvim.tar.gz
           echo "/opt/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
 

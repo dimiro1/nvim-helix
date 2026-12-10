@@ -19,7 +19,7 @@ operators that compose with motions and text objects.
   `s` sorts, and `=` evaluates Lua. Module-created mappings retain native
   operator-pending plumbing, counts, and dot-repeat where supported.
 - These are additions to Space mode. The default mini.align and
-  mini.operators mappings are replaced so `ga`, `gm`, `gx`, and the Helix
+  mini.operators mappings are replaced so `ga`, `gm`, `gx`, and the configured
   LSP `gr` keep their current meanings.
 - mini.hipatterns highlights whole-word TODO/FIXME/HACK/NOTE markers and
   adds inline swatches for hex colors. Text is not changed.

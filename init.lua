@@ -1,4 +1,4 @@
--- Helix-flavored Neovim. Glossary: CONTEXT.md, decisions: docs/adr/.
+-- Personal Neovim configuration. See CONTEXT.md and docs/adr/.
 
 -- Location independence: tests boot children as `nvim --clean -u init.lua`,
 -- where neither this directory nor the vim.pack dir is on the default paths.

@@ -78,8 +78,7 @@ function M.use_project_venv(client)
   client:notify('workspace/didChangeConfiguration', { settings = client.settings })
 end
 
--- Helix auto-formats on save when the server supports it. For Go that
--- means gopls' organize-imports code action followed by formatting.
+-- Go saves run gopls' organize-imports code action before formatting.
 function M.go_format(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, name = 'gopls' })) do
@@ -152,7 +151,7 @@ function M.hover()
     end
   end, { buffer = bufnr, nowait = true, desc = 'Dismiss hover docs' })
   vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'BufLeave' }, {
-    buffer = bufnr,
+    buf = bufnr,
     once = true,
     callback = clear,
   })
@@ -205,12 +204,12 @@ function M.setup()
         )
         vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
           group = highlight,
-          buffer = args.buf,
+          buf = args.buf,
           callback = vim.lsp.buf.document_highlight,
         })
         vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'BufLeave' }, {
           group = highlight,
-          buffer = args.buf,
+          buf = args.buf,
           callback = vim.lsp.buf.clear_references,
         })
       end

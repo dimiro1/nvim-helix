@@ -52,13 +52,22 @@ local function start(root, args, opts, on_exit)
 end
 
 -- Lifecycle operations yield in the review task while Worktrunk runs.
+---@async
+---@return vim.SystemCompleted? result
+---@return string? err
 local function await(root, args)
-  local thread = coroutine.running()
-  local process, err = start(root, args, {}, vim.schedule_wrap(function(result)
-    coroutine.resume(thread, result)
-  end))
-  if not process then return nil, err end
-  return coroutine.yield()
+  ---@type vim.SystemCompleted?, string?
+  local result, err
+  vim.async.await(function(done)
+    local process
+    process, err = start(root, args, {}, vim.schedule_wrap(function(out)
+      result = out
+      done()
+    end))
+    if not process then done() end
+    return process --[[@as vim.async.Closable?]]
+  end)
+  return result, err
 end
 
 local function failure(out)
@@ -74,7 +83,8 @@ end
 
 local invalid_json = 'invalid Worktrunk JSON response; check the installed wt version'
 
----Verify that `wt` identifies itself as Worktrunk. Call in a coroutine.
+---Verify that `wt` identifies itself as Worktrunk.
+---@async
 ---@param root string Directory to run Worktrunk from.
 ---@return true? ok
 ---@return string? err
@@ -157,7 +167,7 @@ function M.switch_result(out, err)
 end
 
 ---Create a branch and worktree using Worktrunk's configured path.
----This runs without a terminal and yields inside the calling coroutine.
+---@async
 ---@param root string Directory to run Worktrunk from.
 ---@param opts WorktrunkCreateOptions
 ---@return WorktrunkSwitchResult? result May accompany an error if creation partially succeeded.
@@ -169,7 +179,8 @@ function M.create(root, opts)
   return M.switch_result(await(root, M.switch_args(args)))
 end
 
----Move a worktree to the path configured by Worktrunk. Call in a coroutine.
+---Move a worktree to the path configured by Worktrunk.
+---@async
 ---@param root string Directory to run Worktrunk from.
 ---@param branch string Checked-out branch whose worktree should move.
 ---@return table? result Worktrunk's relocation report, including destination paths and skipped entries.
@@ -183,7 +194,8 @@ function M.relocate(root, branch)
   return result
 end
 
----Remove a worktree in the foreground. Call in a coroutine.
+---Remove a worktree in the foreground.
+---@async
 ---@param root string Directory to run Worktrunk from.
 ---@param args string[] Removal targets and options after the subcommand.
 ---@return true? removed
