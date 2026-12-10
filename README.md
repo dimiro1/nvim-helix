@@ -54,7 +54,11 @@ Run `:packupdate`, look over what changed, and `:write` to
 accept. Plugin versions are pinned in `nvim-pack-lock.json`, so every
 machine can use the same ones. After pulling a lockfile change, run
 `:packupdate ++lockfile` and `:write` to sync the installed plugins.
-If the old tree plugin is installed, restart and run `:packdel nvim-tree.lua`.
+
+If you still have `nvim-tree.lua` installed, restart Neovim and run
+`:packdel nvim-tree.lua`. If it reappears in `nvim-pack-lock.json` after
+`make bootstrap`, run `make run` and use the same command there to remove
+the copy in `.testenv`.
 
 ## Finding things
 
