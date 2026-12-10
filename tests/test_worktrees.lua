@@ -217,6 +217,33 @@ T['in a live instance']['buffer_dir is the file directory, else cwd'] = function
   eq(got, { named = true, by_handle = true, nameless = true })
 end
 
+T['in a live instance']['browsing another repository keeps workspace selection anchored to the window cwd'] = function()
+  local got = child.lua([[
+    local tmp = vim.fn.tempname()
+    vim.fn.mkdir(tmp .. '/active/.git', 'p')
+    vim.fn.mkdir(tmp .. '/browse/.git', 'p')
+    vim.fn.mkdir(tmp .. '/browse/sub', 'p')
+    tmp = assert(vim.uv.fs_realpath(tmp))
+    vim.cmd.cd(vim.fn.fnameescape(tmp .. '/active'))
+    vim.cmd.edit(vim.fn.fnameescape(tmp .. '/browse/sub'))
+    local listed_cwd
+    require('config.worktrunk').list = function(cwd)
+      listed_cwd = cwd
+      return {}
+    end
+    require('config.pickers').worktrees()
+    local wt = require('config.worktrees')
+    return {
+      vim.bo.filetype,
+      wt.buffer_dir() == tmp .. '/browse/sub',
+      wt.workspace_root() == tmp .. '/browse',
+      wt.current_root() == tmp .. '/active',
+      listed_cwd == tmp .. '/active',
+    }
+  ]])
+  eq(got, { 'directory', true, true, true, true })
+end
+
 -- A repo with a second worktree and a fake `wt` first on PATH. The fake
 -- prints `output` and exits with `code`; nil output means no fake at all.
 local function setup_repo_with_fake_wt(output, code)
@@ -707,17 +734,16 @@ T['in a live instance'][':Wt step prune leaves a merged current worktree for mai
   ]]), { false, 0 })
 end
 
-T['in a live instance']['leaving a removed worktree reopens the file tree at main'] = function()
+T['in a live instance']['leaving a removed worktree unloads its open directory buffer'] = function()
   setup_inside_feature()
   eq(child.lua([[
-    local tree = require('nvim-tree.api').tree
-    tree.open({ path = _G.feat, focus = false })
+    vim.cmd.edit(vim.fn.fnameescape(_G.feat))
+    assert(vim.bo.filetype == 'directory')
+    local directory = vim.api.nvim_get_current_buf()
     vim.cmd('WtRemove')
     assert(vim.wait(10000, function() return vim.uv.cwd() == _G.repo end))
-    assert(vim.wait(2000, function() return tree.is_visible({ any_tabpage = true }) end))
-    local root = require('nvim-tree.core').get_explorer().absolute_path
-    return { require('config.worktrees').canonical(root) == _G.repo, _G.registered(_G.feat) }
-  ]]), { true, false })
+    return { vim.api.nvim_buf_is_loaded(directory), _G.registered(_G.feat) }
+  ]]), { false, false })
 end
 
 T['in a live instance']['the picker reads its prompt from the shared standard'] = function()

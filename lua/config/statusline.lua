@@ -268,8 +268,8 @@ end
 -- other non-file buftype falls back to its filetype, so a new plugin's
 -- window is compact without being listed here.
 M.filetype_kinds = {
-  NvimTree = function(info)
-    return 'tree', vim.fs.basename(info.cwd or '')
+  directory = function(info)
+    return 'directory', vim.fs.basename(vim.fs.normalize(info.name, { plain = true }))
   end,
   fugitive = function()
     return 'git'
@@ -532,7 +532,6 @@ function M.special_info(buf, win)
     buftype = buftype,
     filetype = filetype,
     name = vim.api.nvim_buf_get_name(buf),
-    cwd = vim.fn.getcwd(win),
   }
   if buftype == 'quickfix' then
     local loc = (vim.fn.getwininfo(win)[1] or {}).loclist == 1

@@ -265,20 +265,6 @@ function M.apply()
     FlashMatch = { link = 'Search' },
     FlashCurrent = { link = 'IncSearch' },
     FlashLabel = { fg = p.bg, bg = p.pink, bold = true },
-    NvimTreeNormal = { link = 'Normal' },
-    NvimTreeNormalNC = { link = 'Normal' },
-    NvimTreeCursorLine = { bg = p.hover },
-    NvimTreeRootFolder = { fg = p.lavender, bold = true },
-    NvimTreeFolderIcon = { fg = p.blue },
-    NvimTreeIndentMarker = { fg = p.border },
-    NvimTreeGitNewIcon = { fg = p.added },
-    NvimTreeGitDirtyIcon = { fg = p.changed },
-    NvimTreeGitDeletedIcon = { fg = p.red },
-    NvimTreeGitStagedIcon = { fg = p.teal },
-    NvimTreeGitRenamedIcon = { fg = p.blue },
-    NvimTreeGitMergeIcon = { fg = p.warning },
-    NvimTreeModifiedIcon = { fg = p.changed },
-    NvimTreeWindowPicker = { fg = p.bg, bg = p.blue, bold = true },
   }
 
   for _, kind in ipairs({ 'function', 'method' }) do

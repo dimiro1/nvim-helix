@@ -269,20 +269,6 @@ function M.highlights(p)
     FlashMatch = { link = 'Search' },
     FlashCurrent = { link = 'IncSearch' },
     FlashLabel = { fg = p.fg_search_replace, bg = p.bg_search_replace, bold = true },
-    NvimTreeNormal = { link = 'Normal' },
-    NvimTreeNormalNC = { link = 'Normal' },
-    NvimTreeCursorLine = { link = 'CursorLine' },
-    NvimTreeRootFolder = { fg = p.accent_0, bold = true },
-    NvimTreeFolderIcon = { link = 'Directory' },
-    NvimTreeIndentMarker = { fg = p.border },
-    NvimTreeGitNewIcon = { fg = p.fg_added },
-    NvimTreeGitDirtyIcon = { fg = p.fg_changed },
-    NvimTreeGitDeletedIcon = { fg = p.fg_removed },
-    NvimTreeGitStagedIcon = { fg = p.info },
-    NvimTreeGitRenamedIcon = { fg = p.accent_1 },
-    NvimTreeGitMergeIcon = { fg = p.warning },
-    NvimTreeModifiedIcon = { fg = p.fg_changed },
-    NvimTreeWindowPicker = { fg = p.bg_main, bg = p.keybind, bold = true },
   }
 
   for i = 1, 6 do

@@ -98,4 +98,11 @@ function M.explorer_buffer_dir()
   M.explorer(require('config.worktrees').buffer_dir())
 end
 
+function M.browse_workspace()
+  vim.cmd.edit({
+    args = { require('config.worktrees').workspace_root() },
+    magic = { file = false, bar = false },
+  })
+end
+
 return M

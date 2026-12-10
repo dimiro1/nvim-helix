@@ -294,7 +294,7 @@ T['integrations repaint from the active variant'] = function()
     return {
       terminal_background = require('config.termbg').background(),
       picker = hl('FzfLuaFzfNormal').bg,
-      tree = hl('NvimTreeNormal').bg,
+      directory = hl('Directory').fg,
       mode_badge = hl('StatuslineModeNormal').bg,
       ansi = { vim.g.terminal_color_1, vim.g.terminal_color_15 },
     }
@@ -302,7 +302,7 @@ T['integrations repaint from the active variant'] = function()
   eq(result, {
     terminal_background = hex(p.bg_main),
     picker = hex(p.bg_popup),
-    tree = hex(p.bg_main),
+    directory = hex(p.accent_0),
     mode_badge = hex(p.fnname),
     ansi = { p.fg_term_red, p.fg_term_white_bright },
   })

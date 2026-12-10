@@ -357,9 +357,9 @@ end
 T['special_label']['lets a filetype override beat the buftype rule'] = function()
   eq(
     sl.special_label({
-      buftype = 'nofile', filetype = 'NvimTree', name = 'NvimTree_1', cwd = '/home/u/proj',
+      buftype = 'nowrite', filetype = 'directory', name = '/home/u/proj',
     }),
-    'tree › proj'
+    'directory › proj'
   )
   eq(sl.special_label({ buftype = 'nowrite', filetype = 'fugitive', name = 'f' }), 'git')
 end
@@ -394,7 +394,7 @@ end
 T['special kinds'] = MiniTest.new_set()
 
 T['special kinds']['cover the windows this config opens'] = function()
-  for _, ft in ipairs({ 'NvimTree', 'fugitive', 'fugitiveblame', 'checkhealth' }) do
+  for _, ft in ipairs({ 'directory', 'fugitive', 'fugitiveblame', 'checkhealth' }) do
     eq({ ft, type(sl.filetype_kinds[ft]) }, { ft, 'function' })
   end
   for _, bt in ipairs({ 'help', 'quickfix', 'terminal' }) do
@@ -979,14 +979,19 @@ T['in a live instance']['quickfix uses this statusline, not the ftplugin one'] =
   eq(rendered:find('quickfix › demo list [1/2]', 1, true) ~= nil, true)
 end
 
-T['in a live instance']['the project tree shows its root'] = function()
-  child.lua([[vim.o.columns = 200 require('nvim-tree.api').tree.open()]])
+T['in a live instance']['the directory browser shows its folder'] = function()
+  child.lua([[
+    vim.o.columns = 200
+    local dir = vim.fn.tempname() .. '/project folder'
+    vim.fn.mkdir(dir, 'p')
+    vim.cmd.edit(vim.fn.fnameescape(dir))
+  ]])
   local r = child.lua_get([[{
+    ft = vim.bo.filetype,
     line = require('config.statusline').render(),
-    root = vim.fs.basename(vim.fn.getcwd()),
   }]])
-  eq(r.line:find('tree › ' .. r.root, 1, true) ~= nil, true)
-  eq(r.line:find('NvimTree_', 1, true), nil)
+  eq(r.ft, 'directory')
+  eq(r.line:find('directory › project folder', 1, true) ~= nil, true)
 end
 
 return T

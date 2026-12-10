@@ -138,7 +138,7 @@ end
 ---Open the worktree picker and switch workspaces when an entry is selected.
 function M.worktrees()
   local workspaces = require('config.worktrees')
-  local listed, err = require('config.worktrunk').list(assert(vim.uv.cwd()))
+  local listed, err = require('config.worktrunk').list(workspaces.workspace_cwd())
   if not listed then return vim.notify(err or 'cannot list worktrees', vim.log.levels.ERROR) end
   local entries = vim.tbl_filter(function(wt)
     return not wt.bare

@@ -22,7 +22,6 @@ T['exactly the configured plugins are active'] = function()
   end)()]])
   eq(names, {
     'Oshen.nvim', 'claudecode.nvim', 'flash.nvim', 'fzf-lua', 'melange-nvim', 'mini.nvim',
-    'nvim-tree.lua',
     'nvim-treesitter', 'nvim-treesitter-context',
     'nvim-treesitter-textobjects', 'rose-pine', 'vim-fugitive', 'vim-repeat', 'vim-surround',
     'which-key.nvim',

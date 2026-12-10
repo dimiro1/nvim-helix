@@ -14,33 +14,37 @@ local function emit(event, data)
   vim.api.nvim_exec_autocmds('User', { pattern = event, data = data, modeline = false })
 end
 
----Return the directory of a named buffer or the process cwd for a nameless buffer.
+---Return the directory represented by a named buffer, or the cwd for a nameless buffer.
 ---@param buf? integer Buffer handle. Defaults to the current buffer.
 ---@return string directory
 function M.buffer_dir(buf)
-  local name = vim.api.nvim_buf_get_name(buf or 0)
-  return name ~= '' and vim.fs.dirname(name) or assert(vim.uv.cwd())
+  buf = buf or 0
+  local name = vim.api.nvim_buf_get_name(buf)
+  if name == '' then return assert(vim.uv.cwd()) end
+  if vim.bo[buf].filetype == 'directory' then
+    return vim.fs.normalize(name, { plain = true })
+  end
+  return vim.fs.dirname(name)
 end
 
----Return the workspace root for the focused buffer or file tree.
----Pickers and the explorer use this to follow the focused file's repository.
----@return string root Git root, tree root, or process cwd.
+---Return the workspace root for pickers relative to the focused buffer.
+---@return string root Git root, browsed directory, or process cwd.
 function M.workspace_root()
-  -- A tree buffer's name is synthetic. Its actual root still anchors
-  -- pickers when the sidebar is focused and cwd belongs somewhere else.
-  if vim.bo.filetype == 'NvimTree' then
-    local node = require('nvim-tree.api').tree.get_nodes()
-    if node then
-      return vim.fs.root(node.absolute_path, '.git') or node.absolute_path
-    end
-  end
-  return vim.fs.root(M.buffer_dir(), '.git') or assert(vim.uv.cwd())
+  local dir = M.buffer_dir()
+  return vim.fs.root(dir, '.git') or (vim.bo.filetype == 'directory' and dir or assert(vim.uv.cwd()))
+end
+
+---Use the window cwd for workspace operations while browsing a directory.
+---The directory buffer has its own cwd for file navigation.
+---@return string cwd
+function M.workspace_cwd()
+  return vim.bo.filetype == 'directory' and vim.fn.getcwd(0) or assert(vim.uv.cwd())
 end
 
 ---Return the workspace root that a switch will save and leave.
----@return string root Git root containing the process cwd, or the cwd itself.
+---@return string root Git root containing the workspace cwd, or the cwd itself.
 function M.current_root()
-  local cwd = assert(vim.uv.cwd())
+  local cwd = M.workspace_cwd()
   return vim.fs.root(cwd, '.git') or cwd
 end
 

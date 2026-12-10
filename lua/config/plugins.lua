@@ -4,9 +4,6 @@ local M = {}
 
 M.specs = {
   { src = 'https://github.com/ibhagwan/fzf-lua' },
-  -- persistent project tree with a Git-clean filter; the picker explorer
-  -- and native directory browsing do not provide this review view
-  { src = 'https://github.com/nvim-tree/nvim-tree.lua' },
   -- 'main' pins are load-bearing: the default branches are frozen legacy.
   { src = 'https://github.com/nvim-treesitter/nvim-treesitter', version = 'main' },
   { src = 'https://github.com/nvim-treesitter/nvim-treesitter-textobjects', version = 'main' },

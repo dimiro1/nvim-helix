@@ -578,13 +578,13 @@ T['integrations repaint from the palette'] = function()
   eq({
     terminal_background = child.lua_get([[require('config.termbg').background()]]),
     picker = hl('FzfLuaFzfNormal').bg,
-    tree = hl('NvimTreeNormal').bg,
+    directory = hl('Directory').fg,
     normal_badge = hl('StatuslineModeNormal').bg,
     insert_badge = hl('StatuslineModeInsert').bg,
   }, {
     terminal_background = hex(p.canvas),
     picker = hex(p.panel),
-    tree = hex(p.canvas),
+    directory = hex(p.strong),
     normal_badge = hex(p.strong),
     insert_badge = hex(p.keyword),
   })

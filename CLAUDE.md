@@ -30,7 +30,7 @@ plugins or shadow Vim grammar keys need to clear those bars, not just work.
 
 - `init.lua` — entry; makes itself location-independent (tests boot
   `nvim --clean -u init.lua`)
-- `lua/config/{options,plugins,anysphere,modus,redshift,lsp,keymaps,pickers,explorer,tree,zoxide,everything,commands,worktrees,review,permalink,processes,statusline,breadcrumbs,terminal,termbg,claude,zoom,annotate,annotate_stream,annotate_cache,annotate_render,annotate_context}.lua`
+- `lua/config/{options,plugins,anysphere,modus,redshift,lsp,keymaps,pickers,explorer,zoxide,everything,commands,worktrees,review,permalink,processes,statusline,breadcrumbs,terminal,termbg,claude,zoom,annotate,annotate_stream,annotate_cache,annotate_render,annotate_context}.lua`
 - `colors/anysphere.lua` — native `:colorscheme anysphere` entry point
 - `lua/config/redshift.lua` + `colors/redshift{,-midnight}.lua` — the user's own dark
   theme: hand-picked palette data, WCAG AA for every text color.

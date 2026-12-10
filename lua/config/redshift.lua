@@ -308,20 +308,6 @@ function M.highlights(p)
     FlashMatch = { link = 'Search' },
     FlashCurrent = { link = 'IncSearch' },
     FlashLabel = { fg = p.fill_ink, bg = p.fill, bold = true },
-    NvimTreeNormal = { link = 'Normal' },
-    NvimTreeNormalNC = { link = 'Normal' },
-    NvimTreeCursorLine = { link = 'CursorLine' },
-    NvimTreeRootFolder = { fg = p.strong, bold = true },
-    NvimTreeFolderIcon = { link = 'Directory' },
-    NvimTreeIndentMarker = { fg = p.guide },
-    NvimTreeGitNewIcon = { fg = p.data },
-    NvimTreeGitDirtyIcon = { fg = p.warning },
-    NvimTreeGitDeletedIcon = { fg = p.error },
-    NvimTreeGitStagedIcon = { fg = p.strong },
-    NvimTreeGitRenamedIcon = { fg = p.warning },
-    NvimTreeGitMergeIcon = { fg = p.keyword },
-    NvimTreeModifiedIcon = { fg = p.warning },
-    NvimTreeWindowPicker = { fg = p.fill_ink, bg = p.fill, bold = true },
   }
 
   for _, kind in ipairs({ 'function', 'method' }) do

@@ -54,6 +54,7 @@ Run `:packupdate`, look over what changed, and `:write` to
 accept. Plugin versions are pinned in `nvim-pack-lock.json`, so every
 machine can use the same ones. After pulling a lockfile change, run
 `:packupdate ++lockfile` and `:write` to sync the installed plugins.
+If the old tree plugin is installed, restart and run `:packdel nvim-tree.lua`.
 
 ## Finding things
 
@@ -151,27 +152,17 @@ signature sticks to the top of the window. Completion pops up as you type —
 
 | Key | Does |
 |---|---|
-| `Space E` | toggle the project tree, opened at the current file |
+| `Space E` | open the workspace root in Neovim’s directory browser |
 | `Space .` | browse the current file's folder, one level at a time |
 | `Space e` | search every folder in the project, then browse from the one you pick |
 | `Space z` | recently visited directories — `Enter` to switch, `Ctrl-f` to switch and pick a file |
 | `Space W` | switch git worktree (see below) |
 
-### The project tree
+### The directory browser
 
-Hidden files show; ignored files and `.git` don't.
-
-| Key (in the tree) | Does |
-|---|---|
-| `Enter` / `o` | open a file, or expand a folder |
-| `C` | show only changed files (staged, unstaged, and new) |
-| `/` | filter by name; `F` clears the filter |
-| `>` / `<` | make the tree wider / narrower (`2>` for double) |
-| `E` / `W` | expand / collapse everything |
-| `g?` | every tree key |
-
-The tree keeps its width while you toggle it, and follows you when you
-switch worktrees.
+Use `Enter` to open an entry, `-` to go up a directory, and `R` to refresh.
+The listing is read-only and uses the browsed directory for buffer-local commands.
+`Ctrl-^` returns to the previous buffer. Use `Space g` to browse changed files.
 
 ### Worktrees
 
@@ -334,7 +325,6 @@ you can review.
   `--continue` to pick up an earlier conversation).
 - `:'<,'>ClaudeCodeSend` sends the selected lines.
 - `:ClaudeCodeAdd %` adds the current file.
-- `:ClaudeCodeTreeAdd` adds the file under the cursor in the project tree.
 
 Already running `claude` in another terminal? Type `/ide` there to connect
 it. When Claude proposes an edit, `:w` accepts it and `:q` rejects it — and
@@ -403,7 +393,7 @@ language server, problems, cursor position, line endings, and file type.
   are for this file.
 - While a language server is loading or indexing, its name and progress
   show on the right.
-- Help pages, the terminal, the project tree, and other non-file windows get
+- Help pages, the terminal, directory listings, and other non-file windows get
   a short label instead — `help › options`, `terminal › zsh`.
 
 There is **no tab bar**. Switch files with `Space b`, which lists the

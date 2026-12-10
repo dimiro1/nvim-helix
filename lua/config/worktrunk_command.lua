@@ -15,7 +15,7 @@ local function complete(lead, line, cursor, build_args)
   local args = command.args or {}
   if lead == '' then args[#args + 1] = '' end
   if build_args then args = build_args(args) end
-  local candidates = worktrunk.complete(assert(vim.uv.cwd()), args)
+  local candidates = worktrunk.complete(workspaces.workspace_cwd(), args)
   if lead ~= '' then
     local query = args[#args] or lead
     if vim.tbl_contains(vim.split(vim.o.wildoptions, ',', { plain = true }), 'fuzzy') then
@@ -157,7 +157,7 @@ end
 local function run(args)
   if #args == 0 or (#args == 1 and args[1] == 'switch') then return pickers.worktrees() end
   if not worktrunk.available() then return vim.notify(worktrunk.missing, vim.log.levels.ERROR) end
-  local cwd = assert(vim.uv.cwd())
+  local cwd = workspaces.workspace_cwd()
   local root = workspaces.canonical(workspaces.current_root())
   local switch = workspace_switch(args)
   local output, before, cd_file

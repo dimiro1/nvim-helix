@@ -13,7 +13,7 @@ local eq = MiniTest.expect.equality
 
 T['the explorer is wired'] = function()
   local missing = child.lua_get([[(function()
-    local names = { 'dir_entries', 'explorer', 'directories', 'explorer_buffer_dir' }
+    local names = { 'dir_entries', 'explorer', 'directories', 'explorer_buffer_dir', 'browse_workspace' }
     local explorer, out = require('config.explorer'), {}
     for _, name in ipairs(names) do
       if type(explorer[name]) ~= 'function' then table.insert(out, name) end
@@ -21,6 +21,41 @@ T['the explorer is wired'] = function()
     return out
   end)()]])
   eq(missing, {})
+end
+
+T['Space E opens the workspace root in the built-in directory browser'] = function()
+  child.lua([[
+    local tmp = vim.fn.tempname()
+    vim.fn.mkdir(tmp .. '/elsewhere', 'p')
+    vim.fn.mkdir(tmp .. '/project #1 | notes/src', 'p')
+    local base = assert(vim.uv.fs_realpath(tmp))
+    _G.browse_root = base .. '/project #1 | notes'
+    _G.browse_file = browse_root .. '/src/main.txt'
+    _G.original_cwd = base .. '/elsewhere'
+    vim.fn.system({ 'git', '-C', browse_root, 'init', '-q' })
+    assert(vim.v.shell_error == 0)
+    vim.fn.writefile({ 'file' }, browse_file)
+    vim.fn.chdir(original_cwd)
+    vim.cmd.edit({ args = { browse_file }, magic = { file = false, bar = false } })
+  ]])
+  child.type_keys('<Space>E')
+  eq(child.lua_get([[{
+    vim.bo.filetype, vim.bo.modifiable, vim.fs.normalize(vim.api.nvim_buf_get_name(0), { plain = true }) == browse_root,
+    vim.fn.getcwd() == browse_root, vim.fn.getcwd(0) == original_cwd,
+  }]]), { 'directory', false, true, true, true })
+  child.lua([[assert(vim.fn.search('^src/$', 'cw') > 0)]])
+  child.type_keys('<CR>')
+  eq(child.lua_get([[{
+    vim.fs.normalize(vim.api.nvim_buf_get_name(0), { plain = true }) == browse_root .. '/src',
+    vim.api.nvim_buf_get_lines(0, 0, -1, false),
+  }]]), { true, { 'main.txt' } })
+  child.type_keys('-')
+  eq(child.lua_get([[{
+    vim.fs.normalize(vim.api.nvim_buf_get_name(0), { plain = true }) == browse_root,
+    vim.api.nvim_get_current_line(),
+  }]]), { true, 'src/' })
+  child.type_keys('<C-^>')
+  eq(child.lua_get([[vim.api.nvim_buf_get_name(0) == browse_file]]), true)
 end
 
 T['dir_entries lists parent, then dirs, then files, sorted'] = function()
