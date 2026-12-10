@@ -327,33 +327,54 @@ T['the m textobject is the closest-surrounding-pair alternation'] = function()
   })
 end
 
-T['fzf-lua backs vim.ui.select (code actions et al.)'] = function()
-  eq(
-    child.lua_get([[require('fzf-lua.providers.ui_select').is_registered()]]),
-    true
-  )
+T['the built-in oldfiles menu uses the configured fuzzy provider'] = function()
+  eq(child.lua_get([[require('fzf-lua.providers.ui_select').is_registered()]]), true)
+  child.o.columns = 120
+  child.o.lines = 35
+  child.lua([[
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, 'p')
+    _G.browse_target = dir .. '/desired.txt'
+    local other = dir .. '/other.txt'
+    vim.fn.writefile({ 'first file' }, other)
+    vim.fn.writefile({ 'second file' }, browse_target)
+    vim.cmd.cd(dir)
+    vim.v.oldfiles = { 'other.txt', 'desired.txt' }
+    vim.cmd('browse oldfiles')
+  ]])
+  local ready = child.lua_get([[vim.wait(5000, function()
+    local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+    return vim.bo.filetype == 'fzf' and screen:find('desired.txt', 1, true) ~= nil
+  end, 20)]])
+  eq(ready, true, { fail_reason = not ready and vim.inspect(child.lua_get([[
+    { filetype = vim.bo.filetype, lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), messages = vim.fn.execute('messages') }
+  ]])) or nil })
+  child.type_keys('desired')
+  eq(child.lua_get([[vim.wait(5000, function()
+    local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+    return screen:find('desired', 1, true) ~= nil and screen:find('other.txt', 1, true) == nil
+  end, 20)]]), true)
+  child.type_keys('<CR>')
+  local opened = child.lua_get([[vim.wait(5000, function()
+    return vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)) == vim.uv.fs_realpath(browse_target)
+  end, 20)]])
+  eq(opened, true, { fail_reason = not opened and vim.inspect(child.lua_get([[
+    { name = vim.api.nvim_buf_get_name(0), messages = vim.fn.execute('messages') }
+  ]])) or nil })
 end
 
 T['fzf-lua pickers lead with the path tail (filename_first)'] = function()
-  -- the global default must reach zoxide too: zoxide ships its own
-  -- dirname_first default, which left-anchors and so truncates the leaf
-  -- directory — the identifying part — on long paths
   local resolved = child.lua_get([[(function()
     local config = require('fzf-lua.config')
     local files = config.normalize_opts({}, 'files')
-    local zoxide = config.normalize_opts({}, 'zoxide')
     return {
       files = files.formatter,
-      zoxide = zoxide.formatter,
       files_fmt = files._fmt and type(files._fmt.to) == 'function',
-      zoxide_fmt = zoxide._fmt and type(zoxide._fmt.to) == 'function',
     }
   end)()]])
   eq(resolved, {
     files = 'path.filename_first',
-    zoxide = 'path.filename_first',
     files_fmt = true,
-    zoxide_fmt = true,
   })
 end
 
@@ -398,8 +419,8 @@ T['the path tail is rendered ahead of its parent'] = function()
   -- prefix (not the leaf) is what overflows and truncates
   local rendered = child.lua_get([[(function()
     local config = require('fzf-lua.config')
-    local zoxide = config.normalize_opts({}, 'zoxide')
-    local out = zoxide._fmt.to('/Users/me/DevPersonal/Saldo/competition', zoxide, {
+    local files = config.normalize_opts({}, 'files')
+    local out = files._fmt.to('/Users/me/DevPersonal/Saldo/competition', files, {
       path = require('fzf-lua.path'),
       utils = require('fzf-lua.utils'),
     })

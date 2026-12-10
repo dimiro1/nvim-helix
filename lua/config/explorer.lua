@@ -3,10 +3,6 @@
 -- or opens files. No file operations: those belong to the terminal, like git.
 local M = {}
 
-local function fzf()
-  return require('fzf-lua')
-end
-
 -- Names in `dir` that .gitignore rules ignore (empty outside git repos;
 -- check-ignore's "not a repository" stderr never matches real names).
 local function gitignored(dir, names)
@@ -49,49 +45,52 @@ function M.dir_entries(dir)
 end
 
 function M.explorer(dir)
-  dir = vim.fs.normalize(dir)
-  fzf().fzf_exec(M.dir_entries(dir), {
+  dir = vim.fs.normalize(dir, { plain = true })
+  local preview, close_preview = require('config.pickers').path_preview()
+  vim.ui.select(M.dir_entries(dir), {
     prompt = vim.fn.fnamemodify(dir, ':~') .. '/',
-    cwd = dir, -- relative entries resolve for the previewer
-    previewer = 'builtin',
-    actions = {
-      default = function(selected)
-        if selected[1] == nil then
-          return
-        end
-        local path = vim.fs.normalize(dir .. '/' .. selected[1])
-        if selected[1]:sub(-1) == '/' then
-          M.explorer(path)
-        else
-          vim.cmd.edit(path)
-        end
-      end,
-    },
-  })
+    kind = 'explorer',
+    format_item = vim.fn.strtrans,
+    preview_item = function(entry) return preview(vim.fs.joinpath(dir, entry)) end,
+  }, function(entry)
+    close_preview()
+    if not entry then return end
+    local path = vim.fs.joinpath(dir, entry)
+    if entry:sub(-1) == '/' then
+      M.explorer(path)
+    else
+      vim.cmd.edit({ args = { path }, magic = { file = false, bar = false } })
+    end
+  end)
 end
 
 -- Recursive directory list for the whole workspace, derived from rg's
 -- gitignore-respecting file walk ('.' = the root itself; empty dirs and
--- dirs with only ignored files don't appear). --hidden alone would descend
--- into .git — gitignore never lists it — hence the explicit glob. awk
--- strips the filename; field separator '/' keeps paths with spaces intact.
-M.DIRS_CMD = [[rg --files --hidden -g '!.git' | awk -F/ -v OFS=/ 'NF > 1 { NF--; print; next } { print "." }' | sort -u]]
+-- dirs with only ignored files don't appear).
+function M.directory_entries(root)
+  local files = vim.system({ 'rg', '--files', '--hidden', '-g', '!.git', '-0' }, { cwd = root }):wait()
+  local dirs = {}
+  for path in vim.gsplit(files.stdout or '', '\0', { plain = true, trimempty = true }) do
+    dirs[vim.fs.dirname(path)] = true
+  end
+  local entries = vim.tbl_keys(dirs)
+  table.sort(entries)
+  return entries
+end
 
 -- Space-e: fuzzy search over every directory under the workspace root;
 -- Enter lands in the level explorer at the chosen directory.
 function M.directories()
   local root = require('config.worktrees').workspace_root()
-  fzf().fzf_exec(M.DIRS_CMD, {
+  local entries = M.directory_entries(root)
+  if #entries == 0 then return end
+  vim.ui.select(entries, {
     prompt = vim.fn.fnamemodify(root, ':~') .. '/**/',
-    cwd = root,
-    actions = {
-      default = function(selected)
-        if selected[1] then
-          M.explorer(root .. '/' .. selected[1])
-        end
-      end,
-    },
-  })
+    kind = 'directories',
+    format_item = vim.fn.strtrans,
+  }, function(dir)
+    if dir then M.explorer(vim.fs.joinpath(root, dir)) end
+  end)
 end
 
 function M.explorer_buffer_dir()

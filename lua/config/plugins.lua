@@ -115,6 +115,12 @@ function M.setup()
   -- alt-backspace still delete backwards.
   require('fzf-lua').setup({
     defaults = { formatter = 'path.filename_first' },
+    ui_select = function(opts)
+      if opts.kind == 'zoxide' then
+        return { fzf_opts = { ['--no-sort'] = true } }
+      end
+      return {}
+    end,
     keymap = {
       builtin = {
         true,
@@ -128,9 +134,6 @@ function M.setup()
       },
     },
   })
-  -- vim.ui.select prompts (code actions, …) go through the picker surface
-  require('fzf-lua').register_ui_select()
-
   require('mini.pairs').setup()
 
   require('mini.splitjoin').setup() -- gS toggles single/multiline arguments

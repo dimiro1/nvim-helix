@@ -1,6 +1,6 @@
-# fzf-lua as the single picker engine
+# fzf-lua for fuzzy search and previews
 
-Use **fzf-lua** for a consistent fuzzy picker across files, buffers, symbols, diagnostics, jumps, global search, and commands. Its match syntax and preview pane carry across pickers. Lists of structured choices can use `vim.ui.select`, which fzf-lua renders on the same picker surface.
+Use **fzf-lua** for fuzzy filtering and previews. Register it as the `vim.ui.select` provider so built-in commands, LSP code actions, and the custom pickers share the same interface. Each custom picker supplies its records, display text, selection callback, and optional preview to Neovim. Features that stream or rerun a search, such as live grep, use fzf-lua directly.
 
 ## Considered Options
 

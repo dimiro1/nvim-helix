@@ -10,32 +10,62 @@ local function root()
   return require('config.worktrees').workspace_root()
 end
 
--- A builtin buffer_or_file previewer whose entries come from
--- `parse_entry(line)`. The class is built on first preview, so picker opts
--- can be assembled (and tested) without loading fzf-lua.
-function M.previewer(parse_entry)
-  local class
-  return {
-    _ctor = function()
-      if not class then
-        class = require('fzf-lua.previewer.builtin').buffer_or_file:extend()
-        class.parse_entry = function(_, line)
-          return parse_entry(line)
-        end
-      end
-      return class
-    end,
-  }
+local function preview_contents(path)
+  local stat = vim.uv.fs_stat(path)
+  if not stat then return end
+  if stat.type == 'directory' then
+    local ok, names = pcall(vim.fn.readdir, path)
+    if ok then return vim.tbl_map(vim.fn.strtrans, names) end
+    return
+  end
+  if stat.type ~= 'file' or stat.size > 10 * 1024 * 1024 then return end
+  local ok, lines = pcall(vim.fn.readfile, path)
+  if not ok then return end
+  for _, line in ipairs(lines) do
+    if line:find('\n', 1, true) then return end
+  end
+  return lines, vim.filetype.match({ filename = path })
+end
+
+-- Keep one scratch buffer per picker. Terminal previews copy its contents,
+-- so their picker callbacks also dispose of it explicitly.
+function M.path_preview()
+  local buf
+  local function preview(path)
+    local lines, filetype = preview_contents(path)
+    if not lines then return {} end
+    if not buf or not vim.api.nvim_buf_is_loaded(buf) then
+      buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[buf].bufhidden = 'wipe'
+    end
+
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    filetype = filetype or ''
+    if vim.bo[buf].filetype ~= filetype then
+      vim.treesitter.stop(buf)
+      vim.bo[buf].syntax = ''
+      vim.bo[buf].filetype = filetype
+    end
+    return { buf = buf }
+  end
+
+  local function close()
+    if buf and vim.api.nvim_buf_is_valid(buf) then
+      vim.api.nvim_buf_delete(buf, { force = true })
+    end
+    buf = nil
+  end
+
+  return preview, close
 end
 
 -- Prompt labels: every name-driven picker announces itself with a `Name> `
 -- prompt so the surface reads the same everywhere. The modules that build their
--- own fzf calls (everything, commands, zoxide) read their label from
+-- own picker calls (commands, zoxide) read their label from
 -- here too, so this table is the one place the standard lives. Contextual
 -- pickers opt out — the explorer shows its directory and the port picker its
 -- port — and `resume` inherits the prompt of whatever it reopens.
 M.PROMPTS = {
-  everything = 'Everything> ',
   files = 'Files> ',
   files_cwd = 'Files (cwd)> ',
   buffers = 'Buffers> ',
@@ -163,7 +193,6 @@ end
 
 -- Pickers implemented in their own modules, re-exported under their picker name
 -- so the keymap `pick` helper reaches them the same way it reaches the core set.
-function M.everything() require('config.everything').pick() end
 function M.directories() require('config.explorer').directories() end
 function M.explorer_buffer_dir() require('config.explorer').explorer_buffer_dir() end
 function M.zoxide() require('config.zoxide').pick() end

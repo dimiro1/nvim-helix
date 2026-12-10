@@ -5,12 +5,8 @@ A personal Neovim configuration for navigating, editing, and reviewing code with
 ## Language
 
 **Picker**:
-An interactive overlay for selecting one item among many (files, buffers, symbols, diagnostics, …) with fuzzy filtering and an always-visible preview pane. All item kinds share one picker surface with consistent behavior.
+A menu for selecting one item among many. Custom choices use Neovim's `vim.ui.select` API. The configured fzf-lua provider supplies fuzzy filtering and displays previews when supplied.
 _Avoid_: finder, fuzzy finder, selector
-
-**Everything picker**:
-The one picker whose result list spans multiple item kinds at once — files, buffers, document symbols, and commands — matched by name, so you search without first choosing the kind. Distinct from global search, which matches file contents.
-_Avoid_: search everywhere, omni picker, global picker
 
 **Keybinding policy**:
 Use the leader layer and LSP jumps for custom navigation. Preserve Vim's editing grammar and document deliberate overrides in ADR 0002.

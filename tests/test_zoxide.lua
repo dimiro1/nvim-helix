@@ -37,64 +37,111 @@ T['a VimEnter hook in the config.zoxide group lands the start directory'] = func
   )
 end
 
-T['pick delegates to the built-in zoxide picker, layering ctrl-f'] = function()
+T[':Z offers directories in zoxide order and changes to the chosen path'] = function()
+  if child.lua_get([[vim.fn.executable('zoxide')]]) ~= 1 then
+    MiniTest.skip('zoxide not on PATH')
+  end
   local got = child.lua_get([[(function()
+    local data = vim.fn.tempname()
+    vim.fn.mkdir(data, 'p')
+    vim.env._ZO_DATA_DIR = data
+    local parent = assert(vim.uv.fs_realpath(data))
+    local first, second = parent .. '/frequent', parent .. '/path #2 | notes'
+    for _, dir in ipairs({ second, first, first, first }) do
+      vim.fn.mkdir(dir, 'p')
+      vim.fn.system({ 'zoxide', 'add', dir })
+      assert(vim.v.shell_error == 0)
+    end
     local seen = {}
-    require('fzf-lua').zoxide = function(opts) seen.opts = opts or false end
-    require('config.zoxide').pick()
-    local actions = type(seen.opts) == 'table' and seen.opts.actions or {}
-    return {
-      called = seen.opts ~= nil,
-      enter = type(actions.enter) == 'function',
-      ctrl_f = type(actions['ctrl-f']) == 'function',
-      prompt = type(seen.opts) == 'table' and seen.opts.prompt or nil,
-    }
+    vim.ui.select = function(items, opts, on_choice)
+      seen.prompt = opts.prompt
+      seen.ordered = vim.deep_equal(items, { first, second })
+      seen.label = opts.format_item(items[2])
+        == ('path #2 | notes  ' .. vim.fn.fnamemodify(parent, ':~'))
+      vim.fn.writefile({ 'preview fixture' }, second .. '/note.txt')
+      local preview = opts.preview_item(items[2])
+      seen.preview = vim.api.nvim_buf_get_lines(preview.buf, 0, -1, false)
+      on_choice(items[2])
+      seen.preview_disposed = not vim.api.nvim_buf_is_valid(preview.buf)
+    end
+    vim.cmd.Z()
+    seen.changed = vim.fn.getcwd() == second
+    return seen
   end)()]])
   eq(got, {
-    called = true,
-    enter = true,
-    ctrl_f = true,
+    ordered = true,
+    label = true,
+    changed = true,
+    preview = { 'note.txt' },
+    preview_disposed = true,
     prompt = child.lua_get([[require('config.pickers').PROMPTS.zoxide]]),
   })
 end
 
-T['pick previews the reconstructed parent/leaf directory'] = function()
-  -- filename_first splits the entry into score/leaf/parent, so the stock
-  -- {2} preview would list the bare leaf name and fail; the override must
-  -- target {3}/{2} so the preview tracks the real directory
-  local preview = child.lua_get([[(function()
-    local seen = {}
-    require('fzf-lua').zoxide = function(opts) seen.opts = opts or false end
-    require('config.zoxide').pick()
-    return type(seen.opts) == 'table' and seen.opts.preview or nil
-  end)()]])
-  eq(type(preview), 'string')
-  -- reconstructs parent/leaf
-  eq(preview:find('{3}/{2}', 1, true) ~= nil, true)
-  -- and never lists the bare leaf via the stock whole-path placeholder
-  eq(preview:find(' {2}', 1, true), nil)
+T['the fuzzy menu shows distinct directory names under a long common parent'] = function()
+  if child.lua_get([[vim.fn.executable('zoxide')]]) ~= 1 then
+    MiniTest.skip('zoxide not on PATH')
+  end
+  child.o.columns = 80
+  child.o.lines = 25
+  child.lua([[
+    local db = vim.fn.tempname()
+    vim.fn.mkdir(db, 'p')
+    vim.env._ZO_DATA_DIR = db
+    local parent = db .. '/' .. ('workspace-parent-segment/'):rep(4)
+    for _, name in ipairs({ 'alpha-important', 'beta-important' }) do
+      local dir = parent .. name
+      vim.fn.mkdir(dir, 'p')
+      vim.fn.system({ 'zoxide', 'add', dir })
+      assert(vim.v.shell_error == 0)
+    end
+  ]])
+  child.type_keys('<Space>z')
+  eq(child.lua_get([[vim.wait(5000, function()
+    local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+    return vim.bo.filetype == 'fzf'
+      and screen:find('alpha-important', 1, true) ~= nil
+      and screen:find('beta-important', 1, true) ~= nil
+  end, 20)]]), true)
+  child.type_keys('<C-c>')
 end
 
-T["enter cd's to the reconstructed directory, not the parent"] = function()
-  -- filename_first lays each entry out as score/leaf/parent, so cd'ing to the
-  -- last tab field (the stock behavior) would land in the parent; the action
-  -- must rejoin parent/leaf. Covers field-highlight stripping and spaced names.
-  local got = child.lua_get([[(function()
-    local seen, captured = {}, {}
-    require('fzf-lua').zoxide = function(opts) seen.opts = opts end
-    require('fzf-lua.actions').zoxide_cd = function(selected)
-      captured[#captured + 1] = selected[1]
+T['Space z launches the picker and cancelling leaves the directory alone'] = function()
+  if child.lua_get([[vim.fn.executable('zoxide')]]) ~= 1 then
+    MiniTest.skip('zoxide not on PATH')
+  end
+  child.lua([[
+    local data = vim.fn.tempname()
+    vim.fn.mkdir(data, 'p')
+    vim.env._ZO_DATA_DIR = data
+    vim.fn.system({ 'zoxide', 'add', data })
+    _G.original_cwd = vim.fn.getcwd()
+    vim.ui.select = function(items, _, on_choice)
+      _G.zoxide_opened = #items == 1
+      on_choice(nil)
     end
+  ]])
+  child.type_keys('<Space>z')
+  eq(child.lua_get([[{ zoxide_opened, vim.fn.getcwd() == original_cwd }]]), { true, true })
+end
+
+T['pick reports an empty zoxide database without opening a menu'] = function()
+  if child.lua_get([[vim.fn.executable('zoxide')]]) ~= 1 then
+    MiniTest.skip('zoxide not on PATH')
+  end
+  local got = child.lua_get([[(function()
+    local data = vim.fn.tempname()
+    vim.fn.mkdir(data, 'p')
+    vim.env._ZO_DATA_DIR = data
+    local seen = { opened = false }
+    vim.ui.select = function()
+      seen.opened = true
+    end
+    vim.notify = function(msg, level) seen.message, seen.warn = msg, level == vim.log.levels.WARN end
     require('config.zoxide').pick()
-    local enter = seen.opts.actions.enter
-    enter({ '  132.0\tcompound\t\27[3m/Users/claudemiro/DevPersonal\27[0m' }, {})
-    enter({ '    3.5\tSpaceshelf mac\t\27[3m/Users/claudemiro\27[0m' }, {})
-    return captured
+    return seen
   end)()]])
-  eq(got, {
-    '/Users/claudemiro/DevPersonal/compound',
-    '/Users/claudemiro/Spaceshelf mac',
-  })
+  eq(got, { opened = false, message = 'zoxide: no recent directories', warn = true })
 end
 
 T[':Z command is registered'] = function()

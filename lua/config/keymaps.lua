@@ -63,7 +63,6 @@ end
 -- { modes, lhs, rhs, desc, remap = bool, expr = bool }
 M.specs = {
   -- Space mode: pickers
-  { 'n', '<Leader><Space>', pick('everything'), 'Open everything picker' },
   { 'n', '<Leader>f', pick('files'), 'Open file picker (workspace root)' },
   { 'n', '<Leader>F', pick('files_cwd'), 'Open file picker (current dir)' },
   { 'n', '<Leader>b', pick('buffers'), 'Open buffer picker' },

@@ -69,7 +69,6 @@ with its standard wide layout and a 250 ms delay.
 
 | Key | Opens |
 |---|---|
-| `Space Space` | **everything** — files, open buffers, symbols, and commands in one list |
 | `Space f` | files in the project (`Space F`: from the current directory, dotfiles included) |
 | `Space /` | search file contents across the project |
 | `Space b` | open buffers |
@@ -80,7 +79,7 @@ with its standard wide layout and a 250 ms delay.
 | `Space ?` | all commands, with their help shown alongside |
 | `Space '` | reopen the last picker where you left it |
 
-Inside any picker:
+Inside the fuzzy pickers:
 
 | Key | Does |
 |---|---|
@@ -159,8 +158,11 @@ signature sticks to the top of the window. Completion pops up as you type —
 | `Space E` | open the workspace root in Neovim’s directory browser |
 | `Space .` | browse the current file's folder, one level at a time |
 | `Space e` | search every folder in the project, then browse from the one you pick |
-| `Space z` | recently visited directories — `Enter` to switch, `Ctrl-f` to switch and pick a file |
+| `Space z` | recently visited directories, ranked by zoxide |
 | `Space W` | switch git worktree (see below) |
+
+Use `:Z {query}` to jump directly to a zoxide match, or `Space F` to pick a
+file after switching directories.
 
 ### The directory browser
 

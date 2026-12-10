@@ -11,21 +11,27 @@ local T = MiniTest.new_set({
 
 local eq = MiniTest.expect.equality
 
-T['previewer builds its class once, on first use'] = function()
+T['path_preview reuses its scratch buffer and disposes of it on close'] = function()
   local got = child.lua_get([[(function()
-    local loaded_before = package.loaded['fzf-lua.previewer.builtin'] ~= nil
-    local spec = require('config.pickers').previewer(function(line)
-      return { content = { 'entry ' .. line } }
-    end)
-    local loaded_after_spec = package.loaded['fzf-lua.previewer.builtin'] ~= nil
-    local a, b = spec._ctor(), spec._ctor()
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, 'p')
+    local file = dir .. '/entry.lua'
+    vim.fn.writefile({ 'return true' }, file)
+    local preview, close = require('config.pickers').path_preview()
+    local file_buf = preview(file).buf
+    local file_lines = vim.api.nvim_buf_get_lines(file_buf, 0, -1, false)
+    local filetype = vim.bo[file_buf].filetype
+    local dir_buf = preview(dir).buf
+    local dir_lines = vim.api.nvim_buf_get_lines(dir_buf, 0, -1, false)
+    local dir_filetype = vim.bo[dir_buf].filetype
+    local missing = preview(dir .. '/missing').buf == nil
+    close()
     return {
-      lazy = loaded_before == loaded_after_spec,
-      same = a == b,
-      entry = a.parse_entry(nil, 'x'),
+      file_lines, filetype, file_buf == dir_buf, dir_lines, dir_filetype,
+      missing, vim.api.nvim_buf_is_valid(dir_buf),
     }
   end)()]])
-  eq(got, { lazy = true, same = true, entry = { content = { 'entry x' } } })
+  eq(got, { { 'return true' }, 'lua', true, { 'entry.lua' }, '', true, false })
 end
 
 T['the core picker set is wired'] = function()
@@ -48,7 +54,7 @@ end
 
 T['the module-backed pickers are re-exported through the registry'] = function()
   local missing = child.lua_get([[(function()
-    local names = { 'everything', 'directories', 'explorer_buffer_dir', 'zoxide', 'worktrees' }
+    local names = { 'directories', 'explorer_buffer_dir', 'zoxide', 'worktrees' }
     local pickers, out = require('config.pickers'), {}
     for _, name in ipairs(names) do
       if type(pickers[name]) ~= 'function' then table.insert(out, name) end
@@ -62,7 +68,7 @@ T['PROMPTS labels every name-driven picker with a uniform Name> standard'] = fun
   local problems = child.lua_get([[(function()
     local P = require('config.pickers').PROMPTS
     local expected = {
-      'everything', 'files', 'files_cwd', 'buffers', 'jumps', 'changed_files',
+      'files', 'files_cwd', 'buffers', 'jumps', 'changed_files',
       'document_symbols', 'workspace_symbols', 'diagnostics_buffer',
       'diagnostics_workspace', 'global_search', 'command_palette',
       'definitions', 'type_definitions', 'implementations', 'references',
@@ -119,7 +125,7 @@ T['fzf-lua provides every picker the wiring calls'] = function()
       'files', 'buffers', 'jumps', 'git_status',
       'lsp_document_symbols', 'lsp_live_workspace_symbols',
       'diagnostics_document', 'diagnostics_workspace',
-      'live_grep', 'commands', 'resume', 'zoxide',
+      'live_grep', 'resume',
       'lsp_definitions', 'lsp_typedefs', 'lsp_implementations', 'lsp_references',
     }) do
       if type(fzf[name]) ~= 'function' then table.insert(out, name) end

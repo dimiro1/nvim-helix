@@ -1,7 +1,5 @@
--- Command documentation and the command palette (Space ?). Shared by the
--- palette and the Everything picker's command rows so both surface the same
--- docs: a command's :help entry when it has one, else its definition. Help is
--- resolved lazily (only for the previewed command) and cached.
+-- The command palette (Space ?) previews a command's help entry or definition.
+-- Help is resolved on demand and cached.
 local M = {}
 
 M._help_cache = {} -- { [name] = lines | false }
@@ -131,11 +129,6 @@ function M.list()
     { vim.api.nvim_get_commands({}), vim.api.nvim_buf_get_commands(0, {}) },
     vim.fn.getcompletion('', 'command')
   )
-end
-
--- The previewer entry showing a command's docs.
-function M.preview_entry(name, definition)
-  return { title = ' ' .. name .. ' ', filetype = 'help', content = M.docs(name, definition) }
 end
 
 -- Put `:name` on the cmdline without running it, so an argument-taking

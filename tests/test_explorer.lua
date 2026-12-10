@@ -93,7 +93,7 @@ T['dir_entries hides .git and gitignored entries'] = function()
   eq(entries, { '../', 'src/', '.gitignore' })
 end
 
-T['DIRS_CMD finds every directory recursively, minus .git and ignored'] = function()
+T['directory_entries finds directories recursively, minus .git and ignored'] = function()
   local result = child.lua_get([[(function()
     local tmp = vim.fn.tempname()
     vim.fn.mkdir(tmp .. '/a', 'p')
@@ -105,11 +105,74 @@ T['DIRS_CMD finds every directory recursively, minus .git and ignored'] = functi
     vim.fn.writefile({}, tmp .. '/vendor/v.txt')
     vim.fn.writefile({ 'vendor' }, tmp .. '/.gitignore')
     vim.fn.system({ 'git', '-C', tmp, 'init', '-q' })
-    local cmd = require('config.explorer').DIRS_CMD
-    local out = vim.fn.system(('cd %s && %s'):format(vim.fn.shellescape(tmp), cmd))
-    return vim.split(vim.trim(out), '\n')
+    return require('config.explorer').directory_entries(tmp)
   end)()]])
   eq(result, { '.', 'a', 'b/c' })
+end
+
+T['Space e opens the selected directory and previews and opens a literal path'] = function()
+  child.lua([[
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir .. '/nested', 'p')
+    _G.explorer_target = assert(vim.uv.fs_realpath(dir)) .. '/nested/note #2 | draft.txt'
+    vim.fn.writefile({ 'directory fixture' }, explorer_target)
+    vim.cmd.cd(dir)
+    _G.explorer_choices = {}
+    vim.ui.select = function(items, opts, on_choice)
+      local selected = items[#items]
+      table.insert(explorer_choices, { opts.kind, selected })
+      local preview
+      if opts.preview_item then
+        preview = opts.preview_item(selected)
+        _G.explorer_preview = vim.api.nvim_buf_get_lines(preview.buf, 0, -1, false)
+      end
+      on_choice(selected)
+      if preview then _G.explorer_preview_disposed = not vim.api.nvim_buf_is_valid(preview.buf) end
+    end
+  ]])
+  child.type_keys('<Space>e')
+  eq(child.lua_get([[explorer_choices]]), { { 'directories', 'nested' }, { 'explorer', 'note #2 | draft.txt' } })
+  eq(child.lua_get([[explorer_preview]]), { 'directory fixture' })
+  eq(child.lua_get([[explorer_preview_disposed]]), true)
+  eq(child.lua_get([[vim.api.nvim_buf_get_name(0) == explorer_target]]), true)
+end
+
+T['terminal previews reuse a scratch buffer and release it on cancel'] = function()
+  child.o.columns = 120
+  child.o.lines = 35
+  child.lua([[
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, 'p')
+    vim.fn.writefile({ 'preview fixture first' }, dir .. '/target-first.txt')
+    vim.fn.writefile({ 'preview fixture second' }, dir .. '/target-second.txt')
+    local fzf = require('fzf-lua')
+    fzf.deregister_ui_select()
+    fzf.register_ui_select({ preview_type = 'native' })
+    require('config.explorer').explorer(dir)
+
+    _G.preview_buffer_for_line = function(line)
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == 'nofile'
+          and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == line then
+          return buf
+        end
+      end
+    end
+  ]])
+  eq(child.lua_get([[vim.wait(5000, function() return vim.bo.filetype == 'fzf' end, 20)]]), true)
+  child.type_keys('target')
+  eq(child.lua_get([[vim.wait(5000, function()
+    _G.original_preview_buf = preview_buffer_for_line('preview fixture first')
+    return original_preview_buf ~= nil
+  end, 20)]]), true)
+  child.type_keys('<Down>')
+  eq(child.lua_get([[vim.wait(5000, function()
+    return preview_buffer_for_line('preview fixture second') == original_preview_buf
+  end, 20)]]), true)
+  child.type_keys('<C-c>')
+  eq(child.lua_get([[vim.wait(5000, function()
+    return not vim.api.nvim_buf_is_valid(original_preview_buf)
+  end, 20)]]), true)
 end
 
 return T

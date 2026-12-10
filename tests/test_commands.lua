@@ -156,11 +156,6 @@ T['docs falls back to the definition, then to empty'] = function()
   eq(got.blank, {})
 end
 
-T['preview_entry renders docs as a titled help page'] = function()
-  local got = child.lua_get([[require('config.commands').preview_entry('NoHelpTagCmdXyz', 'body')]])
-  eq(got, { title = ' NoHelpTagCmdXyz ', filetype = 'help', content = { 'body' } })
-end
-
 T['prefill puts the command on the cmdline without running it'] = function()
   child.lua([[require('config.commands').prefill('echo')]])
   eq(child.fn.mode(), 'c')
