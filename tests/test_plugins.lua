@@ -28,6 +28,64 @@ T['exactly the configured plugins are active'] = function()
   })
 end
 
+T['updating removes the retired tree from vim.pack and preserves its checkout'] = function()
+  local temp = vim.fn.tempname()
+  local script = temp .. '/upgrade.lua'
+  vim.fn.mkdir(temp, 'p')
+  vim.fn.writefile(vim.split([[
+    vim.opt.packpath:prepend(vim.fn.stdpath('data') .. '/site')
+    vim.opt.runtimepath:prepend(vim.fn.getcwd())
+    vim.o.packlockfile = vim.env.TEST_PACK_LOCK
+    if vim.env.TEST_PACK_SEED == '1' then
+      vim.pack.add({})
+      assert(vim.pack.get({ 'nvim-tree.lua' }, { info = false })[1])
+    else
+      local plugins = require('config.plugins')
+      plugins.specs = {}
+      plugins.setup_packages()
+    end
+  ]], '\n', { plain = true }), script)
+
+  for _, previous_boot in ipairs({ false, true }) do
+    local data = temp .. '/' .. tostring(previous_boot)
+    local checkout = data .. '/nvim/site/pack/core/opt/nvim-tree.lua'
+    local lock = data .. '/nvim-pack-lock.json'
+    vim.fn.mkdir(checkout, 'p')
+
+    local function run(argv, options)
+      local result = vim.system(argv, options):wait()
+      eq(result.code, 0, (result.stderr or '') .. (result.stdout or ''))
+    end
+
+    run({ 'git', 'init', '-q' }, { cwd = checkout })
+    run({ 'git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+      'commit', '--allow-empty', '-qm', 'Retired plugin' }, { cwd = checkout })
+    run({ 'git', 'remote', 'add', 'origin', 'https://github.com/nvim-tree/nvim-tree.lua' }, { cwd = checkout })
+    vim.fn.writefile({ 'local changes' }, checkout .. '/notes.txt')
+
+    local function boot(seed)
+      run({ vim.v.progpath, '--clean', '--headless', '-i', 'NONE', '-l', script }, {
+        env = {
+          NVIM_APPNAME = 'nvim',
+          XDG_DATA_HOME = data,
+          TEST_PACK_LOCK = lock,
+          TEST_PACK_SEED = seed and '1' or '0',
+        },
+      })
+    end
+
+    if previous_boot then boot(true) end
+    boot(false)
+    boot(false)
+    eq(vim.uv.fs_stat(checkout), nil)
+    local backups = vim.fn.glob(data .. '/nvim/nvim-tree-backup.*/nvim-tree.lua', false, true)
+    eq(#backups, 1)
+    eq(vim.fn.readfile(backups[1] .. '/notes.txt'), { 'local changes' })
+    local entries = vim.json.decode(table.concat(vim.fn.readfile(lock), '\n')).plugins
+    eq(entries['nvim-tree.lua'], nil)
+  end
+end
+
 T['treesitter-context is set up'] = function()
   local commands = child.lua_get([[(function()
     local out = {}

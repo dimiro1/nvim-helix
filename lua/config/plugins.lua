@@ -44,8 +44,44 @@ function M.treesitter_lang(filetype)
   return lang and vim.tbl_contains(M.parsers, lang) and lang or nil
 end
 
-function M.setup()
+function M.setup_packages()
   vim.pack.add(M.specs)
+
+  -- vim.pack rediscovers installed checkouts when an updated lockfile omits them.
+  local name = 'nvim-tree.lua'
+  local tree
+  for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
+    if plugin.spec.name == name and plugin.spec.src == 'https://github.com/nvim-tree/nvim-tree.lua' and not plugin.active then
+      tree = plugin
+      break
+    end
+  end
+  if not tree then return end
+
+  local backup, err = vim.uv.fs_mkdtemp(vim.fn.stdpath('data') .. '/nvim-tree-backup.XXXXXX')
+  if not backup then
+    vim.notify('Could not back up nvim-tree: ' .. tostring(err), vim.log.levels.WARN)
+    return
+  end
+
+  local saved = vim.fs.joinpath(backup, name)
+  local moved, move_err = vim.uv.fs_rename(tree.path, saved)
+  if not moved then
+    vim.uv.fs_rmdir(backup)
+    vim.notify('Could not move nvim-tree to its backup: ' .. tostring(move_err), vim.log.levels.WARN)
+    return
+  end
+
+  -- vim.pack has already read the checkout, so :packdel can clear the lock entry.
+  local removed, remove_err = pcall(vim.pack.del, { name })
+  if not removed then
+    if vim.uv.fs_rename(saved, tree.path) then vim.uv.fs_rmdir(backup) end
+    vim.notify('Could not remove nvim-tree from the lockfile: ' .. tostring(remove_err), vim.log.levels.WARN)
+  end
+end
+
+function M.setup()
+  M.setup_packages()
 
   require('nvim-treesitter').install(M.parsers)
   vim.api.nvim_create_autocmd('FileType', {
