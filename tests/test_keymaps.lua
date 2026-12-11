@@ -167,6 +167,132 @@ T['width resize keys replace the native grow/shrink'] = function()
   eq(child.lua_get([[vim.fn.maparg('<C-w>>', 'n', false, true).desc]]), 'Move vertical separator right')
 end
 
+T['number keys select windows in screen order through either prefix'] = function()
+  for _, layout in ipairs({
+    'vsplit | split | wincmd h | split',
+    'split | vsplit | wincmd k | vsplit',
+  }) do
+    child.cmd('only')
+    child.cmd(layout)
+    local corners = child.lua_get([[(function()
+      local wins = vim.api.nvim_tabpage_list_wins(0)
+      table.sort(wins, function(a, b)
+        local x, y = vim.api.nvim_win_get_position(a), vim.api.nvim_win_get_position(b)
+        if x[1] == y[1] then return x[2] < y[2] end
+        return x[1] < y[1]
+      end)
+      return wins
+    end)()]])
+    for _, prefix in ipairs({ '<C-w>', '<Space>w' }) do
+      for _, index in ipairs({ 4, 1, 3, 2 }) do
+        child.type_keys(prefix, tostring(index))
+        eq(child.api.nvim_get_current_win(), corners[index])
+      end
+    end
+  end
+end
+
+T['number keys stop at four so higher digits stay native counts'] = function()
+  for index = 1, 4 do
+    eq(child.lua_get(([[vim.fn.maparg('<C-w>%d', 'n', false, true).desc]]):format(index)), 'Go to window ' .. index)
+  end
+  for index = 5, 9 do
+    eq(child.fn.maparg('<C-w>' .. index, 'n'), '')
+  end
+  child.cmd('split')
+  local height = child.api.nvim_win_get_height(0)
+  child.type_keys('<C-w>', '5', '-')
+  eq(child.api.nvim_win_get_height(0), height - 5)
+end
+
+T['ctrl-digit selects windows in normal, insert, and terminal mode'] = function()
+  for index = 1, 4 do
+    for _, mode in ipairs({ 'n', 'i', 't' }) do
+      eq(
+        child.lua_get(([[vim.fn.maparg('<C-%d>', '%s', false, true).desc]]):format(index, mode)),
+        'Go to window ' .. index
+      )
+    end
+  end
+  for index = 5, 9 do
+    eq(child.fn.maparg('<C-' .. index .. '>', 'n'), '')
+  end
+
+  local left = child.api.nvim_get_current_win()
+  child.cmd('vsplit')
+  local right = child.api.nvim_get_current_win()
+
+  for index, win in ipairs({ left, right, right, right }) do
+    child.type_keys('<C-' .. index .. '>')
+    eq(child.api.nvim_get_current_win(), win)
+  end
+
+  child.type_keys('<C-1>', 'i', '<C-2>')
+  eq(child.api.nvim_get_current_win(), right)
+  eq(child.fn.mode(), 'i')
+  child.type_keys('<Esc>')
+
+  child.api.nvim_set_current_win(left)
+  child.cmd('terminal')
+  child.cmd('startinsert')
+  eq(child.fn.mode(), 't')
+  child.type_keys('<C-2>')
+  eq(child.api.nvim_get_current_win(), right)
+end
+
+T['number keys handle a single window and spanning windows'] = function()
+  local top = child.api.nvim_get_current_win()
+  for index = 1, 4 do
+    child.type_keys('<C-w>', tostring(index))
+    eq(child.api.nvim_get_current_win(), top)
+  end
+  child.cmd('split')
+  local left = child.api.nvim_get_current_win()
+  child.cmd('vsplit')
+  local right = child.api.nvim_get_current_win()
+  for index, win in ipairs({ top, left, right, right }) do
+    child.type_keys('<C-w>', tostring(index))
+    eq(child.api.nvim_get_current_win(), win)
+  end
+end
+
+T['number keys read across before wrapping in uneven layouts'] = function()
+  child.o.lines = 40
+  local top_left = child.api.nvim_get_current_win()
+  child.cmd('vsplit')
+  local top_right = child.api.nvim_get_current_win()
+  child.cmd('split')
+  local bottom_right = child.api.nvim_get_current_win()
+  child.api.nvim_set_current_win(top_left)
+  child.cmd('split')
+  local bottom_left = child.api.nvim_get_current_win()
+  child.cmd('resize 8')
+  for _, prefix in ipairs({ '<C-w>', '<Space>w' }) do
+    for index, win in ipairs({ top_left, top_right, bottom_right, bottom_left }) do
+      child.type_keys(prefix, tostring(index))
+      eq(child.api.nvim_get_current_win(), win)
+    end
+  end
+end
+
+T['number keys ignore floats and windows in other tabs'] = function()
+  local left = child.api.nvim_get_current_win()
+  child.cmd('vsplit')
+  local right = child.api.nvim_get_current_win()
+  child.cmd('tabnew | tabprevious')
+  child.lua([[
+    vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), true, {
+      relative = 'editor', row = 0, col = 0, width = 10, height = 3,
+    })
+  ]])
+  for _, prefix in ipairs({ '<C-w>', '<Space>w' }) do
+    for index, win in ipairs({ left, right, right, right }) do
+      child.type_keys(prefix, tostring(index))
+      eq(child.api.nvim_get_current_win(), win)
+    end
+  end
+end
+
 local function split_side_by_side()
   child.o.columns = 101
   child.lua([[

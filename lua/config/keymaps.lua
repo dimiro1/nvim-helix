@@ -53,6 +53,23 @@ function M.width_resize_cmd(key, has_right_neighbor, count)
   return ('vertical resize %s%d'):format(grow and '+' or '-', count)
 end
 
+-- Select a split in the current tab by reading order: left to right, then
+-- down to the next row of window top edges. Skip floats; missing indices
+-- leave focus unchanged. Recompute the order each time the mapping runs.
+local function window_number(index)
+  return function()
+    local windows = vim.tbl_filter(function(win)
+      return vim.api.nvim_win_get_config(win).relative == ''
+    end, vim.api.nvim_tabpage_list_wins(0))
+    table.sort(windows, function(a, b)
+      local x, y = vim.api.nvim_win_get_position(a), vim.api.nvim_win_get_position(b)
+      if x[1] == y[1] then return x[2] < y[2] end
+      return x[1] < y[1]
+    end)
+    if windows[index] then vim.api.nvim_set_current_win(windows[index]) end
+  end
+end
+
 local function resize_width(key)
   return function()
     local has_right = vim.fn.winnr('l') ~= vim.fn.winnr()
@@ -170,6 +187,14 @@ M.specs = {
   },
   { 'n', '<C-w><', resize_width('<'), 'Move vertical separator left' },
   { 'n', '<C-w>>', resize_width('>'), 'Move vertical separator right' },
+  { 'n', '<C-w>1', window_number(1), 'Go to window 1' },
+  { 'n', '<C-w>2', window_number(2), 'Go to window 2' },
+  { 'n', '<C-w>3', window_number(3), 'Go to window 3' },
+  { 'n', '<C-w>4', window_number(4), 'Go to window 4' },
+  { { 'n', 'i', 't' }, '<C-1>', window_number(1), 'Go to window 1' },
+  { { 'n', 'i', 't' }, '<C-2>', window_number(2), 'Go to window 2' },
+  { { 'n', 'i', 't' }, '<C-3>', window_number(3), 'Go to window 3' },
+  { { 'n', 'i', 't' }, '<C-4>', window_number(4), 'Go to window 4' },
   {
     'n',
     '<C-w>m',

@@ -297,7 +297,17 @@ history in an editable window.
 
 ## Windows and the terminal
 
-`Space w` is the window menu, the same as `Ctrl-w`. `Ctrl-w <` and
+`Space w` is the window menu, the same as `Ctrl-w`. Follow either prefix
+with `1`–`4` to select windows from left to right, then wrap to the next row
+of window top edges. A full-width top window above two splits is numbered
+`1` on top, `2` below left, and `3` below right. Missing numbers do nothing.
+Numbering follows the current tab's split layout and skips floating windows.
+`Ctrl-1`–`Ctrl-4` jump the same way without the prefix, and also work while
+typing or inside a terminal. They need a terminal that sends these keys
+distinctly (Ghostty and kitty do); elsewhere use the `Ctrl-w` form.
+Higher digits after `Ctrl-w` keep their native meaning as a count (for
+example, `Ctrl-w 5 >`); to count by 1–4, put the count first (`3 Ctrl-w >`).
+`Ctrl-w <` and
 `Ctrl-w >` always move the divider left and right, whichever side of it
 you're on. `Ctrl-w m` (or `Space w m`, or `:Zoom`) zooms the current window to fill the
 screen, with a `ZOOM` badge beside the mode in the statusline; press it
