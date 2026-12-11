@@ -241,6 +241,7 @@ opens on the PR's changes.
 :ReviewStackPrev
 :ReviewOpen
 :ReviewRefresh
+:ReviewApprove
 :ReviewDone
 ```
 
@@ -256,6 +257,9 @@ GitHub identity. It also follows the current PR as you advance through a stack.
 updates the snapshot in place while keeping your layout and stack position.
 Save unsaved buffers first. If Git would overwrite a local file, the refresh
 stops and reports the conflict.
+`ReviewApprove` submits an approval without comments for the PR in your
+current review workspace. If the PR head or target commit has changed, run
+`ReviewRefresh` and review the updated diff before approving.
 
 Each PR gets its own worktree, with its changes shown against the merge base
 with its target branch. Your normal Git tools work there: `Space g` lists
@@ -284,9 +288,9 @@ Reviews previously created inside Neovim's state directory relocate through
 Worktrunk on their next visit after leaving that workspace, preserving files
 and the saved layout.
 
-The commands require Git, GitHub CLI (`gh`), and Worktrunk (`wt`). GitHub
-access is read-only. Worktrunk aliases and the `gh stack` extension are not
-needed. Review creation and removal skip development hooks.
+The commands require Git, GitHub CLI (`gh`), and Worktrunk (`wt`). Worktrunk
+aliases and the `gh stack` extension are not needed. Review creation and
+removal skip development hooks.
 
 ## The command line
 

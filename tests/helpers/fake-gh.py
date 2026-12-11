@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 root = Path(os.environ["NVIM_REVIEW_FIXTURES"])
@@ -33,16 +34,30 @@ try:
         else:
             assert args[3:7] == ["-H", "Accept: application/vnd.github+json",
                                  "-H", "X-GitHub-Api-Version: 2026-03-10"], args
-            assert len(args) == 8, args
             endpoint = args[7]
             assert endpoint.startswith("repos/review-tests/demo/"), endpoint
             route = endpoint.removeprefix("repos/review-tests/demo/")
+            if route.startswith("pulls/") and route.endswith("/reviews"):
+                _, number, _ = route.split("/")
+                assert (root / f"pr-{number}.json").is_file(), route
+                commit = args[-1].removeprefix("commit_id=")
+                assert re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit), args
+                assert args[8:] == ["--method", "POST", "-f", "event=APPROVE",
+                                    "-f", "commit_id=" + commit], args
+                print(json.dumps({"state": "APPROVED", "commit_id": commit, "body": ""}))
+                sys.exit(0)
+            assert len(args) == 8, args
             if route == "stacks/42":
                 name = "stack.json"
             else:
                 assert route.startswith("pulls/"), route
                 name = "pr-" + route.split("/")[1] + ".json"
-        print((root / name).read_text())
+        response = root / name
+        print(response.read_text())
+        # A queued update takes effect between this response and the next request.
+        following = response.with_suffix(".next.json")
+        if following.exists():
+            following.replace(response)
     else:
         raise ValueError("unexpected gh command: " + repr(args))
 except (AssertionError, ValueError, OSError) as error:

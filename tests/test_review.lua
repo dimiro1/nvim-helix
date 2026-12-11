@@ -193,6 +193,94 @@ T['workflow']['ReviewOpen reports browser-launch failures'] = function()
   ]]), { false, true })
 end
 
+T['workflow']['ReviewApprove approves the current stack PR at its saved head without comments'] = function()
+  eq(in_child([[
+    H.command('ReviewStack 42')
+    H.command('ReviewStackNext')
+    local current = H.current()
+    vim.cmd.edit(current.path .. '/a.txt')
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { 'local edit' })
+    H.command('ReviewApprove')
+    local requests = vim.fn.readfile(H.fixtures .. '/requests.jsonl')
+    local request = vim.json.decode(requests[#requests])
+    return { request[8], request[14] == 'commit_id=' .. current.head_sha,
+      H.current().number, H.state().stacks['42'].current_pr, vim.bo.modified, vim.fn.getline(1),
+      H.notifications[#H.notifications].message }
+  ]]), { 'repos/review-tests/demo/pulls/141/reviews', true, 141, 141, true, 'local edit', 'Approved PR #141' })
+end
+
+T['workflow']['ReviewApprove requires a review workspace before contacting GitHub'] = function()
+  eq(in_child([[
+    local ok, err = pcall(H.command, 'ReviewApprove')
+    return { ok, err:find('not a PR review', 1, true) ~= nil,
+      vim.fn.filereadable(H.fixtures .. '/requests.jsonl') }
+  ]]), { false, true, 0 })
+end
+
+T['workflow']['ReviewApprove requires a refresh when the PR head has advanced'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local old = H.current().head_sha
+    local log = H.fixtures .. '/requests.jsonl'
+    local before = #vim.fn.readfile(log)
+    local head = H.advance_pr(125, function(path)
+      vim.fn.writefile({ 'updated PR' }, path .. '/a.txt')
+    end)
+    local ok, err = pcall(H.command, 'ReviewApprove')
+    local requests = vim.fn.readfile(log)
+    local preflight = vim.json.decode(requests[#requests])
+    local kept_old = H.current().head_sha == old
+    H.command('ReviewRefresh')
+    H.command('ReviewApprove')
+    return { ok, err:find(':ReviewRefresh', 1, true) ~= nil, #requests - before, preflight[8],
+      kept_old, H.current().head_sha == head, H.notifications[#H.notifications].message }
+  ]]), { false, true, 1, 'repos/review-tests/demo/pulls/125', true, true, 'Approved PR #125' })
+end
+
+T['workflow']['ReviewApprove requires a refresh after retargeting a PR with the same head'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 141')
+    local pr = H.read_json('pr-141.json')
+    assert(pr.base.sha ~= H.main)
+    pr.base.sha = H.main
+    H.json('pr-141.json', pr)
+    local log = H.fixtures .. '/requests.jsonl'
+    local before = #vim.fn.readfile(log)
+    local ok, err = pcall(H.command, 'ReviewApprove')
+    local requests = vim.fn.readfile(log)
+    local last = vim.json.decode(requests[#requests])
+    H.command('ReviewRefresh')
+    H.command('ReviewApprove')
+    return { ok, tostring(err):find(':ReviewRefresh', 1, true) ~= nil, #requests - before, last[8],
+      H.current().merge_base == H.main, H.notifications[#H.notifications].message }
+  ]]), { false, true, 1, 'repos/review-tests/demo/pulls/141', true, 'Approved PR #141' })
+end
+
+T['workflow']['ReviewApprove pins the reviewed commit when a push follows the snapshot check'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    local reviewed = H.current().head_sha
+    local updated = H.read_json('pr-125.json')
+    updated.head.sha = H.heads['141']
+    H.json('pr-125.next.json', updated)
+    H.command('ReviewApprove')
+    local requests = vim.fn.readfile(H.fixtures .. '/requests.jsonl')
+    local approval = vim.json.decode(requests[#requests])
+    return { H.read_json('pr-125.json').head.sha == updated.head.sha, updated.head.sha ~= reviewed,
+      approval[8], approval[14] == 'commit_id=' .. reviewed, H.notifications[#H.notifications].message }
+  ]]), { true, true, 'repos/review-tests/demo/pulls/125/reviews', true, 'Approved PR #125' })
+end
+
+T['workflow']['ReviewApprove reports a rejected approval'] = function()
+  eq(in_child([[
+    H.command('ReviewPR 125')
+    vim.fn.writefile({'event=APPROVE'}, H.fixtures .. '/fail')
+    local ok, err = pcall(H.command, 'ReviewApprove')
+    return { ok, err:find('injected GitHub failure', 1, true) ~= nil,
+      #H.notifications, H.current().number }
+  ]]), { false, true, 1, 125 })
+end
+
 T['workflow']['ReviewRefresh updates files and the merge base in the current stack workspace'] = function()
   eq(in_child([[
     H.command('ReviewStack 42')

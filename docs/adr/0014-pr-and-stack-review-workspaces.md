@@ -14,10 +14,10 @@ Git, Worktrunk 0.83+, and GitHub CLI are dependencies. Worktrunk chooses the
 worktree path from its effective configuration; `wt switch --format=json`
 returns that path. Aliases and the `gh stack` extension do not participate.
 Review lifecycle commands pass `--no-hooks` to avoid development setup or
-teardown during review. GitHub access is read-only. `gh repo view` resolves
-origin explicitly, avoiding a fork's default upstream. Network processes yield
-through `vim.system`; overlapping review commands are rejected, and a changed
-workspace or newly modified buffer cancels entry.
+teardown during review. `gh repo view` resolves origin explicitly, avoiding
+a fork's default upstream. Network processes yield through `vim.system`.
+Overlapping review commands are rejected, and a changed workspace or newly
+modified buffer cancels entry.
 
 ## Stack identity and order
 
@@ -34,6 +34,14 @@ If the saved PR closed, resume selects the next open PR after it.
 `ReviewOpen` opens the current PR on demand through `vim.ui.open`, using the
 saved GitHub host/repository and PR number. It makes no GitHub request and
 does not use the reset HEAD as the PR identity.
+
+`ReviewApprove` uses the saved repository and PR number to create an
+`APPROVE` review through `gh api`. The request carries the saved PR head as
+`commit_id` and omits the body and inline comments. Before submitting, it
+compares both the head and base SHAs with the saved snapshot and asks for
+`ReviewRefresh` if either has changed. The request pins the reviewed head
+even if someone pushes during submission. A target change after the check
+can still alter the PR diff.
 
 ## Persistence and lifecycle
 

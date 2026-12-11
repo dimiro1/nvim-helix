@@ -186,10 +186,10 @@ local function repository(data, root)
   return data.github
 end
 
-local function api(repo, endpoint, root)
+local function api(repo, endpoint, root, ...)
   return decode(command({ 'gh', 'api', '--hostname', repo.host,
     '-H', 'Accept: application/vnd.github+json', '-H', 'X-GitHub-Api-Version: 2026-03-10',
-    'repos/' .. repo.name .. '/' .. endpoint }, root))
+    'repos/' .. repo.name .. '/' .. endpoint, ... }, root))
 end
 
 local function stack(data, root, number)
@@ -245,6 +245,10 @@ local function pr_snapshot(data, root, number)
   check(pr.number == number and type(pr.head) == 'table' and type(pr.base) == 'table'
     and sha(pr.head.sha) and sha(pr.base.sha), 'invalid PR response')
   return { head_sha = pr.head.sha, base_sha = pr.base.sha }
+end
+
+local function matches_snapshot(review, snapshot)
+  return review.head_sha == snapshot.head_sha and review.base_sha == snapshot.base_sha
 end
 
 local function fetch_snapshot(root, snapshot)
@@ -363,23 +367,48 @@ local function enter(data, root, number, stack_number)
   save(data)
 end
 
-local function task(fn)
+local function run_task(fn)
   if M.busy then return vim.notify('a review command is already running', vim.log.levels.WARN) end
   M.busy = true
-  vim.async.run(function()
-    local root = workspaces.canonical(workspaces.current_root())
-    unchanged(root)
-    local available, wt_err = worktrunk.check(root)
-    check(available, wt_err)
-    return fn(read(root), root)
-  end):on_complete(function(err)
+  vim.async.run(fn):on_complete(function(err)
     M.busy = false
     if err then vim.notify('review: ' .. tostring(err), vim.log.levels.ERROR) end
   end)
 end
 
+local function task(fn)
+  run_task(function()
+    local root = workspaces.canonical(workspaces.current_root())
+    unchanged(root)
+    local available, wt_err = worktrunk.check(root)
+    check(available, wt_err)
+    return fn(read(root), root)
+  end)
+end
+
 function M.review_pr(number)
   task(function(data, root) enter(data, root, number) end)
+end
+
+function M.approve()
+  run_task(function()
+    local root = workspaces.canonical(workspaces.current_root())
+    local data = read(root)
+    local current = at_root(data, root)
+    check(current, 'this workspace is not a PR review')
+    check_worktree(data, current)
+    local snapshot = pr_snapshot(data, root, current.number)
+    check(matches_snapshot(current, snapshot),
+      ('The head or base of PR #%d changed. Run :ReviewRefresh and review the changes before approving')
+        :format(current.number))
+
+    -- Pin the review to the saved head even if someone pushes during submission.
+    local approval = api(repository(data, root), 'pulls/' .. current.number .. '/reviews', root,
+      '--method', 'POST', '-f', 'event=APPROVE', '-f', 'commit_id=' .. current.head_sha)
+    check(approval.state == 'APPROVED' and approval.commit_id == current.head_sha,
+      'GitHub did not confirm the approval for the reviewed commit')
+    vim.notify('Approved PR #' .. current.number, vim.log.levels.INFO)
+  end)
 end
 
 function M.review_stack(number, from)
@@ -483,7 +512,7 @@ function M.refresh()
     local current = at_root(data, root)
     check(current, 'this workspace is not a PR review')
     local snapshot = pr_snapshot(data, root, current.number)
-    if snapshot.head_sha == current.head_sha and snapshot.base_sha == current.base_sha then
+    if matches_snapshot(current, snapshot) then
       return vim.notify('PR #' .. current.number .. ' is already up to date')
     end
     snapshot.merge_base = fetch_snapshot(root, snapshot)
@@ -570,6 +599,8 @@ function M.setup()
     local args = arguments(opts, 1)
     if args then M.review_pr(args[1]) end
   end, { nargs = '+', desc = 'Review a GitHub PR as uncommitted changes' })
+  vim.api.nvim_create_user_command('ReviewApprove', M.approve,
+    { desc = 'Approve the current review pull request without comments' })
   vim.api.nvim_create_user_command('ReviewStack', function(opts)
     local args = arguments(opts, 2)
     if args then M.review_stack(args[1], args[2]) end
