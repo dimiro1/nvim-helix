@@ -146,8 +146,10 @@ bindings work with either Option-key setting.
 
 A few things happen on their own. Resting the cursor on a symbol highlights
 its other uses. When you scroll past the top of a long function, its
-signature sticks to the top of the window. Completion pops up as you type —
-`Ctrl-n` / `Ctrl-p` to move, `Ctrl-y` to accept.
+signature sticks to the top of the window. Completion pops up as you type.
+`Tab` accepts the highlighted suggestion or the first one if none is highlighted.
+Use `Ctrl-n` / `Ctrl-p` to move and `Enter` or `Ctrl-y` to accept a highlighted
+suggestion. With nothing highlighted, `Enter` starts a new line.
 
 > `gw` replaces Vim's "format without moving the cursor". Use `gq` to format.
 

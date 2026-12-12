@@ -77,7 +77,7 @@ local function resize_width(key)
   end
 end
 
--- { modes, lhs, rhs, desc, remap = bool, expr = bool }
+-- { modes, lhs, rhs, desc, remap = bool, expr = bool, replace_keycodes = bool }
 M.specs = {
   -- Space mode: pickers
   { 'n', '<Leader>f', pick('files'), 'Open file picker (workspace root)' },
@@ -235,6 +235,36 @@ M.specs = {
   { { 'x', 'o' }, 'im', pair_textobject('i', 'm'), 'Surrounding pair (inner)' },
   { { 'x', 'o' }, 'am', pair_textobject('a', 'm'), 'Surrounding pair (around)' },
 
+  -- The menu opens with nothing selected. Only Tab opts into the first match.
+  {
+    'i',
+    '<Tab>',
+    function()
+      if vim.fn.pumvisible() == 1 then
+        return vim.fn.complete_info({ 'selected' }).selected == -1 and '<C-n><C-y>' or '<C-y>'
+      end
+      if vim.snippet.active({ direction = 1 }) then
+        return '<Cmd>lua vim.snippet.jump(1)<CR>'
+      end
+      return '<Tab>'
+    end,
+    'Accept completion, jump to next snippet field, or indent',
+    expr = true,
+  },
+  {
+    'i',
+    '<CR>',
+    function()
+      if vim.fn.pumvisible() == 1 and vim.fn.complete_info({ 'selected' }).selected >= 0 then
+        return vim.keycode('<C-y>')
+      end
+      return require('mini.pairs').cr()
+    end,
+    'Accept highlighted completion or start a new line',
+    expr = true,
+    replace_keycodes = false, -- mini.pairs returns encoded keys
+  },
+
   -- Cmdline autocompletion pops a menu while typing. Ctrl-Z is wildcharm:
   -- unlike Tab, it triggers completion from a mapping. Ctrl-N needs it to
   -- select the first item; native Ctrl-P already navigates backward.
@@ -325,6 +355,7 @@ function M.setup()
       desc = spec[4],
       remap = spec.remap,
       expr = spec.expr,
+      replace_keycodes = spec.replace_keycodes,
       silent = true,
     })
   end

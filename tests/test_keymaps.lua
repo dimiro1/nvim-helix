@@ -375,6 +375,53 @@ T['space-w passes a count through'] = function()
   eq(left_width(), 45)
 end
 
+local function open_completion()
+  child.api.nvim_buf_set_lines(0, 0, -1, false, { 'alphabet alphanumeric', '' })
+  child.type_keys('Gi', 'alph')
+  eq(vim.wait(1000, function() return child.fn.pumvisible() == 1 end), true)
+  local info = child.fn.complete_info({ 'selected', 'items' })
+  eq(info.selected, -1)
+  return info.items
+end
+
+T['Tab accepts the first suggestion without a selection'] = function()
+  local items = open_completion()
+  child.type_keys('<Tab>')
+  eq(child.api.nvim_get_current_line(), items[1].word)
+  eq(child.fn.pumvisible(), 0)
+end
+
+for _, key in ipairs({ '<Tab>', '<CR>' }) do
+  T[key .. ' accepts the highlighted suggestion without inserting extra text'] = function()
+    local items = open_completion()
+    child.type_keys('<Down>', '<Down>')
+    eq(child.fn.complete_info({ 'selected' }).selected, 1)
+    child.type_keys(key)
+    eq(child.api.nvim_buf_get_lines(0, 1, -1, false), { items[2].word })
+    eq(child.fn.pumvisible(), 0)
+  end
+end
+
+T['Enter starts a new line when the menu has no selection'] = function()
+  open_completion()
+  child.type_keys('<CR>')
+  eq(child.api.nvim_buf_get_lines(0, 1, -1, false), { 'alph', '' })
+end
+
+T['Enter still splits paired brackets'] = function()
+  child.type_keys('i(', '<CR>')
+  eq(child.api.nvim_buf_get_lines(0, 0, -1, false), { '(', '', ')' })
+end
+
+T['Tab still indents and jumps between snippet fields without a menu'] = function()
+  child.type_keys('i', '<Tab>')
+  eq(child.api.nvim_get_current_line(), '\t')
+  child.lua([[vim.snippet.expand('$1 + $2')]])
+  eq(child.api.nvim_win_get_cursor(0), { 1, 1 })
+  child.type_keys('<Tab>')
+  eq(child.api.nvim_win_get_cursor(0), { 1, 4 })
+end
+
 T['cmdline Ctrl-N and Ctrl-P select from the auto-opened menu'] = function()
   child.type_keys(':', 'ech')
   eq(child.lua_get([[vim.fn.wildmenumode()]]), 1)
