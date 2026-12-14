@@ -1,169 +1,151 @@
--- Worktree workspaces: each git worktree owns a saved editing
--- state — buffers, windows, tabs (a Workspace, see CONTEXT.md). Switching
--- saves the current workspace via :mksession and restores the target's;
--- first visit opens the file picker.
---
--- Integrations follow switches through User autocmds, all with `data`:
---   WorkspaceSave  { root }      before a session is written; drop anything
---                                a session cannot restore
---   WorkspaceLeave { from, to }  before leaving; `from` may no longer exist
---   WorkspaceEnter { from, to }  after the target's session or first visit
-local M = {}
-
+-- Generated from fnl/config/worktrees.fnl by make fennel. Edit the Fennel source.
+local api = vim.api
+local escape = vim.fn.fnameescape
 local function emit(event, data)
-  vim.api.nvim_exec_autocmds('User', { pattern = event, data = data, modeline = false })
+  return api.nvim_exec_autocmds("User", {pattern = event, data = data, modeline = false})
 end
-
----Return the directory represented by a named buffer, or the cwd for a nameless buffer.
----@param buf? integer Buffer handle. Defaults to the current buffer.
----@return string directory
-function M.buffer_dir(buf)
-  buf = buf or 0
-  local name = vim.api.nvim_buf_get_name(buf)
-  if name == '' then return assert(vim.uv.cwd()) end
-  if vim.bo[buf].filetype == 'directory' then
-    return vim.fs.normalize(name, { plain = true })
-  end
-  return vim.fs.dirname(name)
-end
-
----Return the workspace root for pickers relative to the focused buffer.
----@return string root Git root, browsed directory, or process cwd.
-function M.workspace_root()
-  local dir = M.buffer_dir()
-  return vim.fs.root(dir, '.git') or (vim.bo.filetype == 'directory' and dir or assert(vim.uv.cwd()))
-end
-
----Use the window cwd for workspace operations while browsing a directory.
----The directory buffer has its own cwd for file navigation.
----@return string cwd
-function M.workspace_cwd()
-  return vim.bo.filetype == 'directory' and vim.fn.getcwd(0) or assert(vim.uv.cwd())
-end
-
----Return the workspace root that a switch will save and leave.
----@return string root Git root containing the workspace cwd, or the cwd itself.
-function M.current_root()
-  local cwd = M.workspace_cwd()
-  return vim.fs.root(cwd, '.git') or cwd
-end
-
----Normalize paths and resolve symlinks so a worktree has one workspace identity.
----@param path string
----@return string path Normalized path when it cannot be resolved on disk.
-function M.canonical(path)
-  local normalized = vim.fs.normalize(path)
-  return vim.uv.fs_realpath(normalized) or normalized
-end
-
----Return the path for a workspace's session, creating its state directory as needed.
----@param root string Worktree directory.
----@return string path Session file path, including for a first visit.
-function M.session_file(root)
-  local dir = vim.fn.stdpath('state') .. '/worktrees'
-  vim.fn.mkdir(dir, 'p')
-  return dir .. '/' .. M.canonical(root):gsub('[/\\:]', '%%') .. '.vim'
-end
-
----Save the current layout for its workspace, after `WorkspaceSave` lets integrations drop what a session cannot restore.
----@param root string Root of the workspace being saved.
-function M.save_session(root)
-  emit('WorkspaceSave', { root = M.canonical(root) })
-  vim.cmd('mksession! ' .. vim.fn.fnameescape(M.session_file(root)))
-end
-
----Move a saved session and update its file paths after a worktree has moved.
----@param old string Previous workspace root.
----@param new string New workspace root.
----@return true? moved True if the session moved or there was nothing to move.
----@return string? err
-function M.move_session(old, new)
-  local source, target = M.session_file(old), M.session_file(new)
-  if source == target or vim.fn.filereadable(source) == 0 then return true end
-  local content = table.concat(vim.fn.readfile(source), '\n')
-  local pairs_to_replace = {
-    { vim.fn.fnameescape(old), vim.fn.fnameescape(new) },
-    { old, new },
-    { vim.fn.fnameescape(vim.fn.fnamemodify(old, ':~')), vim.fn.fnameescape(vim.fn.fnamemodify(new, ':~')) },
-  }
-  for _, pair in ipairs(pairs_to_replace) do
-    content = content:gsub(pair[1]:gsub('(%W)', '%%%1'), function() return pair[2] end)
-  end
-  if vim.fn.writefile(vim.split(content, '\n', { plain = true }), target) ~= 0 then
-    return nil, 'cannot relocate workspace session'
-  end
-  vim.fn.delete(source)
-  return true
-end
-
----Delete the saved session for a workspace.
----@param root string Workspace root.
-function M.delete_session(root)
-  vim.fn.delete(M.session_file(root))
-end
-
----Find the listed buffers that would block a workspace switch.
----@return integer[] buffers Handles of listed, modified buffers.
-function M.modified_buffers()
-  return vim.tbl_filter(function(buf)
-    return vim.bo[buf].buflisted and vim.bo[buf].modified
-  end, vim.api.nvim_list_bufs())
-end
-
----Run after entering a workspace that has no saved session.
----The default action opens the file picker at the new root.
-function M.on_first_visit()
-  require('config.pickers').files()
-end
-
-local function blocked()
-  if #M.modified_buffers() == 0 then return false end
-  vim.notify('unsaved buffers — write or discard them before switching worktrees', vim.log.levels.ERROR)
-  return true
-end
-
--- Leave `from` with `leave`, then restore the target's session, or run
--- `first_visit` when it has none.
-local function enter(from, target, leave, first_visit)
-  local data = { from = from, to = target }
-  emit('WorkspaceLeave', data)
-  leave()
-  vim.cmd('silent! %bdelete')
-  vim.cmd.cd(vim.fn.fnameescape(target)) -- feeds zoxide, refreshes branch
-
-  local session = M.session_file(target)
-  if vim.fn.filereadable(session) == 1 then
-    vim.cmd('silent! source ' .. vim.fn.fnameescape(session))
+local function buffer_dir(handle)
+  local buf = (handle or 0)
+  local name = api.nvim_buf_get_name(buf)
+  if (name == "") then
+    return assert(vim.uv.cwd())
+  elseif (vim.bo[buf].filetype == "directory") then
+    return vim.fs.normalize(name, {plain = true})
   else
-    (first_visit or M.on_first_visit)()
+    return vim.fs.dirname(name)
   end
-  emit('WorkspaceEnter', data)
 end
-
----Save the current workspace and restore the target workspace, or open the file picker on its first visit.
----@param target string Existing worktree directory.
----@param first_visit? fun() Runs instead of `on_first_visit` when the target has no saved session.
----@return boolean switched True if entered or already current, false if unsaved buffers blocked the switch.
-function M.switch(target, first_visit)
-  target = M.canonical(target)
-  local current = M.canonical(M.current_root())
-  if target == current then
+local function workspace_root()
+  local dir = buffer_dir()
+  return (vim.fs.root(dir, ".git") or ((vim.bo.filetype == "directory") and dir) or assert(vim.uv.cwd()))
+end
+local function workspace_cwd()
+  if (vim.bo.filetype == "directory") then
+    return vim.fn.getcwd(0)
+  else
+    return assert(vim.uv.cwd())
+  end
+end
+local function current_root()
+  local cwd = workspace_cwd()
+  return (vim.fs.root(cwd, ".git") or cwd)
+end
+local function canonical(path)
+  local normalized = vim.fs.normalize(path)
+  return (vim.uv.fs_realpath(normalized) or normalized)
+end
+local function session_file(root)
+  local dir = (vim.fn.stdpath("state") .. "/worktrees")
+  vim.fn.mkdir(dir, "p")
+  return (dir .. "/" .. string.gsub(canonical(root), "[/\\:]", "%%") .. ".vim")
+end
+local function save_session(root)
+  emit("WorkspaceSave", {root = canonical(root)})
+  vim.cmd(("mksession! " .. escape(session_file(root))))
+  return nil
+end
+local function delete_session(root)
+  vim.fn.delete(session_file(root))
+  return nil
+end
+local function home_path(path)
+  return escape(vim.fn.fnamemodify(path, ":~"))
+end
+local function relocate_paths(content, old, new)
+  local paths = {{escape(old), escape(new)}, {old, new}, {home_path(old), home_path(new)}}
+  local function rewrite(text, index)
+    local case_3_ = paths[index]
+    if ((_G.type(case_3_) == "table") and (nil ~= case_3_[1]) and (nil ~= case_3_[2])) then
+      local before = case_3_[1]
+      local after = case_3_[2]
+      local parts = vim.split(text, before, {plain = true})
+      local function _4_(_241)
+        return rewrite(_241, (index + 1))
+      end
+      return table.concat(vim.tbl_map(_4_, parts), after)
+    else
+      local _ = case_3_
+      return text
+    end
+  end
+  return rewrite(content, 1)
+end
+local function move_session(old, new)
+  local source = session_file(old)
+  local target = session_file(new)
+  if ((source == target) or (0 == vim.fn.filereadable(source))) then
+    return true
+  else
+    local content = table.concat(vim.fn.readfile(source), "\n")
+    local lines = vim.split(relocate_paths(content, old, new), "\n", {plain = true})
+    local case_6_, case_7_ = pcall(vim.fn.writefile, lines, target)
+    if ((case_6_ == true) and (case_7_ == 0)) then
+      vim.fn.delete(source)
+      return true
+    else
+      local _ = case_6_
+      return nil, "cannot relocate workspace session"
+    end
+  end
+end
+local function modified_buffers()
+  local tbl_26_ = {}
+  local i_27_ = 0
+  for _, buf in ipairs(api.nvim_list_bufs()) do
+    local val_28_
+    do
+      local opts = vim.bo[buf]
+      if (opts.buflisted and opts.modified) then
+        val_28_ = buf
+      else
+        val_28_ = nil
+      end
+    end
+    if (nil ~= val_28_) then
+      i_27_ = (i_27_ + 1)
+      tbl_26_[i_27_] = val_28_
+    else
+    end
+  end
+  return tbl_26_
+end
+local function first_visit()
+  return require("config.pickers").files()
+end
+local workspaces = {buffer_dir = buffer_dir, workspace_root = workspace_root, workspace_cwd = workspace_cwd, current_root = current_root, canonical = canonical, session_file = session_file, save_session = save_session, move_session = move_session, delete_session = delete_session, modified_buffers = modified_buffers, on_first_visit = first_visit}
+local function refuse(message)
+  vim.notify(message, vim.log.levels.ERROR)
+  return false
+end
+local function enter(from, target, leave, visit)
+  if (#modified_buffers() > 0) then
+    return refuse("unsaved buffers \226\128\148 write or discard them before switching worktrees")
+  elseif (1 ~= vim.fn.isdirectory(target)) then
+    return refuse(("worktree directory is unavailable at " .. target))
+  else
+    local data = {from = from, to = target}
+    emit("WorkspaceLeave", data)
+    leave(from)
+    vim.cmd("silent! %bdelete")
+    vim.cmd.cd(escape(target))
+    local session = session_file(target)
+    if (1 == vim.fn.filereadable(session)) then
+      vim.cmd(("silent! source " .. escape(session)))
+    else
+      do end (visit or workspaces.on_first_visit)()
+    end
+    emit("WorkspaceEnter", data)
     return true
   end
-  if blocked() then return false end
-  enter(current, target, function() M.save_session(current) end, first_visit)
-  return true
 end
-
----Enter another workspace after the current worktree was removed.
----The removed workspace's layout is discarded instead of saved.
----@param gone string Root of the removed workspace.
----@param target string Existing worktree directory.
----@return boolean entered False if unsaved buffers blocked leaving.
-function M.evacuate(gone, target)
-  if blocked() then return false end
-  enter(M.canonical(gone), M.canonical(target), function() M.delete_session(gone) end)
-  return true
+local function switch(target, visit)
+  local from = canonical(current_root())
+  local to = canonical(target)
+  return ((from == to) or enter(from, to, save_session, visit))
 end
-
-return M
+local function evacuate(gone, target)
+  return enter(canonical(gone), canonical(target), delete_session, nil)
+end
+workspaces["switch"] = switch
+workspaces["evacuate"] = evacuate
+return workspaces

@@ -146,6 +146,32 @@ T['session_file']['relocation rewrites escaped paths and preserves a session mov
   eq(vim.fn.filereadable(target), 0)
 end
 
+T['session_file']['relocation rewrites each occurrence only once when the old path is a prefix'] = function()
+  local old = vim.fn.tempname() .. '/repo'
+  local new = old .. '-renamed'
+  local source, target = wt.session_file(old), wt.session_file(new)
+  eq(vim.fn.writefile({ 'cd ' .. old, 'edit ' .. old .. '/file.txt' }, source), 0)
+  eq(wt.move_session(old, new), true)
+  local lines = vim.fn.readfile(target)
+  wt.delete_session(new)
+  eq(lines, { 'cd ' .. new, 'edit ' .. new .. '/file.txt' })
+end
+
+T['session_file']['a failed relocation keeps the source session available'] = function()
+  local old, new = vim.fn.tempname(), vim.fn.tempname()
+  local source, target = wt.session_file(old), wt.session_file(new)
+  eq(vim.fn.writefile({ 'saved layout' }, source), 0)
+  -- A directory at the destination prevents writefile from replacing it.
+  eq(vim.fn.mkdir(target), 1)
+  local moved, err = wt.move_session(old, new)
+  local lines = vim.fn.readfile(source)
+  wt.delete_session(old)
+  vim.fn.delete(target, 'd')
+  eq(moved, nil)
+  eq(err, 'cannot relocate workspace session')
+  eq(lines, { 'saved layout' })
+end
+
 T['in a live instance'] = MiniTest.new_set({
   hooks = {
     pre_case = function()
@@ -388,6 +414,49 @@ local function setup_wt_command()
     _G.repo = vim.uv.cwd()
     require('config.worktrees').on_first_visit = function() _G.first_visit = vim.uv.cwd() end
   ]])
+end
+
+T['in a live instance']['Worktrunk setup preserves command attributes and bare picker shortcuts'] = function()
+  eq(child.lua([[
+    local calls = 0
+    require('config.pickers').worktrees = function() calls = calls + 1 end
+    local commands = require('config.worktrunk_command')
+    commands.setup()
+    commands.setup()
+    local registered = vim.api.nvim_get_commands({})
+    for name, nargs in pairs({ Worktrees = '0', Wt = '*', WtCreate = '+', WtRemove = '*' }) do
+      local cmd = assert(registered[name])
+      assert(cmd.nargs == nargs and cmd.bang == (name == 'WtRemove'), name)
+      assert(cmd.desc and cmd.desc ~= '', name)
+    end
+    vim.cmd.Worktrees()
+    vim.cmd.Wt()
+    vim.cmd('Wt switch')
+    return calls
+  ]]), 3)
+end
+
+T['in a live instance']['a failed launch releases the switch and cleans up its output file'] = function()
+  setup_repo_with_fake_wt('', 0)
+  eq(child.lua([[
+    vim.cmd.cd(_G.repo)
+    local jobstart, notify = vim.fn.jobstart, vim.notify
+    local notices, files = {}, {}
+    vim.notify = function(msg) table.insert(notices, msg) end
+    vim.fn.jobstart = function(argv)
+      assert(argv[1] == 'sh' and argv[4] == 'wt' and vim.fn.filereadable(argv[5]) == 0)
+      table.insert(files, argv[5])
+      vim.fn.writefile({ 'partial output' }, argv[5])
+      return -1
+    end
+    local win = vim.api.nvim_get_current_win()
+    vim.cmd('Wt switch feat')
+    vim.cmd('WtCreate topic')
+    vim.fn.jobstart, vim.notify = jobstart, notify
+    assert(#files == 2 and files[1] ~= files[2])
+    return { vim.api.nvim_get_current_win() == win, vim.fn.filereadable(files[1]),
+      vim.fn.filereadable(files[2]), notices }
+  ]]), { true, 0, 0, { 'Worktrunk: cannot start wt', 'Worktrunk: cannot start wt' } })
 end
 
 T['in a live instance']['Worktrunk commands complete subcommands, flags, branches, and bases'] = function()
@@ -827,7 +896,52 @@ T['in a live instance']['switching round-trips workspaces'] = function()
   eq(result.back_in_feat, 'b.txt')
 end
 
-T['in a live instance']['switching announces save, leave, and enter in order'] = function()
+T['in a live instance']['an unavailable destination leaves buffers, sessions and hooks untouched'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local workspaces = require('config.worktrees')
+    local missing = _G.repo .. '/missing'
+    vim.cmd.edit(_G.repo .. '/a.txt')
+    vim.cmd.vsplit()
+    local buf, windows = vim.api.nvim_get_current_buf(), vim.api.nvim_list_wins()
+    local seen, errors = {}, {}
+    vim.api.nvim_create_autocmd('User', {
+      pattern = { 'WorkspaceLeave', 'WorkspaceSave', 'WorkspaceEnter' },
+      callback = function(ev) table.insert(seen, ev.match) end,
+    })
+    local notify = vim.notify
+    vim.notify = function(msg, level)
+      if level == vim.log.levels.ERROR and msg:find(missing, 1, true) then table.insert(errors, msg) end
+    end
+    local switched = workspaces.switch(missing)
+    local saved = workspaces.session_file(_G.repo)
+    local written = vim.fn.filereadable(saved)
+    vim.fn.writefile({ 'keep this session' }, saved)
+    local evacuated = workspaces.evacuate(_G.repo, missing)
+    vim.notify = notify
+    local contents = vim.fn.readfile(saved)
+    workspaces.delete_session(_G.repo)
+    return { switched, evacuated, written, contents, seen, #errors, vim.uv.cwd() == _G.repo,
+      vim.api.nvim_get_current_buf() == buf, vim.deep_equal(windows, vim.api.nvim_list_wins()) }
+  ]]), { false, false, 0, { 'keep this session' }, {}, 2, true, true, true })
+end
+
+T['in a live instance']['the current workspace is a no-op even with an unsaved buffer'] = function()
+  setup_wt_command()
+  eq(child.lua([[
+    local workspaces = require('config.worktrees')
+    local seen = {}
+    vim.api.nvim_create_autocmd('User', {
+      pattern = { 'WorkspaceLeave', 'WorkspaceSave', 'WorkspaceEnter' },
+      callback = function(ev) table.insert(seen, ev.match) end,
+    })
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unsaved' })
+    local ok = workspaces.switch(_G.repo .. '/.')
+    return { ok, seen, vim.bo.modified, vim.api.nvim_get_current_line(), _G.first_visit == nil }
+  ]]), { true, {}, true, 'unsaved', true })
+end
+
+T['in a live instance']['switching announces leave, save, and enter in order'] = function()
   setup_wt_command()
   eq(child.lua([[
     local worktrees = require('config.worktrees')
