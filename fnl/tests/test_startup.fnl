@@ -57,11 +57,12 @@
   (child.start ["--cmd" (.. "cd " (vim.fn.fnameescape cwd)) "-u" init])
   (eq (child.lua_func #(vim.uv.cwd)) (vim.uv.fs_realpath cwd))
   (eq child.g.colors_name :redshift-midnight)
-  (each [_ name (ipairs [:config.pickers :config.worktree_picker :config.picker_ui :config.project])]
+  (each [_ name (ipairs [:config.go :config.pickers :config.worktree_picker :config.picker_ui :config.project])]
     (eq (child.lua_func (fn [module] (not (. package.loaded module))) name) true name))
   (eq (child.fn.exists ":TermBackgroundToggle") 2)
   (eq (child.lua_func #(vim.treesitter.language.add :go)) true)
   (child.cmd "setfiletype go")
+  (eq (child.lua_func #(not= nil (. package.loaded :config.go))) true)
   (eq (child.fn.exists ":GoAlternate") 2)
   (eq (child.lua_func #(. (vim.fn.maparg " t" :n false true) :buffer)) 1))
 

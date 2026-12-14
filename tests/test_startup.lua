@@ -85,7 +85,7 @@ local function _13_()
   end
   eq(child.lua_func(_14_), vim.uv.fs_realpath(cwd))
   eq(child.g.colors_name, "redshift-midnight")
-  for _, name in ipairs({"config.pickers", "config.worktree_picker", "config.picker_ui", "config.project"}) do
+  for _, name in ipairs({"config.go", "config.pickers", "config.worktree_picker", "config.picker_ui", "config.project"}) do
     local function _15_(module)
       return not package.loaded[module]
     end
@@ -97,11 +97,15 @@ local function _13_()
   end
   eq(child.lua_func(_16_), true)
   child.cmd("setfiletype go")
-  eq(child.fn.exists(":GoAlternate"), 2)
   local function _17_()
+    return (nil ~= package.loaded["config.go"])
+  end
+  eq(child.lua_func(_17_), true)
+  eq(child.fn.exists(":GoAlternate"), 2)
+  local function _18_()
     return vim.fn.maparg(" t", "n", false, true).buffer
   end
-  eq(child.lua_func(_17_), 1)
+  eq(child.lua_func(_18_), 1)
   return nil
 end
 T["an absolute -u finds the checkout, plugins, parsers and after files from another directory"] = _13_

@@ -12,7 +12,7 @@
 (local T (test.new_set {:hooks {:pre_case restart :post_once child.stop}}))
 
 (deftest T "source and test names differ only by a final _test suffix"
-  (local alternate (. (require :config.languages.go) :alternate_path))
+  (local alternate (. (require :config.go) :alternate_path))
   (eq (alternate "/a_test/one.go") "/a_test/one_test.go")
   (eq (alternate "/a_test/one_test.go") "/a_test/one.go")
   (eq (alternate "one_test_linux.go") "one_test_linux_test.go")
@@ -162,5 +162,21 @@
 
 (deftest T "save runs imports before formatting and the toggle affects only its own buffer"
   (eq (child.lua_func save-order) [:imports :edit :format :imports :edit :format]))
+
+(deftest T "the Go ftplugin works without the LSP configuration"
+  (child.restart ["-u" "NONE" "-n"])
+  (child.lua_func
+    (fn []
+      (vim.opt.runtimepath:prepend (vim.fn.getcwd))
+      (vim.opt.runtimepath:append (vim.fs.joinpath (vim.fn.getcwd) :after))
+      (vim.cmd "filetype plugin on")
+      (set vim.bo.filetype :go)
+      (assert (= 2 (vim.fn.exists ":GoAlternate")))
+      (vim.api.nvim_exec_autocmds :BufWritePre {:buffer 0})
+      (vim.cmd.GoFormatOnSaveToggle)
+      (set vim.bo.filetype :gomod)
+      (assert (= 0 (vim.fn.exists ":GoFormatOnSaveToggle")))
+      (assert (= 0 (vim.fn.exists ":GoAlternate")))
+      (assert (not (or (. package.loaded :config.lsp) (. package.loaded :config.languages.go)))))))
 
 T

@@ -11,7 +11,7 @@ local function restart()
 end
 local T = test.new_set({hooks = {pre_case = restart, post_once = child.stop}})
 local function _2_()
-  local alternate = require("config.languages.go").alternate_path
+  local alternate = require("config.go").alternate_path
   eq(alternate("/a_test/one.go"), "/a_test/one_test.go")
   eq(alternate("/a_test/one_test.go"), "/a_test/one.go")
   eq(alternate("one_test_linux.go"), "one_test_linux_test.go")
@@ -190,4 +190,23 @@ local function _17_()
   return nil
 end
 T["save runs imports before formatting and the toggle affects only its own buffer"] = _17_
+local function _18_()
+  child.restart({"-u", "NONE", "-n"})
+  local function _19_()
+    vim.opt.runtimepath:prepend(vim.fn.getcwd())
+    vim.opt.runtimepath:append(vim.fs.joinpath(vim.fn.getcwd(), "after"))
+    vim.cmd("filetype plugin on")
+    vim.bo.filetype = "go"
+    assert((2 == vim.fn.exists(":GoAlternate")))
+    vim.api.nvim_exec_autocmds("BufWritePre", {buffer = 0})
+    vim.cmd.GoFormatOnSaveToggle()
+    vim.bo.filetype = "gomod"
+    assert((0 == vim.fn.exists(":GoFormatOnSaveToggle")))
+    assert((0 == vim.fn.exists(":GoAlternate")))
+    return assert(not (package.loaded["config.lsp"] or package.loaded["config.languages.go"]))
+  end
+  child.lua_func(_19_)
+  return nil
+end
+T["the Go ftplugin works without the LSP configuration"] = _18_
 return T

@@ -40,7 +40,7 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async 
 	themes/redshift/zed themes/redshift/sublime \
 	redshift_highlights modus_highlights breadcrumbs statusline/style statusline/layout statusline \
 	float windows terminal termbg document_highlight processes zoxide zoom claude git github \
-	languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
+	go languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
 	worktrunk worktrunk_command worktrees worktree_picker project explorer permalink picker_ui pickers commands \
 	annotate/path annotate/prompt annotate/log annotate/cache annotate/stream annotate/documents annotate/context \
 	annotate/render annotate/ranges annotate/process annotate \

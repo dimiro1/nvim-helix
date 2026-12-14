@@ -39,6 +39,16 @@
 (assert (and (= 0 (vim.fn.exists "#config.lsp.java")) (not (next lsp.servers))))
 (assert (and (not (vim.lsp.is_enabled :jdtls)) (vim.lsp.is_enabled :unrelated)))
 
+;; Selecting gopls must leave the buffer tools unloaded until a caller uses them.
+(lsp.setup {:languages [:go]})
+(local go (require :config.languages.go))
+(assert (and (vim.lsp.is_enabled :gopls) (= lsp.go_format go.format)))
+(assert (not (. package.loaded :config.go)))
+(assert (= "main_test.go" (go.alternate_path "main.go")))
+(assert (= 0 (vim.fn.exists ":GoAlternate")))
+(lsp.setup {:languages []})
+(assert (and (not lsp.go_format) (not (vim.lsp.is_enabled :gopls))))
+
 ;; An existing client should see changed settings without another LspAttach.
 (local client {:id 42 :attached_buffers {buf true} :supports_method (fn [] true)})
 (local get-clients vim.lsp.get_clients)
