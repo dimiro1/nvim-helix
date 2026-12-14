@@ -159,14 +159,17 @@ Claude in the other workspace and interrupts a reply in progress.
 ==============================================================================
 6. Review a pull request                                      *config-review*
 
-You need Worktrunk and a signed-in GitHub CLI. Save your edits first.
+For a new review, install Worktrunk and sign in to the GitHub CLI.
+Save your edits first.
 To try this on your own repository, substitute a real PR number for 123.
 
                                                                   *:ReviewPR*
 :ReviewPR 123 opens the PR in a separate worktree. The changed-file picker
 opens on your first visit. The changes look uncommitted so you can inspect
 them with Space g, ]g and Space G. Your original branch stays where it was.
-Reopening a saved review shows the version you last reviewed.
+Run the same command to reopen an existing checkout offline at the
+version you last reviewed. Git checks the repository and branch.
+Worktrunk is needed to create, relocate or remove a review checkout.
 
 
                                                                 *:ReviewOpen*
@@ -175,7 +178,8 @@ read the discussion or leave a comment.
 
 
                                                              *:ReviewRefresh*
-:ReviewRefresh fetches the latest version of the PR in place. Save first.
+:ReviewRefresh fetches the latest version of the PR in place using Git
+and the GitHub CLI. Save first.
 If a local file would be overwritten, move your edits somewhere safe
 before trying again. Check the new changes with Space g.
 

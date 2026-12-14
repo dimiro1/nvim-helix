@@ -224,8 +224,8 @@ it. Earlier conversations aren't lost; switching back brings them back. A
 reply Claude is in the middle of writing is cut off, so let it finish before
 you switch.
 
-Worktrunk (`wt`, version 0.83 or newer) is required for worktrees and
-PR review workspaces. Each picker row shows uncommitted line counts and commits
+Worktrunk (`wt`, version 0.83 or newer) powers the worktree picker and
+manages review checkouts. Each picker row shows uncommitted line counts and commits
 against the default branch, such as `+12 -3 uncommitted` and `2 ahead of main`.
 
 `:Wt` opens the same picker. Type a Worktrunk subcommand to run it from
@@ -269,6 +269,11 @@ unsaved.
 With GitHub CLI (`gh`) installed and authenticated, use `:ReviewPR 123` to
 review PR #123 in a separate worktree. The first visit opens the changed-file
 picker (`Space g`). See `:help config-review` for the whole workflow.
+
+Run `:ReviewPR 123` again to reopen an existing checkout at its saved
+snapshot, even offline. Git verifies the repository and branch. Worktrunk
+is needed to create, relocate or remove a checkout. Refreshing a review
+in place needs Git and an authenticated GitHub CLI.
 
 ```vim
 :ReviewPR 123

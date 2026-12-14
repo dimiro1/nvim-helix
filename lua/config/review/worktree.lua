@@ -1,18 +1,13 @@
 -- Generated from fnl/config/review/worktree.fnl by make fennel. Edit the Fennel source.
 local workspaces = require("config.worktrees")
-local worktrunk = require("config.worktrunk")
 local git = require("config.git")
-local _local_1_ = require("config.review.git")
-local fetch_snapshot = _local_1_.fetch_snapshot
-local release = _local_1_.release
-local github = require("config.review.github")
-local _local_2_ = require("config.review.state")
-local check = _local_2_.check
-local save = _local_2_.save
-local directory = _local_2_.directory
-local unchanged = _local_2_.unchanged
-local check_worktree = _local_2_.check_worktree
-local at_root = _local_2_.at_root
+local _local_1_ = require("config.review.state")
+local check = _local_1_.check
+local save = _local_1_.save
+local directory = _local_1_.directory
+local unchanged = _local_1_.unchanged
+local check_worktree = _local_1_.check_worktree
+local at_root = _local_1_.at_root
 local function branch_name(number, existing)
   local taken
   do
@@ -35,6 +30,12 @@ local function branch_name(number, existing)
   end
   return name
 end
+local function checked_worktrunk(root)
+  local wt = require("config.worktrunk")
+  check(wt.check(root))
+  unchanged(root)
+  return wt
+end
 local function free_branch(root, number)
   local out = git.run(root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
   return branch_name(number, vim.split(out, "\n", {trimempty = true}))
@@ -42,6 +43,7 @@ end
 local function relocate_legacy(data, root, review)
   local legacy = (directory(data.common_dir) .. "/worktrees/pr-" .. review.number)
   if ((review.path == legacy) and (workspaces.canonical(review.path) ~= root)) then
+    local worktrunk = checked_worktrunk(root)
     if not review.branch then
       local branch = free_branch(root, review.number)
       git.run(review.path, "-c", "core.hooksPath=/dev/null", "switch", "--create", branch)
@@ -72,6 +74,10 @@ local function relocate_legacy(data, root, review)
   end
 end
 local function create(data, root, number)
+  local worktrunk = checked_worktrunk(root)
+  local github = require("config.review.github")
+  local _local_8_ = require("config.review.git")
+  local fetch_snapshot = _local_8_.fetch_snapshot
   local snapshot = github.snapshot(data, root, number)
   local base = vim.async.await(fetch_snapshot(root, snapshot))
   unchanged(root)
@@ -150,6 +156,9 @@ local function done(data, root)
     target = t_17_
   end
   check((target and (1 == vim.fn.isdirectory(target))), "original review workspace is unavailable")
+  local worktrunk = checked_worktrunk(root)
+  local _local_20_ = require("config.review.git")
+  local release = _local_20_.release
   check_worktree(data, current)
   check(workspaces.switch(target), "could not return to original workspace")
   check(worktrunk.remove(target, {"--force", "--force-delete", "--delete-branch", "--no-hooks", "--yes", current.path}))

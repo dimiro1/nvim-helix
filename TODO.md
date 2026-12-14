@@ -49,8 +49,11 @@ using the configuration. Check an item off after its behavior and tests agree.
       in `nvim --clean` with only their declared dependencies.
     - [x] Load picker actions on demand. Check that buffer and LSP pickers
       work without workspace sessions or a worktree menu.
-    - [ ] Review the dependencies between GitHub operations, worktree setup
-      and session handling in [PR reviews](fnl/config/review.fnl).
+    - [x] Separate [stack navigation](fnl/config/review/stack.fnl), GitHub
+      requests and checkout management. Reopen prepared PR reviews locally
+      and require Worktrunk only to create, relocate or remove a checkout.
+    - [ ] Review [global mappings](fnl/config/keymap_specs.fnl) and
+      feature-owned keys for discoverability and independent setup.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

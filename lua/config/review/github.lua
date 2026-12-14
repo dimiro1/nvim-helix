@@ -1,69 +1,7 @@
 -- Generated from fnl/config/review/github.fnl by make fennel. Edit the Fennel source.
 local github = require("config.github")
-local _local_1_ = require("config.review.state")
-local check = _local_1_.check
-local current = _local_1_.current
-local check_worktree = _local_1_.check_worktree
-local stack_query = "query($id: ID!, $after: String) {\n  node(id: $id) {\n    ... on PullRequestStack {\n      number size\n      entries(first: 100, after: $after) {\n        nodes { position pullRequest { number state } }\n        pageInfo { hasNextPage endCursor }\n      }\n    }\n  }\n}"
-local function positive_integer_3f(n)
-  return (("number" == type(n)) and (n > 0) and (0 == (n % 1)))
-end
-local function order_entries(nodes, size)
-  check((((size == 0) or positive_integer_3f(size)) and (type(nodes) == "table") and (#nodes == size)), "incomplete stack response")
-  local ordered = {}
-  local numbers = {}
-  for _, _2_ in ipairs(nodes) do
-    local position = _2_.position
-    local pr = _2_.pullRequest
-    check((positive_integer_3f(position) and (position <= size) and not ordered[position]), "invalid or duplicate stack position")
-    check(((type(pr) == "table") and positive_integer_3f(pr.number) and not numbers[pr.number]), "missing or duplicate PR in stack")
-    check(((pr.state == "OPEN") or (pr.state == "CLOSED") or (pr.state == "MERGED")), "invalid PR state")
-    ordered[position] = {number = pr.number, state = pr.state}
-    numbers[pr.number] = true
-  end
-  return ordered
-end
-local function position_of(entries, number)
-  local pos = nil
-  for i, pr in ipairs(entries) do
-    pos = (pos or ((pr.number == number) and i))
-  end
-  return pos
-end
-local function find_open(entries, start, step)
-  local i = start
-  while (entries[i] and ("OPEN" ~= entries[i].state)) do
-    i = (i + step)
-  end
-  local t_3_ = entries
-  if (nil ~= t_3_) then
-    t_3_ = t_3_[i]
-  else
-  end
-  if (nil ~= t_3_) then
-    t_3_ = t_3_.number
-  else
-  end
-  return t_3_
-end
-local function starting_pr(entries, requested, saved)
-  local wanted = (requested or saved)
-  local start
-  if wanted then
-    start = check(position_of(entries, wanted), ("PR #" .. wanted .. " does not belong to this stack; choose a starting PR"))
-  else
-    start = 1
-  end
-  if requested then
-    check(("OPEN" == entries[start].state), "starting PR is not open")
-  else
-  end
-  return find_open(entries, start, 1)
-end
-local function adjacent_pr(entries, number, step)
-  local pos = check(position_of(entries, number), "current PR no longer belongs to this stack; choose a starting PR")
-  return find_open(entries, (pos + step), step)
-end
+local check = require("config.review.check")
+local stack_info = require("config.review.stack")
 local function repository(data, root)
   if not data.github then
     data.github = github.repository(root)
@@ -72,15 +10,15 @@ local function repository(data, root)
   return data.github
 end
 local function stack_page(repo, root, info, cursor)
-  local page = github.graphql(repo, root, stack_query, {id = info.node_id, after = cursor})
+  local page = github.graphql(repo, root, stack_info.query, {id = info.node_id, after = cursor})
   local value
   do
-    local t_9_ = page
-    if (nil ~= t_9_) then
-      t_9_ = t_9_.node
+    local t_2_ = page
+    if (nil ~= t_2_) then
+      t_2_ = t_2_.node
     else
     end
-    value = t_9_
+    value = t_2_
   end
   check(((type(value) == "table") and (value.number == info.number) and (type(value.entries) == "table")), "invalid stack entries response")
   return value
@@ -110,7 +48,7 @@ local function stack(data, root, number)
     else
     end
   end
-  return order_entries(nodes, size)
+  return stack_info.order_entries(nodes, size)
 end
 local function sha_3f(value)
   return ((type(value) == "string") and ((#value == 40) or (#value == 64)) and value:match("^%x+$"))
@@ -124,35 +62,9 @@ local function matches(a, b)
   return ((a.head_sha == b.head_sha) and (a.base_sha == b.base_sha))
 end
 local function approve(data, root, review)
-  check_worktree(data, review)
   check(matches(review, snapshot(data, root, review.number)), string.format("The head or base of PR #%d changed. Run :ReviewRefresh and review the changes before approving", review.number))
   local approval = github.api(repository(data, root), ("pulls/" .. review.number .. "/reviews"), root, "--method", "POST", "-f", "event=APPROVE", "-f", ("commit_id=" .. review.head_sha))
   check(((approval.state == "APPROVED") and (approval.commit_id == review.head_sha)), "GitHub did not confirm the approval for the reviewed commit")
   return vim.notify(("Approved PR #" .. review.number), vim.log.levels.INFO)
 end
-local function open()
-  local review, data = current()
-  local repo
-  do
-    local t_12_ = data
-    if (nil ~= t_12_) then
-      t_12_ = t_12_.github
-    else
-    end
-    repo = t_12_
-  end
-  if not review then
-    return vim.notify("review: this workspace is not a PR review", vim.log.levels.ERROR)
-  elseif not (repo and ("string" == type(repo.host)) and ("string" == type(repo.name))) then
-    return vim.notify("review: GitHub repository metadata is unavailable", vim.log.levels.ERROR)
-  else
-    local url = ("https://" .. repo.host .. "/" .. repo.name .. "/pull/" .. review.number)
-    local _, err = vim.ui.open(url)
-    if err then
-      return vim.notify(("review: cannot open pull request: " .. err), vim.log.levels.ERROR)
-    else
-      return nil
-    end
-  end
-end
-return {stack_query = stack_query, positive_integer = positive_integer_3f, order_entries = order_entries, starting_pr = starting_pr, adjacent_pr = adjacent_pr, stack = stack, snapshot = snapshot, matches = matches, approve = approve, open = open}
+return {stack = stack, snapshot = snapshot, matches = matches, approve = approve}

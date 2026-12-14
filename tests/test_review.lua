@@ -807,6 +807,8 @@ end
 
 T['workflow']['Worktrunk is required before review preparation starts'] = function()
   eq(in_child([[
+    -- Git still needs to identify the repository before deciding if a new checkout is needed.
+    assert(vim.uv.fs_symlink(vim.fn.exepath('git'), H.bin .. '/git'))
     vim.env.PATH = H.bin
     local ok, err = pcall(H.command, 'ReviewPR 125')
     return { ok, err:find('Worktrunk (wt) is required', 1, true) ~= nil,

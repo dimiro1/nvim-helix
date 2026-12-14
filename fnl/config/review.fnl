@@ -1,18 +1,16 @@
 ;; Coordinate review commands and keep only one review operation active.
 (import-macros {: augroup : defcommand} :fnl.config.macros)
 (local state (require :config.review.state))
-(local github (require :config.review.github))
+(local stack (require :config.review.stack))
 (local worktree (require :config.review.worktree))
-(local refresh-files (require :config.review.refresh))
-(local worktrunk (require :config.worktrunk))
 (local check state.check)
 
 ;; Lua callers observe busy and can replace the first-visit picker.
 (local review {:busy false :on_first_visit nil
                :current state.current :remember state.remember :save_session state.save_session
-               :branch_name worktree.branch_name :stack_query github.stack_query :open github.open
-               :order_entries github.order_entries :starting_pr github.starting_pr
-               :adjacent_pr github.adjacent_pr})
+               :branch_name worktree.branch_name :stack_query stack.query
+               :order_entries stack.order_entries :starting_pr stack.starting_pr
+               :adjacent_pr stack.adjacent_pr})
 
 (fn report [err]
   "Show a review error in Neovim."
@@ -31,37 +29,39 @@
             (when err (report err))))))
   nil)
 
-(fn with-worktree [action]
-  "Check unsaved edits and Worktrunk availability before running a workspace action."
+(fn with-workspace [action]
+  "Reject unsaved edits before switching, refreshing or removing a review."
   (run (fn []
          (local root (state.root))
          (state.unchanged root)
-         (check (worktrunk.check root))
          (action (state.read root) root))))
 
 (fn review-pr [number]
   "Open an isolated workspace for the requested pull request."
-  (with-worktree (fn [data root]
-                   (worktree.enter data root number nil review.on_first_visit))))
+  (with-workspace
+    (fn [data root]
+      (worktree.enter data root number nil review.on_first_visit))))
 
 (fn review-stack [number from]
   "Open the requested stack at an explicit, saved or first open pull request."
-  (with-worktree
+  (with-workspace
     (fn [data root]
+      (local github (require :config.review.github))
       (local entries (github.stack data root number))
       (local saved (?. data :stacks (tostring number) :current_pr))
-      (local pr (github.starting_pr entries from saved))
+      (local pr (stack.starting_pr entries from saved))
       (check pr "no open PRs remain in this stack")
       (worktree.enter data root pr number review.on_first_visit))))
 
 (fn stack-step [step edge]
   "Move to an open neighbor or report that the stack boundary was reached."
-  (with-worktree
+  (with-workspace
     (fn [data root]
       (local current (state.at_root data root))
       (local number (?. current :context :stack))
       (check number "this workspace is not a stack review")
-      (local pr (github.adjacent_pr (github.stack data root number) current.number step))
+      (local github (require :config.review.github))
+      (local pr (stack.adjacent_pr (github.stack data root number) current.number step))
       (if pr (worktree.enter data root pr number review.on_first_visit)
           (vim.notify edge vim.log.levels.INFO)))))
 
@@ -73,10 +73,23 @@
   (stack-step -1 "start of review stack"))
 (fn refresh []
   "Update the current review from its remote snapshot."
-  (with-worktree refresh-files))
+  (with-workspace (require :config.review.refresh)))
 (fn done []
   "Return to the original workspace and remove the current review checkout."
-  (with-worktree worktree.done))
+  (with-workspace worktree.done))
+
+(fn open []
+  "Open the current pull request using saved repository metadata."
+  (local (current data) (state.current))
+  (local repo (?. data :github))
+  (if (not current)
+      (vim.notify "review: this workspace is not a PR review" vim.log.levels.ERROR)
+      (not (and repo (= :string (type repo.host)) (= :string (type repo.name))))
+      (vim.notify "review: GitHub repository metadata is unavailable" vim.log.levels.ERROR)
+      (let [url (.. "https://" repo.host "/" repo.name "/pull/" current.number)
+            (_ err) (vim.ui.open url)]
+        (when err
+          (vim.notify (.. "review: cannot open pull request: " err) vim.log.levels.ERROR)))))
 
 (fn approve []
   "Approve the current review without switching worktrees or requiring Worktrunk."
@@ -84,6 +97,8 @@
          (local root (state.root))
          (local data (state.read root))
          (local current (check (state.at_root data root) "this workspace is not a PR review"))
+         (state.check_worktree data current)
+         (local github (require :config.review.github))
          (github.approve data root current))))
 
 (fn arguments [limit]
@@ -94,7 +109,7 @@
                         "expected a stack number and optional PR number"))
         (let [numbers (icollect [_ word (ipairs words)]
                         (let [n (tonumber word)]
-                          (when (and (word:match "^%d+$") (github.positive_integer n)) n)))]
+                          (when (and (word:match "^%d+$") (stack.positive_integer n)) n)))]
           (if (= (length numbers) (length words)) numbers
               (values nil "review numbers must be positive integers"))))))
 
@@ -121,7 +136,7 @@
   (command :ReviewApprove approve {:desc "Approve the current review pull request without comments"})
   (command :ReviewStackNext stack-next {:desc "Save this review and open the next open PR in its stack"})
   (command :ReviewStackPrev stack-prev {:desc "Save this review and open the previous open PR in its stack"})
-  (command :ReviewOpen github.open {:desc "Open the current review pull request in the browser"})
+  (command :ReviewOpen open {:desc "Open the current review pull request in the browser"})
   (command :ReviewRefresh refresh {:desc "Fetch and refresh the current PR review snapshot"})
   (command :ReviewDone done {:desc "Return to the original workspace and remove this PR review worktree"})
   ;; Let the switch finish persisting context before updating stack progress.
@@ -135,6 +150,7 @@
   (tset :review_stack review-stack)
   (tset :stack_next stack-next)
   (tset :stack_prev stack-prev)
+  (tset :open open)
   (tset :approve approve)
   (tset :refresh refresh)
   (tset :done done))

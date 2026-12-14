@@ -45,7 +45,7 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async 
 	annotate/path annotate/prompt annotate/cache annotate/stream annotate/documents annotate/context \
 	annotate/render annotate/ranges annotate/process annotate \
 	annotate_cache annotate_stream annotate_context annotate_render \
-	review/git review/state review/github review/worktree review/refresh review
+	review/check review/stack review/git review/state review/github review/worktree review/refresh review
 FENNEL_FTPLUGINS := go
 # These sources mirror their output paths under fnl/. Install the entry point last.
 FENNEL_FILES := scripts/test_review_live tests/helpers/editor \

@@ -111,12 +111,27 @@ Each owns its buffers. A standalone command plugin would need these small
 helpers, a session provider and the adapter's Git and async dependencies.
 Managed switches also assume a POSIX shell and a writable temporary directory.
 
-[Review](../../fnl/config/review.fnl) uses Git, GitHub and Worktrunk
-adapters and stores progress per repository under `stdpath('state')`.
-The current working directory identifies the active workspace. Changing
-directories records stack progress and exiting saves the current layout.
-Extracting review would require a host to support those session operations,
-including relocation and removal, or to ship the workspace module with it.
+[Review commands](../../fnl/config/review.fnl) coordinate these operations.
+
+- [State](../../fnl/config/review/state.fnl) identifies the current review
+  from the workspace and Git common directory. Changing directories records
+  stack progress and exiting saves the layout. Reopening a prepared review
+  checks the repository and branch locally. `ReviewOpen` builds the browser
+  URL from the saved repository and PR number.
+- [Stack navigation](../../fnl/config/review/stack.fnl) validates positions
+  and chooses an open PR from ordinary tables. [GitHub requests](../../fnl/config/review/github.fnl)
+  fetch the pages and snapshots. Before approval the command verifies the
+  checkout, then the GitHub module verifies both commit IDs and pins the
+  approval to the reviewed head.
+- [Checkout management](../../fnl/config/review/worktree.fnl) verifies
+  Worktrunk before creating, relocating or removing a checkout. A failed
+  check leaves the editor in place. [Refresh](../../fnl/config/review/refresh.fnl)
+  updates the current checkout using Git and GitHub alone.
+
+A standalone review plugin would need a session provider for switching,
+saving, relocating and removing layouts. The stack and GitHub modules can
+run without a session provider. The [clean Neovim checks](../../fnl/test_picker_dependencies.fnl)
+exercise these boundaries with a simulated GitHub API.
 
 [Startup](../../fnl/init.fnl) passes the changed-file picker as
 `on_first_visit`. Without that option a fresh review follows the workspace

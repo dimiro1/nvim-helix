@@ -1,13 +1,7 @@
 -- Generated from fnl/config/review/state.fnl by make fennel. Edit the Fennel source.
 local git = require("config.git")
 local workspaces = require("config.worktrees")
-local function check(ok, message)
-  if not ok then
-    error(message, 0)
-  else
-  end
-  return ok
-end
+local check = require("config.review.check")
 local function decode(raw)
   local ok, value = pcall(vim.json.decode, raw, {luanil = {object = true, array = true}})
   check((ok and (type(value) == "table")), "invalid JSON response")
@@ -72,16 +66,16 @@ local function remember()
   local review, data = current()
   local number
   do
-    local t_4_ = review
-    if (nil ~= t_4_) then
-      t_4_ = t_4_.context
+    local t_3_ = review
+    if (nil ~= t_3_) then
+      t_3_ = t_3_.context
     else
     end
-    if (nil ~= t_4_) then
-      t_4_ = t_4_.stack
+    if (nil ~= t_3_) then
+      t_3_ = t_3_.stack
     else
     end
-    number = t_4_
+    number = t_3_
   end
   if (review and data and number) then
     data.stacks[tostring(number)] = {current_pr = review.number}

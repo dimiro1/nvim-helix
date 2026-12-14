@@ -139,31 +139,35 @@
 (set vim.ui.select select)
 (assert (and (= 3 (length menus)) (vim.endswith (. menus 1) "(current)")))
 
-;; Reopen prepared reviews without a network call or a picker module.
+;; Saved reviews and stack navigation need no GitHub client, Worktrunk or picker.
+(local check (load-feature "review/check" {}))
+(local stack (load-feature "review/stack" {:config.review.check check}))
+(assert (= 2 (stack.adjacent_pr [{:number 1 :state :OPEN} {:number 2 :state :OPEN}] 1 1)))
 (local common (directory :common))
+(var branch :review)
 (local git
   {:sync (fn [_ _ flag]
            (case flag
              "--path-format=absolute" common
-             "--abbrev-ref" :review
+             "--abbrev-ref" branch
              _ (error (.. "Unexpected Git argument " flag))))})
-(local state (load-feature "review/state" {:config.git git :config.worktrees workspaces}))
+(local state (load-feature "review/state"
+               {:config.git git :config.worktrees workspaces :config.review.check check}))
 (local data (state.read (state.root)))
 (local pr1 (directory :pr1))
 (local pr2 (directory :pr2))
+(local head (string.rep "a" 40))
+(local base-sha (string.rep "b" 40))
+(set data.github {:host "code.example.org" :name "team/project"})
 (set data.reviews {"1" {:path pr1 :number 1 :branch :review :ready true}
-                   "2" {:path pr2 :number 2 :branch :review :ready true}})
+                   "2" {:path pr2 :number 2 :branch :review :ready true
+                        :head_sha head :base_sha base-sha}})
 (state.save data)
-(set wt.check (fn [] true))
-(local github (load-feature "review/github" {:config.github {} :config.review.state state}))
-(local worktree
-  (load-feature "review/worktree"
-    {:config.review.state state :config.review.git {} :config.review.github github
-     :config.worktrunk wt :config.git git :config.worktrees workspaces}))
-(local review
-  (load-feature :review
-    {:config.review.state state :config.review.github github :config.review.worktree worktree
-     :config.review.refresh (fn [] (error "Unexpected refresh")) :config.worktrunk wt}))
+(local checkout-deps {:config.review.state state :config.git git :config.worktrees workspaces})
+(local worktree (load-feature "review/worktree" checkout-deps))
+(local review-deps {:config.review.state state :config.review.stack stack
+                    :config.review.worktree worktree})
+(local review (load-feature :review review-deps))
 
 (fn visit [number path]
   "Wait for the review command to finish switching into the expected checkout."
@@ -178,4 +182,51 @@
 (review.setup)
 (visit 2 pr2)
 (assert (= pr2 (. calls 5)))
+(local browser vim.ui.open)
+(var opened nil)
+(set vim.ui.open (fn [url] (set opened url)))
+(vim.cmd.ReviewOpen)
+(set vim.ui.open browser)
+(assert (= opened "https://code.example.org/team/project/pull/2"))
+
+;; Only the explicitly supplied fake API handles requests. No checkout tools are present.
+(local requests [])
+(fn request [repo endpoint path ...]
+  "Record snapshot reads and check that approval names the reviewed commit."
+  (assert (and (= repo.name "team/project") (= path pr2)))
+  (table.insert requests endpoint)
+  (case endpoint
+    "pulls/2" {:number 2 :head {:sha head} :base {:sha base-sha}}
+    "pulls/2/reviews"
+    (do
+      (assert (vim.deep_equal [...] ["--method" :POST "-f" "event=APPROVE" "-f" (.. "commit_id=" head)]))
+      {:state :APPROVED :commit_id head})))
+(local remote (load-feature "review/github"
+                {:config.github {:api request} :config.review.check check :config.review.stack stack}))
+(tset review-deps :config.review.github remote)
+(local refs (load-feature "review/git" {:config.git git}))
+(tset review-deps :config.review.refresh
+      (load-feature "review/refresh"
+        {:config.git git :config.review.git refs :config.review.state state :config.review.github remote}))
+(local notices [])
+(local notify vim.notify)
+(set vim.notify #(table.insert notices $1))
+(fn command [name]
+  "Run one review task and return its final notification."
+  (vim.cmd name)
+  (assert (vim.wait 2000 #(not review.busy)))
+  (table.remove notices))
+(assert (= "PR #2 is already up to date" (command :ReviewRefresh)))
+(set branch :unrelated)
+(assert (string.find (command :ReviewApprove) "different branch" 1 true))
+(assert (vim.deep_equal requests ["pulls/2"]))
+(set branch :review)
+(assert (= "Approved PR #2" (command :ReviewApprove)))
+(assert (vim.deep_equal requests ["pulls/2" "pulls/2" "pulls/2/reviews"]))
+
+;; Missing Worktrunk must stop cleanup before the editor leaves the review.
+(tset checkout-deps :config.worktrunk {:check #(values nil "missing wt")})
+(assert (string.find (command :ReviewDone) "missing wt" 1 true))
+(assert (and (= pr2 (vim.uv.cwd)) (= 2 (. (state.current) :number))))
+(set vim.notify notify)
 (print "Picker, Worktrunk and review dependencies verified")

@@ -69,6 +69,10 @@ compiler when rebuilding the configuration.
     Worktree selection       fnl/config/worktree_picker.fnl
     Shared floating window   fnl/config/float.fnl
     Workspace sessions       fnl/config/worktrees.fnl
+    Review commands          fnl/config/review.fnl
+    Review stack order       fnl/config/review/stack.fnl
+    Review checkout setup    fnl/config/review/worktree.fnl
+    Saved review progress    fnl/config/review/state.fnl
     Shared macros            fnl/config/macros.fnlm
     Theme macros             fnl/config/highlights.fnlm
     Anysphere palette        fnl/config/themes/anysphere.fnl
@@ -534,6 +538,11 @@ origin remote. Use github.api for a repository REST endpoint or
 github.graphql for a query. See fnl/config/review/github.fnl for a caller
 that saves the repository identity so :ReviewOpen can build the PR URL
 without calling gh again.
+
+To change how a stack skips closed PRs or resumes a review, edit
+fnl/config/review/stack.fnl. Its functions accept ordinary tables. The
+GitHub adapter fetches the pages and the review commands supply the
+saved position. To change the first-visit action, see |config-fnl-events|.
 
 Worktrunk uses the same Git registry as the workspace commands. To change
 which checkouts count as live, edit git.checkouts. For completion behavior

@@ -1,9 +1,6 @@
 ;; Create, revisit and retire isolated worktrees for pull request reviews.
 (local workspaces (require :config.worktrees))
-(local worktrunk (require :config.worktrunk))
 (local git (require :config.git))
-(local {:fetch_snapshot fetch-snapshot : release} (require :config.review.git))
-(local github (require :config.review.github))
 (local {: check : save : directory : unchanged :check_worktree check-worktree :at_root at-root}
        (require :config.review.state))
 
@@ -18,6 +15,13 @@
     (set name (.. base "-" n)))
   name)
 
+(fn checked-worktrunk [root]
+  "Verify Worktrunk before any operation that creates, relocates or removes a checkout."
+  (local wt (require :config.worktrunk))
+  (check (wt.check root))
+  (unchanged root)
+  wt)
+
 (fn free-branch [root number]
   "Find a unique review branch among the repository's local refs."
   (local out (git.run root :for-each-ref "--format=%(refname:lstrip=2)" "refs/heads/"))
@@ -28,6 +32,7 @@
   (local legacy (.. (directory data.common_dir) "/worktrees/pr-" review.number))
   ;; Leave the editor's active cwd in place until the next visit.
   (when (and (= review.path legacy) (not= (workspaces.canonical review.path) root))
+    (local worktrunk (checked-worktrunk root))
     (when (not review.branch)
       (local branch (free-branch root review.number))
       (git.run review.path "-c" "core.hooksPath=/dev/null" :switch "--create" branch)
@@ -46,6 +51,9 @@
 
 (fn create [data root number]
   "Prepare a dedicated worktree with the pull request changes visible as unstaged edits."
+  (local worktrunk (checked-worktrunk root))
+  (local github (require :config.review.github))
+  (local {:fetch_snapshot fetch-snapshot} (require :config.review.git))
   (local snapshot (github.snapshot data root number))
   (local base (vim.async.await (fetch-snapshot root snapshot)))
   (unchanged root)
@@ -96,6 +104,8 @@
   (local current (at-root data root))
   (local target (?. current :context :return_root))
   (check (and target (= 1 (vim.fn.isdirectory target))) "original review workspace is unavailable")
+  (local worktrunk (checked-worktrunk root))
+  (local {: release} (require :config.review.git))
   (check-worktree data current)
   (check (workspaces.switch target) "could not return to original workspace")
   (check (worktrunk.remove target ["--force" "--force-delete" "--delete-branch" "--no-hooks" "--yes"

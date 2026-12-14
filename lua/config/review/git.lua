@@ -1,7 +1,5 @@
 -- Generated from fnl/config/review/git.fnl by make fennel. Edit the Fennel source.
 local git = require("config.git")
-local github = require("config.github")
-local async = require("config.async")
 local function fetch_snapshot(root, snapshot)
   local function _1_()
     local head = snapshot.head_sha
@@ -27,4 +25,10 @@ local function release(data, root, head)
     return nil
   end
 end
-return {fetch_snapshot = fetch_snapshot, release = release, resolve_origin = github.resolve_origin, command = async.command, run = git.run, raw = git.raw, sync = git.sync}
+local function resolve_origin(root)
+  return require("config.github").resolve_origin(root)
+end
+local function command(...)
+  return require("config.async").command(...)
+end
+return {fetch_snapshot = fetch_snapshot, release = release, resolve_origin = resolve_origin, command = command, run = git.run, raw = git.raw, sync = git.sync}

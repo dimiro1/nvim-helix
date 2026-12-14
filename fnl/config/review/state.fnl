@@ -1,11 +1,7 @@
 ;; One state file per repository, shared by its worktrees.
 (local git (require :config.git))
 (local workspaces (require :config.worktrees))
-
-(fn check [ok message]
-  "Return a truthy value or stop the review with the supplied message."
-  (when (not ok) (error message 0))
-  ok)
+(local check (require :config.review.check))
 
 (fn decode [raw]
   "Decode a JSON table and reject malformed state or API responses."

@@ -1,8 +1,6 @@
 ;; Fetch the exact commits needed to build a pull request's review diff.
 (import-macros {: async-fn} :fnl.config.macros)
 (local git (require :config.git))
-(local github (require :config.github))
-(local async (require :config.async))
 
 (async-fn fetch-snapshot [root snapshot]
   "Fetch the pinned head and base commits before computing their merge base."
@@ -19,5 +17,13 @@
   (when (and (not used) (= (git.sync root :rev-parse "--verify" ref) head))
     (git.sync root :update-ref "-d" ref head)))
 
+(fn resolve-origin [root]
+  "Keep the original lookup entry point without loading GitHub during local cleanup."
+  ((. (require :config.github) :resolve_origin) root))
+
+(fn command [...]
+  "Forward legacy command calls to the shared async helper."
+  ((. (require :config.async) :command) ...))
+
 {:fetch_snapshot fetch-snapshot : release
- :resolve_origin github.resolve_origin :command async.command :run git.run :raw git.raw :sync git.sync}
+ :resolve_origin resolve-origin : command :run git.run :raw git.raw :sync git.sync}
