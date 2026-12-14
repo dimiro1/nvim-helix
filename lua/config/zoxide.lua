@@ -61,16 +61,7 @@ local function label(dir)
 end
 local function select_directory(dirs)
   local ui = require("config.picker_ui")
-  local preview, close_preview = ui.path_preview()
-  local function _8_(dir)
-    close_preview()
-    if dir then
-      return cd(dir)
-    else
-      return nil
-    end
-  end
-  return vim.ui.select(dirs, {kind = "zoxide", prompt = ui.PROMPTS.zoxide, format_item = label, preview_item = preview}, _8_)
+  return ui.select_with_preview(dirs, {kind = "zoxide", prompt = ui.PROMPTS.zoxide, format_item = label, contents = ui.path_contents}, cd)
 end
 local function pick()
   if not available_3f() then
@@ -86,39 +77,39 @@ local function pick()
 end
 local Z
 do
-  local run_13_
-  local function _15_(raw_12_)
-    local words = raw_12_
+  local run_11_
+  local function _13_(raw_10_)
+    local words = raw_10_
     if (0 == #words) then
       return pick()
     else
       return jump(words)
     end
   end
-  run_13_ = _15_
-  local function _17_()
-    local function _18_(cmd_14_)
-      run_13_(cmd_14_.fargs)
+  run_11_ = _13_
+  local function _15_()
+    local function _16_(cmd_12_)
+      run_11_(cmd_12_.fargs)
       return nil
     end
-    return vim.api.nvim_create_user_command("Z", _18_, {desc = "Jump to a recent directory (zoxide)", nargs = "*"})
+    return vim.api.nvim_create_user_command("Z", _16_, {desc = "Jump to a recent directory (zoxide)", nargs = "*"})
   end
-  Z = {run = run_13_, setup = _17_}
+  Z = {run = run_11_, setup = _15_}
 end
 local function setup()
   Z.setup()
-  local group_19_ = vim.api.nvim_create_augroup("config.zoxide", {clear = true})
-  local function _20_()
+  local group_17_ = vim.api.nvim_create_augroup("config.zoxide", {clear = true})
+  local function _18_()
     start_in_top()
     return nil
   end
-  vim.api.nvim_create_autocmd("VimEnter", {callback = _20_, group = group_19_})
+  vim.api.nvim_create_autocmd("VimEnter", {callback = _18_, group = group_17_})
   if available_3f() then
-    local function _21_()
+    local function _19_()
       vim.fn.system({"zoxide", "add", vim.v.event.cwd})
       return nil
     end
-    vim.api.nvim_create_autocmd("DirChanged", {callback = _21_, group = group_19_})
+    vim.api.nvim_create_autocmd("DirChanged", {callback = _19_, group = group_17_})
   else
   end
   return nil

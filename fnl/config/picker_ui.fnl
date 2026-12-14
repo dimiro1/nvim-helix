@@ -47,4 +47,18 @@
     (set buf nil))
   (values preview close))
 
-{:PROMPTS prompts :preview_buffer preview-buffer :path_preview #(preview-buffer path-contents)}
+(fn select-with-preview [items {: kind : prompt : format_item : contents} accept]
+  "Own one scratch preview per menu and release it before the chosen action runs."
+  (local (preview close) (preview-buffer contents))
+  (local opts {: kind : prompt : format_item :preview_item preview})
+  (fn choose [item index]
+    "Close on cancellation too. A selection may immediately open the next menu."
+    (close)
+    (when (not= item nil) (accept item index)))
+  (local (ok err) (pcall vim.ui.select items opts choose))
+  (when (not ok)
+    (close)
+    (error err 0)))
+
+{:PROMPTS prompts :select_with_preview select-with-preview :path_contents path-contents
+ :preview_buffer preview-buffer :path_preview #(preview-buffer path-contents)}

@@ -33,6 +33,40 @@
 (close)
 (assert (not (vim.api.nvim_buf_is_valid buf)))
 
+;; Keep two native selections outstanding to check that each owns its preview.
+(local original-select vim.ui.select)
+(local menus [])
+(local options {:kind :test :prompt "Test> " :format_item tostring :contents ui.path_contents})
+(set vim.ui.select
+  (fn [items opts choose]
+    (assert (and (= opts.kind :test) (= opts.prompt options.prompt) (= opts.format_item tostring)))
+    (table.insert menus {:buf (. (opts.preview_item (. items 1)) :buf) : choose})))
+(fn cancelled []
+  "Fail if a dismissed or failed menu triggers its action."
+  (error "Unexpected selection"))
+(ui.select_with_preview [first] options cancelled)
+(var accepted false)
+(ui.select_with_preview [second] options
+  (fn [item index]
+    (assert (not (vim.api.nvim_buf_is_valid (. menus 2 :buf))))
+    (assert (and (= second item) (= index 1)))
+    (set accepted true)))
+(assert (not= (. menus 1 :buf) (. menus 2 :buf)))
+((. menus 1 :choose) nil)
+(assert (not (vim.api.nvim_buf_is_valid (. menus 1 :buf))))
+(assert (vim.api.nvim_buf_is_valid (. menus 2 :buf)))
+((. menus 2 :choose) second 1)
+(assert accepted)
+
+(var failed-preview nil)
+(set vim.ui.select
+  (fn [items opts]
+    (set failed-preview (. (opts.preview_item (. items 1)) :buf))
+    (error "menu failed" 0)))
+(local (ok err) (pcall ui.select_with_preview [first] options cancelled))
+(set vim.ui.select original-select)
+(assert (and (not ok) (= err "menu failed") (not (vim.api.nvim_buf_is_valid failed-preview))))
+
 (local menu-deps {:config.worktrees workspaces :config.picker_ui ui})
 (local menu (load-feature :worktree_picker menu-deps))
 (local deps {:config.worktrees workspaces :config.picker_ui ui :config.worktree_picker menu})

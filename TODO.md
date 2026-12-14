@@ -29,6 +29,11 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Review the [Go filetype hooks](fnl/config/languages/go.fnl).
       Keep setup and cleanup together. Preserve replacement commands and
       mappings on filetype changes and the formatting choice on reload.
+    - [x] Declare preview contents alongside row labels in the command
+      palette, explorer and Zoxide. Let [picker UI](fnl/config/picker_ui.fnl)
+      manage the scratch buffer for each open menu.
+    - [ ] Review the statusline's mode labels, highlight sources and
+      width rules. Keep display order and visibility rules easy to edit.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
     - [x] Map [picker and workspace dependencies](docs/adr/0017-fennel-feature-modules.md#pickers-and-workspace-sessions).
@@ -45,6 +50,8 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Keep ripgrep scans in the explorer and listener lookups in
       processes. [Check both tasks](fnl/test_workflows.fnl) with only
       the shared async helper and preserve the original Lua entry points.
+    - [ ] Check which statusline components can render without Git,
+      breadcrumbs or plugins. Verify the standalone layout in clean Neovim.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.

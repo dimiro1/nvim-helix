@@ -65,7 +65,30 @@ local function preview_buffer(contents)
   end
   return preview, close
 end
-local function _14_()
+local function select_with_preview(items, _14_, accept)
+  local kind = _14_.kind
+  local prompt = _14_.prompt
+  local format_item = _14_.format_item
+  local contents = _14_.contents
+  local preview, close = preview_buffer(contents)
+  local opts = {kind = kind, prompt = prompt, format_item = format_item, preview_item = preview}
+  local function choose(item, index)
+    close()
+    if (item ~= nil) then
+      return accept(item, index)
+    else
+      return nil
+    end
+  end
+  local ok, err = pcall(vim.ui.select, items, opts, choose)
+  if not ok then
+    close()
+    return error(err, 0)
+  else
+    return nil
+  end
+end
+local function _17_()
   return preview_buffer(path_contents)
 end
-return {PROMPTS = prompts, preview_buffer = preview_buffer, path_preview = _14_}
+return {PROMPTS = prompts, select_with_preview = select_with_preview, path_contents = path_contents, preview_buffer = preview_buffer, path_preview = _17_}

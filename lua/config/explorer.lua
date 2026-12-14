@@ -61,34 +61,28 @@ end
 local function browse(path)
   local dir = vim.fs.normalize(path, {plain = true})
   local ui = require("config.picker_ui")
-  local preview, close_preview = ui.path_preview()
   local function _6_(_241)
-    return preview(vim.fs.joinpath(dir, _241))
+    return ui.path_contents(vim.fs.joinpath(dir, _241))
   end
   local function _7_(entry)
-    close_preview()
-    if entry then
-      local target = vim.fs.joinpath(dir, entry)
-      if vim.endswith(entry, "/") then
-        return browse(target)
-      else
-        return edit(target)
-      end
+    local target = vim.fs.joinpath(dir, entry)
+    if vim.endswith(entry, "/") then
+      return browse(target)
     else
-      return nil
+      return edit(target)
     end
   end
-  return vim.ui.select(dir_entries(dir), {kind = "explorer", prompt = (vim.fn.fnamemodify(dir, ":~") .. "/"), format_item = vim.fn.strtrans, preview_item = _6_}, _7_)
+  return ui.select_with_preview(dir_entries(dir), {kind = "explorer", prompt = (vim.fn.fnamemodify(dir, ":~") .. "/"), format_item = vim.fn.strtrans, contents = _6_}, _7_)
 end
 local function pick_directory(root, entries)
-  local function _10_(dir)
+  local function _9_(dir)
     if dir then
       return browse(vim.fs.joinpath(root, dir))
     else
       return nil
     end
   end
-  return vim.ui.select(entries, {kind = "directories", prompt = (vim.fn.fnamemodify(root, ":~") .. "/**/"), format_item = vim.fn.strtrans}, _10_)
+  return vim.ui.select(entries, {kind = "directories", prompt = (vim.fn.fnamemodify(root, ":~") .. "/**/"), format_item = vim.fn.strtrans}, _9_)
 end
 local explorer = {directory_entries = directory_entries, dir_entries = dir_entries, explorer = browse}
 local function directories()
@@ -102,7 +96,7 @@ local function directories()
     previous:close()
   else
   end
-  local function _13_(err, entries)
+  local function _12_(err, entries)
     if (scan == task) then
       scan = nil
       if ((win == vim.api.nvim_get_current_win()) and (root == workspaces.workspace_root())) then
@@ -120,7 +114,7 @@ local function directories()
       return nil
     end
   end
-  task:on_complete(_13_)
+  task:on_complete(_12_)
   return task
 end
 local function explorer_buffer_dir()

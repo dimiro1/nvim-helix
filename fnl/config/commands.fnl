@@ -84,13 +84,10 @@
   "Preview sorted commands and prefill the command line only when one is selected."
   (local items (palette.list))
   (table.sort items #(< $1.name $2.name))
-  (local (preview close-preview)
-    (ui.preview_buffer (fn [{: name : definition}] (values (docs name definition) :help))))
-  (vim.ui.select items
+  (ui.select_with_preview items
     {:kind :command :prompt ui.PROMPTS.command_palette
-     :format_item #(. $1 :name) :preview_item preview}
-    (fn [item]
-      (close-preview)
-      (when item (palette.prefill item.name)))))
+     :format_item #(. $1 :name)
+     :contents (fn [{: name : definition}] (values (docs name definition) :help))}
+    (fn [item] (palette.prefill item.name))))
 
 (doto palette (tset :pick pick))

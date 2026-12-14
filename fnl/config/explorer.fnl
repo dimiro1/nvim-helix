@@ -35,15 +35,13 @@
   "Preview one directory level and release the preview before opening the selection."
   (local dir (vim.fs.normalize path {:plain true}))
   (local ui (require :config.picker_ui))
-  (local (preview close-preview) (ui.path_preview))
-  (vim.ui.select (dir-entries dir)
+  (ui.select_with_preview (dir-entries dir)
     {:kind :explorer :prompt (.. (vim.fn.fnamemodify dir ":~") "/")
-     :format_item vim.fn.strtrans :preview_item #(preview (vim.fs.joinpath dir $1))}
+     :format_item vim.fn.strtrans
+     :contents #(ui.path_contents (vim.fs.joinpath dir $1))}
     (fn [entry]
-      (close-preview)
-      (when entry
-        (local target (vim.fs.joinpath dir entry))
-        (if (vim.endswith entry "/") (browse target) (edit target))))))
+      (local target (vim.fs.joinpath dir entry))
+      (if (vim.endswith entry "/") (browse target) (edit target)))))
 
 (fn pick-directory [root entries]
   "Open the selected directory relative to the workspace that was scanned."

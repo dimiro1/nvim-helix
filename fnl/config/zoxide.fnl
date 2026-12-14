@@ -51,12 +51,9 @@
 (fn select-directory [dirs]
   "Preview candidates and release the preview on selection or cancellation."
   (local ui (require :config.picker_ui))
-  (local (preview close-preview) (ui.path_preview))
-  (vim.ui.select dirs {:kind :zoxide :prompt ui.PROMPTS.zoxide
-                       :format_item label :preview_item preview}
-    (fn [dir]
-      (close-preview)
-      (when dir (cd dir)))))
+  (ui.select_with_preview dirs
+    {:kind :zoxide :prompt ui.PROMPTS.zoxide :format_item label :contents ui.path_contents}
+    cd))
 
 (fn pick []
   "Offer the ranked directory list or explain why it is unavailable."

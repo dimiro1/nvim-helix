@@ -331,9 +331,18 @@ arguments. Here the parser expects a string, so keep the quotes on "88".
 
 For a picker, use (pick :files) or substitute another name from
 fnl/config/pickers.fnl. Edit the prompt labels in fnl/config/picker_ui.fnl.
-Its path_preview function returns a preview callback and a cleanup
-function. Call the latter on both selection and cancellation, as in
-fnl/config/zoxide.fnl.
+
+For a menu that previews text, follow fnl/config/zoxide.fnl. >
+    (ui.select_with_preview dirs
+      {:kind :zoxide :prompt ui.PROMPTS.zoxide
+       :format_item label :contents ui.path_contents}
+      cd)
+<
+Here ui is config.picker_ui. The label function formats a row. The
+contents function returns lines and an optional filetype, or nil to
+skip the preview. The helper frees its scratch buffer before calling
+cd with the selected directory. Cancelling just frees the buffer.
+For a menu without a preview, call vim.ui.select directly.
 
 For an action that depends on the current mode, selection or count, put
 the callback in fnl/config/keymap_actions.fnl. Read that state when the

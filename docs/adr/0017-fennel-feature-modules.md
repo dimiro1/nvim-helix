@@ -74,8 +74,12 @@ With no saved layout and no callback, the editor stays in the new directory.
 the default first-visit callback. A caller can override it for one switch.
 The registry needs the workspace module for roots and switching, and
 [picker UI](../../fnl/config/picker_ui.fnl) for prompts and previews.
-The command palette, explorer and Zoxide can use that UI directly.
-It only needs Neovim.
+The command palette, explorer and Zoxide use that UI directly. It only
+needs Neovim. Each feature supplies a row formatter, preview contents
+and an action. `select_with_preview` owns the scratch buffer and releases
+it on cancellation, a synchronous provider error or before invoking the
+action. This lets the explorer open a nested menu with its own preview.
+Menus without previews use `vim.ui.select` directly.
 
 The registry loads fzf-lua for fuzzy search and exposes the worktree
 menu through its existing Lua entry points. To publish it separately,

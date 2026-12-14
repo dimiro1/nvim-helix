@@ -126,25 +126,18 @@ local function pick()
     return (_241.name < _242.name)
   end
   table.sort(items, _16_)
-  local preview, close_preview
-  local function _18_(_17_)
-    local name = _17_.name
-    local definition = _17_.definition
-    return docs(name, definition), "help"
-  end
-  preview, close_preview = ui.preview_buffer(_18_)
-  local function _19_(_241)
+  local function _17_(_241)
     return _241.name
   end
-  local function _20_(item)
-    close_preview()
-    if item then
-      return palette.prefill(item.name)
-    else
-      return nil
-    end
+  local function _19_(_18_)
+    local name = _18_.name
+    local definition = _18_.definition
+    return docs(name, definition), "help"
   end
-  return vim.ui.select(items, {kind = "command", prompt = ui.PROMPTS.command_palette, format_item = _19_, preview_item = preview}, _20_)
+  local function _20_(item)
+    return palette.prefill(item.name)
+  end
+  return ui.select_with_preview(items, {kind = "command", prompt = ui.PROMPTS.command_palette, format_item = _17_, contents = _19_}, _20_)
 end
 palette["pick"] = pick
 return palette
