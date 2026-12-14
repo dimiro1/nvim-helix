@@ -1,7 +1,10 @@
 ;; Keep MiniTest cases focused on the behavior under test.
 (fn deftest [suite name ...]
   "Register a named case on a MiniTest set and defer its body until the test runs."
-  (assert (> (select "#" ...) 0) "Expected a test body")
-  `(tset ,suite ,name (fn [] ,...)))
+  (local body [...])
+  (assert (> (length body) 0) "Expected a test body")
+  ;; A tail call would drop the last assertion's line from MiniTest's traceback.
+  (table.insert body (sym :nil))
+  `(tset ,suite ,name (fn [] ,(unpack body))))
 
 {: deftest}

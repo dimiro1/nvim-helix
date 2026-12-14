@@ -106,8 +106,9 @@ using the configuration. Check an item off after its behavior and tests agree.
     operations. Keep workflow decisions and UI behavior with each feature.
 
 - [x] **Keep unit test macros small and readable.** Use [`deftest`](fnl/tests/macros.fnlm)
-  in the [permalink tests](fnl/tests/test_permalink.fnl) to put the assertions
-  directly under the case name. Leave groups and hooks to MiniTest.
+  in the [permalink](fnl/tests/test_permalink.fnl) and [cache](fnl/tests/test_annotate_cache.fnl)
+  suites to put [assertions](fnl/tests/helpers/expect.fnl) directly under
+  the case name. Leave groups and hooks to MiniTest.
 
 ## Handwritten Lua
 

@@ -1,18 +1,21 @@
 -- Generated from fnl/tests/test_annotate_cache.fnl by make fennel. Edit the Fennel source.
 local test = require("mini.test")
 local child = test.new_child_neovim()
-local eq = test.expect.equality
+local _local_1_ = dofile("tests/helpers/expect.lua")
+local eq = _local_1_.eq
+local neq = _local_1_.neq
+local matches = _local_1_.matches
 local function prepare()
   local root = vim.fn.tempname()
   local stdpath = vim.fn.stdpath
-  local function _1_(what)
+  local function _2_(what)
     if (what == "cache") then
       return root
     else
       return stdpath(what)
     end
   end
-  vim.fn.stdpath = _1_
+  vim.fn.stdpath = _2_
   local cache = require("config.annotate.cache")
   assert((cache == require("config.annotate_cache")))
   local buf = vim.api.nvim_create_buf(false, true)
@@ -38,62 +41,67 @@ end
 local T = test.new_set({hooks = {pre_case = restart, post_once = child.stop}})
 local entry = {version = 1, file_done = true, notes = {{line = 3, symbol = "foo", summary = "does foo", detail = "long foo", scope = "file", end_line = 9}, {line = 12, symbol = "bar", summary = "does bar", detail = "long bar", scope = "deep", stale = true}}}
 local function write_entry()
-  local function _3_(data)
+  local function _4_(data)
     local cache = _G.fixture.cache
     local key = _G.fixture.key
     return assert(cache.write(key("m", "x"), data))
   end
-  return child.lua_func(_3_, entry)
+  return child.lua_func(_4_, entry)
 end
-local function _4_()
-  local function _5_()
+local function _5_()
+  local function _6_()
     return _G.fixture.cache.PROMPT_VERSION
   end
-  return eq(child.lua_func(_5_), 3)
+  eq(child.lua_func(_6_), 3)
+  return nil
 end
-T["PROMPT_VERSION is 3"] = _4_
-local function _6_()
-  local function _7_()
+T["PROMPT_VERSION is 3"] = _5_
+local function _7_()
+  local function _8_()
     return _G.fixture.cache.dir()
   end
-  local function _8_()
+  local function _9_()
     return _G.fixture.root
   end
-  return eq(child.lua_func(_7_), (child.lua_func(_8_) .. "/annotate"))
+  eq(child.lua_func(_8_), (child.lua_func(_9_) .. "/annotate"))
+  return nil
 end
-T["dir lives under the cache directory"] = _6_
-local function _9_()
+T["dir lives under the cache directory"] = _7_
+local function _10_()
   local buf = child.api.nvim_create_buf(false, true)
   child.api.nvim_buf_set_lines(buf, 0, -1, false, {"a", "b", "c"})
-  local function _10_(b)
+  local function _11_(b)
     return _G.fixture.cache.content(b)
   end
-  return eq(child.lua_func(_10_, buf), "a\nb\nc")
+  eq(child.lua_func(_11_, buf), "a\nb\nc")
+  return nil
 end
-T["content joins buffer lines with newlines"] = _9_
-local function _11_()
+T["content joins buffer lines with newlines"] = _10_
+local function _12_()
   local key
-  local function _12_()
+  local function _13_()
     return _G.fixture.key("sonnet", "a")
   end
-  key = child.lua_func(_12_)
+  key = child.lua_func(_13_)
   eq(#key, 64)
-  return eq((key:match("^%x+$") ~= nil), true)
+  matches(key, "^%x+$")
+  return nil
 end
-T["key is 64 hex characters"] = _11_
-local function _13_()
+T["key is 64 hex characters"] = _12_
+local function _14_()
   local keys
-  local function _14_()
+  local function _15_()
     local key = _G.fixture.key
     return {key("sonnet", "a"), key("haiku", "a"), key("sonnet", "b"), key("sonnet", "a", "codex")}
   end
-  keys = child.lua_func(_14_)
-  return eq(#vim.fn.uniq(vim.fn.sort(keys)), 4)
+  keys = child.lua_func(_15_)
+  eq(#vim.fn.uniq(vim.fn.sort(keys)), 4)
+  return nil
 end
-T["key differs by backend, model and content"] = _13_
-local function _15_()
+T["key differs by backend, model and content"] = _14_
+local function _16_()
   local keys
-  local function _16_()
+  local function _17_()
     local base = vim.fn.tempname()
     local file = (base .. "/source.lua")
     vim.fn.mkdir((base .. "/left/.git"), "p")
@@ -112,12 +120,13 @@ local function _15_()
     end
     return {left = worktree_key("left"), right = worktree_key("right")}
   end
-  keys = child.lua_func(_16_)
-  return eq((keys.left ~= keys.right), true)
+  keys = child.lua_func(_17_)
+  neq(keys.left, keys.right)
+  return nil
 end
-T["key differs for the same canonical source in two worktrees"] = _15_
-local function _17_()
-  local function _18_()
+T["key differs for the same canonical source in two worktrees"] = _16_
+local function _18_()
+  local function _19_()
     local dir = _G.fixture.root
     local key = _G.fixture.key
     local cache = _G.fixture.cache
@@ -131,55 +140,62 @@ local function _17_()
     vim.fn.writefile({"c"}, file)
     return assert((key("m", "c") == before))
   end
-  return child.lua_func(_18_)
+  child.lua_func(_19_)
+  return nil
 end
-T["key uses canonical paths even before a new file exists"] = _17_
-local function _19_()
+T["key uses canonical paths even before a new file exists"] = _18_
+local function _20_()
   write_entry()
-  local function _20_()
+  local function _21_()
     return _G.fixture.cache.read(_G.fixture.key("m", "x"))
   end
-  return eq(child.lua_func(_20_), entry)
+  eq(child.lua_func(_21_), entry)
+  return nil
 end
-T["write then read round-trips an entry"] = _19_
-local function _21_()
-  local function _22_()
+T["write then read round-trips an entry"] = _20_
+local function _22_()
+  local function _23_()
     return (_G.fixture.cache.read(_G.fixture.key("m", "never")) == nil)
   end
-  return eq(child.lua_func(_22_), true)
+  eq(child.lua_func(_23_), true)
+  return nil
 end
-T["read of an unwritten key is nil"] = _21_
-local function _23_()
-  local function _24_()
+T["read of an unwritten key is nil"] = _22_
+local function _24_()
+  local function _25_()
     local data = "{\"version\":1,\"file_done\":false,\"notes\":[{\"line\":3,\"symbol\":\"x\",\"summary\":\"a\",\"detail\":\"b\"}]}"
     local stored, path = _G.fixture.seed(data)
     assert(vim.deep_equal(stored, vim.json.decode(data)))
     return assert((vim.fn.readfile(path)[1] == data))
   end
-  return child.lua_func(_24_)
+  child.lua_func(_25_)
+  return nil
 end
-T["reads an existing version 1 entry without rewriting it"] = _23_
+T["reads an existing version 1 entry without rewriting it"] = _24_
 local function rejected_3f(json)
-  local function _25_(data)
+  local function _26_(data)
     return (_G.fixture.seed(data) == nil)
   end
-  return child.lua_func(_25_, json)
+  return child.lua_func(_26_, json)
 end
-local function _26_()
-  return eq(rejected_3f("{"), true)
-end
-T["read of corrupt JSON is nil"] = _26_
 local function _27_()
-  return eq(rejected_3f(vim.json.encode({version = 2})), true)
+  eq(rejected_3f("{"), true)
+  return nil
 end
-T["read of a wrong version is nil"] = _27_
+T["read of corrupt JSON is nil"] = _27_
 local function _28_()
-  return eq(rejected_3f(vim.json.encode({version = 1, file_done = true, notes = "x"})), true)
+  eq(rejected_3f(vim.json.encode({version = 2})), true)
+  return nil
 end
-T["read of an entry whose notes are not a list is nil"] = _28_
+T["read of a wrong version is nil"] = _28_
 local function _29_()
+  eq(rejected_3f(vim.json.encode({version = 1, file_done = true, notes = "x"})), true)
+  return nil
+end
+T["read of an entry whose notes are not a list is nil"] = _29_
+local function _30_()
   write_entry()
-  local function _30_()
+  local function _31_()
     local cache = _G.fixture.cache
     local key = _G.fixture.key
     local id = key("m", "x")
@@ -187,60 +203,65 @@ local function _29_()
     assert((cache.read(id) == nil))
     return assert(pcall(cache.delete, id))
   end
-  return child.lua_func(_30_)
+  child.lua_func(_31_)
+  return nil
 end
-T["delete removes the entry and is idempotent"] = _29_
-local function _31_()
+T["delete removes the entry and is idempotent"] = _30_
+local function _32_()
   local prefix = "{\"version\":1,\"file_done\":true,\"notes\":"
   for _, notes in ipairs({"{}", "{\"line\":1}", "null"}) do
     eq(rejected_3f((prefix .. notes .. "}")), true, notes)
   end
-  local function _32_(data)
+  local function _33_(data)
     return _G.fixture.seed(data)
   end
-  return eq(child.lua_func(_32_, (prefix .. "[]}")), {version = 1, file_done = true, notes = {}})
+  eq(child.lua_func(_33_, (prefix .. "[]}")), {version = 1, file_done = true, notes = {}})
+  return nil
 end
-T["notes must be an array, even when empty"] = _31_
-local function _33_()
-  local function _34_()
+T["notes must be an array, even when empty"] = _32_
+local function _34_()
+  local function _35_()
     local key = _G.fixture.key
     local cache = _G.fixture.cache
     local id = key("m", "x")
     local original = {version = 1, file_done = true, notes = {}}
     assert(cache.write(id, original))
     local rename = vim.uv.fs_rename
-    local function _35_()
+    local function _36_()
       return nil, "simulated failure"
     end
-    vim.uv.fs_rename = _35_
+    vim.uv.fs_rename = _36_
     local saved = cache.write(id, {version = 1, notes = {}, file_done = false})
     vim.uv.fs_rename = rename
     assert(((saved == false) and vim.deep_equal(cache.read(id), original)))
     return assert((#vim.fn.readdir(cache.dir()) == 1))
   end
-  return child.lua_func(_34_)
+  child.lua_func(_35_)
+  return nil
 end
-T["failed replacement leaves the previous entry intact and cleans up the temporary file"] = _33_
-local function _36_()
-  local function _37_()
+T["failed replacement leaves the previous entry intact and cleans up the temporary file"] = _34_
+local function _37_()
+  local function _38_()
     local key = _G.fixture.key
     local cache = _G.fixture.cache
     local root = _G.fixture.root
     vim.fn.writefile({"not a directory"}, root)
     return assert((cache.write(key("m", "x"), {version = 1, file_done = true, notes = {}}) == false))
   end
-  return child.lua_func(_37_)
+  child.lua_func(_38_)
+  return nil
 end
-T["an unavailable cache directory returns failure without raising"] = _36_
-local function _38_()
+T["an unavailable cache directory returns failure without raising"] = _37_
+local function _39_()
   write_entry()
   local dir
-  local function _39_()
+  local function _40_()
     return _G.fixture.cache.dir()
   end
-  dir = child.lua_func(_39_)
+  dir = child.lua_func(_40_)
   eq(#child.fn.glob((dir .. "/*"), false, true), 1)
-  return eq(#child.fn.glob((dir .. "/*.json"), false, true), 1)
+  eq(#child.fn.glob((dir .. "/*.json"), false, true), 1)
+  return nil
 end
-T["write leaves no tmp file behind"] = _38_
+T["write leaves no tmp file behind"] = _39_
 return T

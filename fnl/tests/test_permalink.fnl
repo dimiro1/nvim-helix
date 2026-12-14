@@ -2,7 +2,7 @@
 (import-macros {: deftest} :fnl.tests.macros)
 (local test (require :mini.test))
 (local T (test.new_set))
-(local eq test.expect.equality)
+(local {: eq : contains} (dofile "tests/helpers/expect.lua"))
 (local permalink (require :config.permalink))
 (local remote (test.new_set))
 (set T.parse_remote remote)
@@ -193,7 +193,7 @@
   (copy-link)
   (local message (last-message))
   (eq message.level vim.log.levels.WARN)
-  (eq (not= (message.msg:find "uncommitted changes" 1 true) nil) true)
+  (contains message.msg "uncommitted changes")
   (eq (child.fn.getreg "+") expected))
 
 (deftest live "errors are reported, not thrown"

@@ -744,18 +744,29 @@ alongside the Fennel sources. For changes to this guide's help tags, run
 :helptags doc from the repository root and include doc/tags.
 
 Writing a MiniTest suite in Fennel ~
-For a module you can call directly, follow fnl/tests/test_git.fnl.
-Use (local test (require :mini.test)) and (local T (test.new_set)).
-In fnl/tests/test_permalink.fnl, deftest takes a MiniTest set, a case
-name and the forms to run for that case. >fennel
+Start with a module you can call directly. This small suite uses the
+same remote parser as fnl/tests/test_permalink.fnl. >fennel
     (import-macros {: deftest} :fnl.tests.macros)
+    (local test (require :mini.test))
+    (local T (test.new_set))
+    (local {: eq} (dofile "tests/helpers/expect.lua"))
+    (local permalink (require :config.permalink))
 
-    (deftest remote "rejects what it cannot parse"
+    (deftest T "rejects local paths and empty remotes"
       (eq (permalink.parse_remote "/local/bare/repo.git") nil)
       (eq (permalink.parse_remote "") nil))
+
+    T
 <
-This expands to (tset remote "..." (fn [] ...)). MiniTest still controls
-when the body runs. Use test.new_set for groups and hooks as usual.
+deftest takes a MiniTest set, a name and the forms to run for that case.
+It registers a function on the set. Use test.new_set for groups and hooks.
+Failure traces point to the generated Lua file. Edit its Fennel source.
+
+Pick the assertions you need from tests/helpers/expect.lua. Put the
+observed value first. eq and neq use MiniTest's deep comparisons.
+Use (contains text "a.b") for a literal substring, including the dot,
+and (matches key "^%x+$") for a Lua pattern. Both show the actual text
+on failure. Use test.expect.error to check that a function raises.
 
 For mappings or editor state, follow fnl/tests/test_options.fnl.
 Start with (local (T child) (dofile "tests/helpers/editor.lua")). The
