@@ -1,90 +1,81 @@
--- Check floating terminal reuse and how terminal buffers handle keys.
-local T, child = dofile('tests/helpers/editor.lua')
-
-local eq = MiniTest.expect.equality
-
-T['repeated setup leaves one TermOpen hook and keeps the floating terminal'] = function()
-  eq(child.lua_get([[(function()
-    local term = require('config.terminal')
+-- Generated from fnl/tests/test_terminal.fnl by make fennel. Edit the Fennel source.
+local T, child = dofile("tests/helpers/editor.lua")
+local eq = require("mini.test").expect.equality
+local function toggle()
+  local function _1_()
+    local term = require("config.terminal")
     term.toggle()
-    local win, buf = term.state.win, term.state.buf
+    return term.state
+  end
+  return child.lua_func(_1_)
+end
+local function _2_()
+  local first = toggle()
+  local result
+  local function _3_()
+    local term = require("config.terminal")
     term.setup()
     term.setup()
-    local hooks = vim.api.nvim_get_autocmds({ group = 'config.terminal', event = 'TermOpen' })
-    return { #hooks, term.state.win == win, term.state.buf == buf, vim.api.nvim_win_get_buf(win) == buf }
-  end)()]]), { 1, true, true, true })
+    local hooks = vim.api.nvim_get_autocmds({group = "config.terminal", event = "TermOpen"})
+    return {hooks = #hooks, state = term.state}
+  end
+  result = child.lua_func(_3_)
+  eq(result.hooks, 1)
+  eq(result.state, first)
+  return eq(child.api.nvim_win_get_buf(first.win), first.buf)
 end
-
-T['Ctrl-o in a terminal goes to the program, not the jumplist'] = function()
-  local got = child.lua_get([[(function()
-    vim.cmd.edit(vim.fn.tempname())
-    local file = vim.api.nvim_get_current_buf()
-    vim.cmd.enew()
-    vim.fn.jobstart({ 'cat' }, { term = true })
-    local term = vim.api.nvim_get_current_buf()
-    vim.cmd.stopinsert()
-    vim.api.nvim_feedkeys(vim.keycode('<C-o>'), 'x', false)
-    -- the tty echoes the control byte cat received as ^O
-    local echoed = vim.wait(2000, function()
-      return table.concat(vim.api.nvim_buf_get_lines(term, 0, -1, false), '\n'):find('^O', 1, true) ~= nil
-    end)
-    return {
-      echoed = echoed,
-      stayed = vim.api.nvim_get_current_buf() == term,
-      left_file = vim.api.nvim_get_current_buf() ~= file,
-    }
-  end)()]])
-  eq(got, { echoed = true, stayed = true, left_file = true })
-  -- startinsert applies once the main loop resumes, after the call above
-  eq(child.api.nvim_get_mode().mode, 't')
-end
-
-T['every terminal gets the Ctrl-o mapping, other buffers keep the jumplist'] = function()
-  local got = child.lua_get([[(function()
-    local function mapped()
-      return vim.fn.maparg('<C-o>', 'n', false, true).buffer == 1
+T["repeated setup leaves one TermOpen hook and keeps the floating terminal"] = _2_
+local function _4_()
+  child.cmd(("edit " .. child.fn.fnameescape(child.fn.tempname())))
+  local file = child.api.nvim_get_current_buf()
+  child.cmd("enew")
+  child.fn.jobstart({"cat"}, {term = true})
+  local term = child.api.nvim_get_current_buf()
+  child.cmd("stopinsert")
+  child.api.nvim_feedkeys(vim.keycode("<C-o>"), "x", false)
+  local function echoed_3f(buf)
+    local function _5_()
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      return (nil ~= string.find(table.concat(lines, "\n"), "^O", 1, true))
     end
-    local out = {}
-    vim.cmd.terminal()
-    out.terminal = mapped()
-    require('config.terminal').toggle()
-    out.float = mapped()
-    require('config.terminal').toggle()
-    vim.cmd.enew()
-    out.file = mapped()
-    out.global = vim.fn.maparg('<C-o>', 'n') == ''
-    return out
-  end)()]])
-  eq(got, { terminal = true, float = true, file = false, global = true })
+    return vim.wait(2000, _5_)
+  end
+  eq(child.lua_func(echoed_3f, term), true)
+  eq(child.api.nvim_get_current_buf(), term)
+  eq((term ~= file), true)
+  return eq(child.api.nvim_get_mode().mode, "t")
 end
-
-T['toggle opens a floating terminal'] = function()
-  child.lua([[require('config.terminal').toggle()]])
-  local state = child.lua_get([[(function()
-    local term = require('config.terminal')
-    return {
-      win_valid = vim.api.nvim_win_is_valid(term.state.win),
-      floating = vim.api.nvim_win_get_config(term.state.win).relative == 'editor',
-      buftype = vim.bo[term.state.buf].buftype,
-    }
-  end)()]])
-  eq(state.win_valid, true)
-  eq(state.floating, true)
-  eq(state.buftype, 'terminal')
+T["Ctrl-o in a terminal goes to the program, not the jumplist"] = _4_
+local function mapped_3f()
+  local function _6_()
+    return (1 == vim.fn.maparg("<C-o>", "n", false, true).buffer)
+  end
+  return child.lua_func(_6_)
 end
-
-T['toggle closes and reopens the same terminal'] = function()
-  local result = child.lua_get([[(function()
-    local term = require('config.terminal')
-    term.toggle()
-    local first_buf = term.state.buf
-    term.toggle()
-    local closed = term.state.win == nil
-    term.toggle()
-    return { closed = closed, same_buf = term.state.buf == first_buf }
-  end)()]])
-  eq(result.closed, true)
-  eq(result.same_buf, true)
+local function _7_()
+  child.cmd("terminal")
+  eq(mapped_3f(), true)
+  toggle()
+  eq(mapped_3f(), true)
+  toggle()
+  child.cmd("enew")
+  eq(mapped_3f(), false)
+  return eq(child.fn.maparg("<C-o>", "n"), "")
 end
-
+T["every terminal gets the Ctrl-o mapping, other buffers keep the jumplist"] = _7_
+local function _8_()
+  local _local_9_ = toggle()
+  local win = _local_9_.win
+  local buf = _local_9_.buf
+  eq(child.api.nvim_win_is_valid(win), true)
+  eq(child.api.nvim_win_get_config(win).relative, "editor")
+  return eq(child.api.nvim_get_option_value("buftype", {buf = buf}), "terminal")
+end
+T["toggle opens a floating terminal"] = _8_
+local function _10_()
+  local first = toggle()
+  eq(toggle().win, nil)
+  return eq(toggle().buf, first.buf)
+end
+T["toggle closes and reopens the same terminal"] = _10_
 return T

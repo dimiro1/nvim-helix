@@ -41,25 +41,39 @@ local function _5_()
 end
 T["completion uses a fuzzy menu without preselection"] = _5_
 local function prompts()
-  return child.lua("local hooks = vim.api.nvim_get_autocmds({group='config.cmdlinecomplete', event='CmdlineChanged'})\n              return vim.tbl_map(function(hook) return hook.pattern end, hooks)")
+  local function _6_()
+    local hooks = vim.api.nvim_get_autocmds({group = "config.cmdlinecomplete", event = "CmdlineChanged"})
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for _, hook in ipairs(hooks) do
+      local val_28_ = hook.pattern
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
+    end
+    return tbl_26_
+  end
+  return child.lua_func(_6_)
 end
-local function _6_()
+local function _8_()
   eq(child.o.wildmode, "noselect:lastused,full")
   eq(child.o.wildcharm, 26)
   eq(vim.tbl_contains(vim.split(child.o.wildoptions, ","), "fuzzy"), true)
   return eq((#prompts() > 0), true)
 end
-T["cmdline completes as you type (cmdline autocompletion)"] = _6_
-local function _7_()
+T["cmdline completes as you type (cmdline autocompletion)"] = _8_
+local function _9_()
   child.type_keys(":", "ech")
   eq(child.fn.wildmenumode(), 1)
   eq(child.fn.getcmdline(), "ech")
   return child.type_keys("<Esc>")
 end
-T["typing a command pops the completion menu unselected"] = _7_
-local function _8_()
+T["typing a command pops the completion menu unselected"] = _9_
+local function _10_()
   child.o.wildoptions = "pum,fuzzy"
-  child.lua("dofile('lua/config/options.lua')")
+  child.cmd("luafile lua/config/options.lua")
   eq(child.o.wildoptions, "pum,fuzzy")
   local patterns = prompts()
   table.sort(patterns)
@@ -70,45 +84,51 @@ local function _8_()
   end
   return nil
 end
-T["reloading options preserves one completion hook per prompt and unique flags"] = _8_
-local function _9_()
+T["reloading options preserves one completion hook per prompt and unique flags"] = _10_
+local function _11_()
   child.api.nvim_buf_set_lines(0, 0, -1, false, {"alpha", "alpine"})
   child.type_keys("/", "alp")
   eq(child.fn.wildmenumode(), 1)
   return child.type_keys("<Esc>")
 end
-T["typing a search pattern pops buffer-word completion"] = _9_
-local function _10_()
-  local hooks
-  local function _11_()
-    return child.lua_get("#vim.api.nvim_get_autocmds({group='nvim.ui2'})")
+T["typing a search pattern pops buffer-word completion"] = _11_
+local function _12_()
+  local function count_hooks()
+    return #vim.api.nvim_get_autocmds({group = "nvim.ui2"})
   end
-  hooks = _11_
-  eq(hooks(), 0)
+  eq(child.lua_func(count_hooks), 0)
   child.api.nvim_ui_attach(80, 24, {})
-  child.lua("require('config.options').enable_ui2()")
-  return eq((hooks() > 0), true)
+  local function _13_()
+    return require("config.options").enable_ui2()
+  end
+  child.lua_func(_13_)
+  return eq((child.lua_func(count_hooks) > 0), true)
 end
-T["experimental ui2 message layer activates with a UI"] = _10_
+T["experimental ui2 message layer activates with a UI"] = _12_
 options("search is smart-case", {ignorecase = true, smartcase = true})
 options("splits open right and below", {splitright = true, splitbelow = true})
 options("the built-in mode message is off (the statusline badge replaces it)", {showmode = false})
-local function _12_()
+local function _14_()
   eq(child.o.showtabline, 0)
   child.cmd("edit a.txt | edit b.txt | tabnew")
   eq(child.o.showtabline, 0)
   return eq(#child.api.nvim_list_tabpages(), 2)
 end
-T["the tab bar never shows, even with several buffers and tab pages"] = _12_
-local function _13_()
+T["the tab bar never shows, even with several buffers and tab pages"] = _14_
+local function _15_()
   return eq((nil ~= string.find(child.o.shortmess, "S", 1, true)), true)
 end
-T["the built-in search count is off (the statusline renders it)"] = _13_
-local function _14_()
-  local config = child.lua("local d = vim.diagnostic.config()\n                              return { d.severity_sort, d.signs, d.virtual_text.current_line,\n                                       d.virtual_lines.current_line }")
+T["the built-in search count is off (the statusline renders it)"] = _15_
+local function _16_()
+  local config
+  local function _17_()
+    local d = assert(vim.diagnostic.config())
+    return {d.severity_sort, d.signs, d.virtual_text.current_line, d.virtual_lines.current_line}
+  end
+  config = child.lua_func(_17_)
   return eq(config, {true, true, false, true})
 end
-T["diagnostics: eol text off the cursor line, expanded on it"] = _14_
+T["diagnostics: eol text off the cursor line, expanded on it"] = _16_
 options("gutter is always visible", {signcolumn = "yes"})
 options("cursorhold is snappy for document highlight", {updatetime = 250})
 return T

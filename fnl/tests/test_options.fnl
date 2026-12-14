@@ -36,8 +36,10 @@
 
 (fn prompts []
   "Read the patterns owned by the command-line completion group."
-  (child.lua "local hooks = vim.api.nvim_get_autocmds({group='config.cmdlinecomplete', event='CmdlineChanged'})
-              return vim.tbl_map(function(hook) return hook.pattern end, hooks)"))
+  (child.lua_func
+    (fn []
+      (local hooks (vim.api.nvim_get_autocmds {:group :config.cmdlinecomplete :event :CmdlineChanged}))
+      (icollect [_ hook (ipairs hooks)] hook.pattern))))
 
 (tset T "cmdline completes as you type (cmdline autocompletion)"
   (fn []
@@ -56,7 +58,7 @@
 (tset T "reloading options preserves one completion hook per prompt and unique flags"
   (fn []
     (set child.o.wildoptions "pum,fuzzy")
-    (child.lua "dofile('lua/config/options.lua')")
+    (child.cmd "luafile lua/config/options.lua")
     (eq child.o.wildoptions "pum,fuzzy")
     (local patterns (prompts))
     (table.sort patterns)
@@ -75,11 +77,13 @@
 (tset T "experimental ui2 message layer activates with a UI"
   (fn []
     ;; Headless startup leaves ui2 disabled until a UI attaches.
-    (local hooks #(child.lua_get "#vim.api.nvim_get_autocmds({group='nvim.ui2'})"))
-    (eq (hooks) 0)
+    (fn count-hooks []
+      "Count UI hooks inside the child so callbacks never cross the RPC boundary."
+      (length (vim.api.nvim_get_autocmds {:group :nvim.ui2})))
+    (eq (child.lua_func count-hooks) 0)
     (child.api.nvim_ui_attach 80 24 {})
-    (child.lua "require('config.options').enable_ui2()")
-    (eq (> (hooks) 0) true)))
+    (child.lua_func #((. (require :config.options) :enable_ui2)))
+    (eq (> (child.lua_func count-hooks) 0) true)))
 
 (options "search is smart-case" {:ignorecase true :smartcase true})
 (options "splits open right and below" {:splitright true :splitbelow true})
@@ -97,9 +101,11 @@
 
 (tset T "diagnostics: eol text off the cursor line, expanded on it"
   (fn []
-    (local config (child.lua "local d = vim.diagnostic.config()
-                              return { d.severity_sort, d.signs, d.virtual_text.current_line,
-                                       d.virtual_lines.current_line }"))
+    (local config
+      (child.lua_func
+        (fn []
+          (local d (assert (vim.diagnostic.config)))
+          [d.severity_sort d.signs d.virtual_text.current_line d.virtual_lines.current_line])))
     (eq config [true true false true])))
 
 (options "gutter is always visible" {:signcolumn :yes})

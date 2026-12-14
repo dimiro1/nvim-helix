@@ -73,7 +73,10 @@ for changes there.
   - [x] Move the four suites that run in the parent editor to Fennel
     (`async`, `git`, `annotate_stream`, `modus_palettes`). Call the modules
     directly, as in the [Git tests](fnl/tests/test_git.fnl).
-  - [ ] For the 28 remaining suites that send Lua to child editors, use
+  - [x] Compile the [startup](fnl/tests/test_startup.fnl) and
+    [terminal](fnl/tests/test_terminal.fnl) suites. Replace embedded Lua
+    in the options tests with native calls and `child.lua_func`.
+  - [ ] For the 26 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from

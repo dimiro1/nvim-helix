@@ -613,12 +613,19 @@ For a module you can call directly, follow fnl/tests/test_git.fnl.
 Use (local test (require :mini.test)) and (local T (test.new_set)).
 Register each behavior with (tset T "description" (fn [] ...)).
 
-For startup, mappings or editor state, follow fnl/tests/test_options.fnl.
+For mappings or editor state, follow fnl/tests/test_options.fnl.
 Start with (local (T child) (dofile "tests/helpers/editor.lua")). The
 helper starts a fresh Neovim with init.lua before each case and stops
-the child after the last case. Read options through child.o and use
-child.api for Neovim calls. In both styles, finish the file with T so
-MiniTest can collect the cases.
+the child after the last case. Use child.o for options, child.fn for
+Vim functions and child.api for Neovim calls. For tests that need their
+own startup arguments, see fnl/tests/test_startup.fnl.
+
+Use child.lua_func when several steps must run together inside the child.
+MiniTest sends the compiled function without its surrounding locals. Pass
+values as arguments and require modules inside the function. For example,
+the terminal test uses (child.lua_func echoed? term) to wait for output
+in a specific buffer. Return plain data such as a count or buffer number.
+Finish the suite with T so MiniTest can collect its cases.
 
 For fnl/tests/test_example.fnl, add tests/test_example to FENNEL_FILES
 in the Makefile before init. Run make fennel. Pass the compiled Lua path
