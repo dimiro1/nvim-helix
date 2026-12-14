@@ -8,84 +8,33 @@
 -- Loaded with dofile() it only returns the module, for the tests.
 local M = {}
 
--- Reader ------------------------------------------------------------------
--- Forms: a symbol is { sym = name }, a string { str = value }, a list a
--- plain array. Only literal palette data needs to read correctly; the rest
--- of a file just has to tokenize without derailing.
+-- Only literal palette forms are interpreted. Everything else stays data.
+local lpeg = vim.lpeg
+local P, S, V = lpeg.P, lpeg.S, lpeg.V
+local C, Cs, Ct = lpeg.C, lpeg.Cs, lpeg.Ct
 
-local function tokenize(text)
-  local tokens, i, n = {}, 1, #text
-  while i <= n do
-    local c = text:sub(i, i)
-    if c:match('%s') then
-      i = i + 1
-    elseif c == ';' then
-      i = (text:find('\n', i, true) or n) + 1
-    elseif c == ',' and text:sub(i + 1, i + 1) == '@' then
-      tokens[#tokens + 1] = ',@'
-      i = i + 2
-    elseif c:match("[()'`,]") then
-      tokens[#tokens + 1] = c
-      i = i + 1
-    elseif c == '"' then
-      local buf, j = {}, i + 1
-      while text:sub(j, j) ~= '"' do
-        if text:sub(j, j) == '\\' then
-          j = j + 1
-        end
-        buf[#buf + 1] = text:sub(j, j)
-        j = j + 1
-      end
-      tokens[#tokens + 1] = { str = table.concat(buf) }
-      i = j + 1
-    elseif c == '?' then
-      -- character literal: ?x or ?\x
-      local j = i + 1
-      if text:sub(j, j) == '\\' then
-        j = j + 1
-      end
-      tokens[#tokens + 1] = { sym = '?char' }
-      i = j + 1
-    else
-      local j = i
-      while j <= n and not text:sub(j, j):match('[%s()";\']') do
-        if text:sub(j, j) == '\\' then
-          j = j + 1
-        end
-        j = j + 1
-      end
-      tokens[#tokens + 1] = { sym = text:sub(i, j - 1) }
-      i = j
-    end
-  end
-  return tokens
-end
+local space = S(" \t\r\n\v\f")
+local skip = (space + P(';') * (1 - P('\n'))^0)^0
+local escaped = P('\\') * C(1) / '%1'
+local string_literal = P('"') * Cs((escaped + (1 - S('"\\')))^0) * P('"')
+local character = P('?') * (P('\\') * 1 + 1)
+local symbol = C((P('\\') * 1 + (1 - space - S([[()";'\]])))^1)
+local prefix = P(',@') + S("'`,")
 
-local quotes = { ["'"] = true, ['`'] = true, [','] = true, [',@'] = true }
+-- Require the entire input to parse, including the closing delimiter of every list.
+local forms = Ct(skip * (V('form') * skip)^0)
+local reader = P({
+  forms * -P(1),
+  form = P('(') * forms * P(')')
+    + prefix * skip * V('form') / function(value) return { { sym = 'quote' }, value } end
+    + string_literal / function(value) return { str = value } end
+    + character / function() return { sym = '?char' } end
+    + symbol / function(name) return { sym = name } end,
+})
 
+---Read literal lists, symbols and strings without executing any upstream code.
 function M.read_all(text)
-  local tokens, pos = tokenize(text), 1
-  local function read()
-    local t = tokens[pos]
-    pos = pos + 1
-    if t == '(' then
-      local list = {}
-      while tokens[pos] ~= ')' do
-        list[#list + 1] = read()
-      end
-      pos = pos + 1
-      return list
-    end
-    if quotes[t] then
-      return { { sym = 'quote' }, read() }
-    end
-    return t
-  end
-  local forms = {}
-  while pos <= #tokens do
-    forms[#forms + 1] = read()
-  end
-  return forms
+  return (assert(reader:match(text), 'invalid or incomplete Elisp form'))
 end
 
 -- Symbol name of a read form, or nil for anything else.

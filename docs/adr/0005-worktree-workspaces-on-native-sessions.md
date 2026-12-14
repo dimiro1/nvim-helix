@@ -1,6 +1,14 @@
 # Worktree workspaces: native sessions keyed by worktree root, no plugin
 
-The user switches git worktrees constantly and wants each worktree to own its editing state — buffers, windows, tabs saved on leave, restored on return (a *Workspace*, see CONTEXT.md). We rolled this ourselves on `:mksession` keyed by worktree root: `wt list --format=json` feeds Neovim's `vim.ui.select` (`Space W` / `:Worktrees`); switching saves the current workspace, wipes buffers, `:cd`s (which feeds zoxide and refreshes the statusline branch), then restores the target's session — or opens the file picker on first visit. Switches are blocked while modified buffers exist.
+A workspace is a Git worktree root together with its buffers, windows and
+tabs. Neovim saves that layout with `:mksession` under a key derived from
+the root.
+
+`Space W` and `:Worktrees` present the output of `wt list --format=json`
+through `vim.ui.select`. Switching saves the current layout, wipes the
+buffers, changes directory and restores the destination's session. On a
+first visit the default action opens the file picker. Unsaved changes
+block the switch.
 
 ## Considered Options
 
@@ -15,7 +23,7 @@ Per ADR 0004, sessions are native, Worktrunk supplies worktree information, and 
 - Worktrunk (`wt`) is required. The picker uses its structured list and shows uncommitted line counts and ahead/behind status. Missing Worktrunk, failed commands, and invalid JSON produce explicit errors; there is no Git-only listing fallback. Neovim still owns session switching instead of asking `wt switch` to change an editor's directory.
 - `:Wt switch` uses the path from Worktrunk's structured result to enter the workspace. A floating terminal keeps Worktrunk's prompts interactive. Switch target completion reads Git's worktree registry, and flags and base branches use Worktrunk's completion. The command checks workspace identity and unsaved buffers before entering.
 - `switch()` takes an optional first-visit action. Review workspaces open the changed-file picker instead of the file picker, because the PR's changes are the worktree's uncommitted changes.
-- The picker in `config.pickers`, `:Wt`, and the review workflow from ADR 0014 share `config.worktrunk` for CLI calls and `config.worktrees` for workspace sessions. Review decides when to save, move, or delete a session. A path returned alongside a failed exit remains available to the caller.
+- The menu in `config.worktree_picker`, `:Wt`, and the review workflow from ADR 0014 share `config.worktrunk` for CLI calls and `config.worktrees` for workspace sessions. Review decides when to save, move, or delete a session. A path returned alongside a failed exit remains available to the caller.
 - Any `:Wt` command can delete the worktree Neovim is in: `remove`, `merge`, `step prune`, or a user alias. Neovim has no shell integration to follow Worktrunk back to the main worktree, so `:Wt` reads Git's worktree registry before each command and again after it exits. Sessions of deregistered worktrees are deleted. Each command also gets the cd directive file Worktrunk's shell integration would provide, so wt writes where it would send the shell instead of warning that it cannot change directory. If the current worktree is gone, Neovim enters that directed worktree (`wt merge dev` goes to dev), or the one Worktrunk marks as main when there is none, without saving a session for the removed one. The registry, not the directory, is the signal: `wt merge` deregisters before deleting the directory in the background. `remove`, `merge`, and `step prune` are blocked while buffers are unsaved. A worktree removed by an alias can still leave unsaved buffers behind; Neovim then stays put and points to `:Worktrees`.
 - `:WtRemove` is shorthand for `:Wt remove`. Its bang adds `--force`, following Vim's `!` convention, instead of forcing by default or prompting. Without it, Worktrunk refuses to remove a dirty worktree and its error stays in the terminal.
 - Integrations follow switches through native `User` autocmds instead of the workspace module knowing them: `WorkspaceSave { root }` before any session is written (including the review save on exit), `WorkspaceLeave { from, to }` before leaving, and `WorkspaceEnter { from, to }` after the target's session or first visit. Neovim's own `DirChanged` was rejected: it fires after the session is saved and on every `:cd`, including zoxide jumps.

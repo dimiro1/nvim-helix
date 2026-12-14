@@ -1,0 +1,870 @@
+*config-fennel.txt*    Customizing this Neovim setup with Fennel
+
+                                                             *config-fennel*
+For everyday use, see |config-guide|. To change the configuration, start
+with the Neovim behavior you want. A setting takes one line. A function
+can serve a command and a key. A macro helps when several declarations
+need the same checks or the same callback wiring.
+
+    Find the right file and try a change     |config-fnl-files|
+    Read a Fennel module                     |config-fnl-idioms|
+    Add or configure a plugin                |config-fnl-plugins|
+    Add a command from scratch               |config-fnl-command|
+    Give it a key                            |config-fnl-keys|
+    Register events and filetype defaults    |config-fnl-events|
+    Configure language servers               |config-fnl-lsp|
+    Run a task without blocking the editor   |config-fnl-async|
+    Log a background failure                 |config-fnl-log|
+    Change a theme                           |config-fnl-colors|
+    Read or extend a macro                   |config-fnl-macros|
+    Check your work and diagnose a problem   |config-fnl-check|
+
+Press Ctrl-] on a link to follow it and Ctrl-t to come back. Paths below
+are relative to the configuration directory. Find it with >
+    :echo stdpath('config')
+<
+==============================================================================
+Find the right file                                         *config-fnl-files*
+
+Neovim starts with init.lua, generated from fnl/init.fnl. The build also
+generates the files in lua/config/, colors/ and after/ftplugin/. Check the
+first line of a generated file to find its source. You only need the Fennel
+compiler when rebuilding the configuration.
+
+    Leaders and theme        fnl/init.fnl
+    Editor options           fnl/config/options.fnl
+    Plugin setup             fnl/config/plugins.fnl
+    Plugin declarations      fnl/config/pack.fnlm
+    Language selection       fnl/init.fnl
+    Shared LSP behavior      fnl/config/lsp.fnl
+    Language servers         fnl/config/languages/
+    Annotation commands      fnl/config/annotate.fnl
+    Annotation cache         fnl/config/annotate/cache.fnl
+    Annotation backends      fnl/config/annotate/stream.fnl
+    Annotation processes     fnl/config/annotate/process.fnl
+    Annotation ranges        fnl/config/annotate/ranges.fnl
+    Annotation prompts       fnl/config/annotate/prompt.fnl
+    Annotation display       fnl/config/annotate/render.fnl
+    Callers and references   fnl/config/annotate/context.fnl
+    Temporary LSP documents  fnl/config/annotate/documents.fnl
+    Global keymaps           fnl/config/keymap_specs.fnl
+    Keypress behavior        fnl/config/keymap_actions.fnl
+    Mapping registration     fnl/config/keymaps.fnl
+    Split focus and resizing fnl/config/windows.fnl
+    Project and buffer paths fnl/config/project.fnl
+    Directory explorer       fnl/config/explorer.fnl
+    Picker declarations      fnl/config/pickers.fnl
+    Menu labels and previews fnl/config/picker_ui.fnl
+    Command palette          fnl/config/commands.fnl
+    Git permalinks           fnl/config/permalink.fnl
+    Commands and events      The feature's own module, e.g.
+                             fnl/config/review.fnl
+    Statusline breadcrumbs   fnl/config/breadcrumbs.fnl
+    Statusline events        fnl/config/statusline.fnl
+    Statusline layout        fnl/config/statusline/layout.fnl
+    Statusline colors        fnl/config/statusline/style.fnl
+    Go buffer entry point    fnl/ftplugin/go.fnl
+    Go commands and hooks    fnl/config/go.fnl
+    Async process helpers    fnl/config/async.fnl
+    Git operations           fnl/config/git.fnl
+    GitHub CLI requests      fnl/config/github.fnl
+    Worktrunk CLI requests   fnl/config/worktrunk.fnl
+    Worktrunk commands       fnl/config/worktrunk_command.fnl
+    Worktree selection       fnl/config/worktree_picker.fnl
+    Shared floating window   fnl/config/float.fnl
+    Workspace sessions       fnl/config/worktrees.fnl
+    Review commands          fnl/config/review.fnl
+    Review stack order       fnl/config/review/stack.fnl
+    Review checkout setup    fnl/config/review/worktree.fnl
+    Saved review progress    fnl/config/review/state.fnl
+    Shared macros            fnl/config/macros.fnlm
+    Theme macros             fnl/config/highlights.fnlm
+    Anysphere palette        fnl/config/themes/anysphere.fnl
+    Modus and Standard       fnl/config/themes/modus.fnl
+    Redshift and Midnight    fnl/config/themes/redshift.fnl
+    Redshift exports         fnl/config/redshift.fnl
+    Theme loader             fnl/config/themes/core.fnl
+
+Startup order ~
+Edit fnl/init.fnl to change the leader keys or start a feature. Both
+leaders default to Space. Set them before any plugins define mappings.
+Editor options load first. Each setup call loads a module and passes the
+remaining arguments to its setup function. Keep (setup :config.plugins)
+before the colorscheme so plugin themes are available and the chosen
+theme can override plugin defaults.
+
+Use lazy-call to pass an action that can wait until an event or keypress.
+For example, the workspace and review setup calls choose their pickers
+without loading the picker registry. See |config-fnl-events|.
+
+The Makefile lists everything that needs compiling. Add a setup call
+only for features that start with Neovim. Helpers load when a module
+requires them. Neovim runs filetype plugins when a buffer gets its type.
+
+Annotation settings ~
+To change the default model for :Annotate, edit models in annotate.fnl.
+You can also set vim.g.annotate_models before the module loads. Each key
+is a backend name (claude or codex) and its value is a model name.
+
+To change the instructions for :Annotate, edit prompt.fnl. Increase its
+version when existing notes should be regenerated. The cache uses that
+number in its keys. To adjust how many callers to include or how long to
+wait for the language server, edit limits in context.fnl.
+
+To change the prefix or spacing above annotated lines, edit virt-lines
+in render.fnl. The highlights function sets default colorscheme links for
+AnnotateNote, AnnotateOverview and AnnotateStale. A theme can override
+any of these groups.
+
+Statusline settings ~
+Git and breadcrumbs are enabled by default. To turn either off, change
+the statusline setup call in fnl/init.fnl. For a minimal setup use >
+    (setup :config.statusline {:git false :breadcrumbs false})
+<
+The Git switch controls the branch, worktree and diff counts. The
+breadcrumbs switch controls the scope names beside the file. Repeating
+setup keeps any setting you leave out.
+
+To change the separator between the file and its enclosing scopes, edit
+crumbs.separator in breadcrumbs.fnl. The same separator joins nested
+names. Tree-sitter treats async-fn, defcommand and command! as ordinary
+lists. The declaration function tells the statusline where to find their
+names. Extend it when a new macro introduces a named scope.
+
+In statusline/layout.fnl, field calls set the left-to-right order of the
+details after the cursor position. Each number is the minimum width in
+columns at which the field appears. >
+    (field :encoding 80)
+    (field :line_ending 90)
+    (field :filetype 60)
+<
+Move :filetype above :encoding to show the language first. Lower 60 to
+50 to keep it visible in narrower splits. Each field can appear once.
+
+To change a badge, edit its mode call in statusline/style.fnl. >
+    (mode :INS :StatuslineModeInsert :PreProc [:i :ic :ix])
+<
+The three Insert modes share the INS label and StatuslineModeInsert
+highlight. Its fill follows the theme's PreProc foreground. Each Vim
+mode can belong to only one badge.
+
+Try a change ~
+For a quick first change, try :setlocal colorcolumn=88 in a code window.
+Use :setlocal colorcolumn= to clear it. To set it everywhere, add
+(set vim.o.colorcolumn "88") in fnl/config/options.fnl.
+To choose a different column per window, follow |config-fnl-command|.
+
+Use vim.o to set a value and vim.opt to extend an existing list. >
+    (set vim.o.number true)
+    (set vim.o.showmode false)
+    (set vim.o.signcolumn :yes)
+    (vim.opt.wildoptions:append :fuzzy)
+<
+The last line keeps the other completion flags. See :help 'wildoptions'
+for the available flags. The build tries the settings in clean Neovim
+before replacing compiled files.
+
+To edit Fennel, use Fennel 1.6.1 and optionally fennel-ls. Run these from
+the repository root after changing a .fnl source or a .fnlm macro file. >sh
+    make fennel
+    make test-fennel
+    make run
+<
+The first command rebuilds Lua. The second compares the generated files
+and checks macros and callbacks. The last starts a fresh editor with this
+checkout and separate plugin and state directories. An existing editor
+keeps its already loaded modules. Restart it to use the new definitions.
+
+==============================================================================
+Read a Fennel module                                       *config-fnl-idioms*
+
+Read a form from the first word. (vim.notify "Saved") calls vim.notify
+with one string. A function returns the value of its last expression.
+Here is a complete module that reports the current file's name. >fennel
+    (fn file-name [buf]
+      "Return the buffer's basename or [No Name] for an unnamed buffer."
+      (let [path (vim.api.nvim_buf_get_name buf)]
+        (if (= path "") "[No Name]" (vim.fs.basename path))))
+
+    (fn show []
+      "Display the current buffer's name."
+      (vim.notify (file-name 0)))
+
+    {: show :file_name file-name}
+<
+The functions are local to the file. The last table is what require
+returns. Inside the file call (file-name 0) directly. Outside, a Lua
+caller uses module.file_name(0). Only export what other code needs.
+
+Give each named function, macro and async-fn task a docstring right after
+its parameter vector. Describe what a caller gets back or what changes.
+With fennel-ls attached, put the cursor on file-name and press Space k to
+read its documentation. This works across modules too. Try Space k on
+graphql in the github.graphql call in fnl/config/review/github.fnl.
+flsproject.fnl tells the server where to find the imported Fennel source.
+The build leaves docstrings out of the Lua output.
+Use inline comments to explain a decision inside the implementation.
+
+    :name                  A string, equivalent to "name".
+    [a b]                  An ordered list, indexed from 1.
+    {:buf buf :once true}  A table with named fields.
+    {: buf}                Short for {:buf buf}. The space matters.
+    (. vim.b buf :seen)    Read vim.b[buf].seen using a dynamic index.
+    (tset vim.b buf :seen true)
+                           Write that buffer variable.
+    (local x value)        Bind x for the rest of the surrounding scope.
+    (let [x value] ...)    Limit the binding to the enclosed expressions.
+    (var n 0)              Allow rebinding with (set n (+ n 1)).
+    (local (ok v) (pcall f))
+                           Capture two Lua return values.
+    (local {: setup} mod)  Take the setup field from a table.
+    (task:on_complete f)   Call a Lua method with task as its receiver.
+
+Read (each [_ item (ipairs items)] ...) as a loop for side effects.
+Use icollect to build a list from the loop's results. It skips nil, which
+lets a when expression filter items. In fnl/config/processes.fnl this
+keeps one entry per process even when it has several listening sockets.
+
+Use case to match a table's shape. In fnl/config/annotate/stream.fnl,
+parse-codex matches {:type :error : message}. The type must be "error"
+and the message field is bound to the local name message. The surrounding
+where checks that message is a string. If a check fails, case tries the
+next pattern. An event that matches no pattern returns nil.
+
+Pass a function by name when a step varies between callers. In
+fnl/config/worktrees.fnl, switch passes save-session to enter and evacuate
+passes delete-session. Both wait until enter has checked for unsaved edits
+and a valid destination. Writing (save-session root) in the argument list
+would save immediately, before those checks.
+
+A local table can still have mutable fields. Use a module-local flag for
+one editor-wide preference, vim.b[buf] for a buffer choice, and vim.wo for
+an option of the current window. See fnl/config/termbg.fnl for the first
+case and fnl/config/document_highlight.fnl for the second.
+
+==============================================================================
+Add or configure a plugin                                 *config-fnl-plugins*
+
+Edit the github-plugins list in fnl/config/plugins.fnl. Each string names
+a GitHub repository. To pass options to vim.pack, put the repository and
+its options together in brackets. Here are three existing entries. >fennel
+    (import-macros {: github-plugins} :fnl.config.pack)
+    (github-plugins
+      "ibhagwan/fzf-lua"
+      ["nvim-treesitter/nvim-treesitter" {:version :main}]
+      ["rose-pine/neovim" {:name :rose-pine}])
+<
+The compiler supplies :src and checks for duplicate installation names.
+Use :name when two repositories have the same final component. Keep the
+Tree-sitter plugins on main so their parsers and queries stay compatible.
+With fennel-ls attached, press Space k on the github-plugins call to see
+the exact list of package specs the macro generates.
+
+The list controls installation. If a plugin needs setup, call configure
+after (vim.pack.add specs) in the same file. For example, (configure :oshen)
+calls require('oshen').setup(). Pass the plugin's own options as a second
+argument. Keep the calls in startup order so you can see which plugins
+are ready when a callback runs.
+
+Use setup-editing as a guide. To customize mini.move, add its options to
+(configure :mini.move). To highlight another word like TODO, add its name
+to the list in setup-hipatterns. The loop gives each word the same matching
+rule. Define the corresponding MiniHipatterns highlight group in your theme.
+
+Run make fennel and make run, then review any changes Neovim made to
+nvim-pack-lock.json.
+
+==============================================================================
+Add a command from scratch                                *config-fnl-command*
+
+This example adds :GuideColumn 88 to show a vertical guide in the current
+window. :GuideColumn off clears it. The example is optional.
+
+1. Create fnl/config/guide_column.fnl with this complete module. >fennel
+    (import-macros {: defcommand} :fnl.config.macros)
+
+    (fn parse-column [raw]
+      "Return a colorcolumn setting or nil and an error message."
+      (if (= raw "off") ""
+          (raw:match "^[1-9]%d?%d?$") raw
+          (values nil "Expected a column from 1 to 999 or off")))
+
+    (defcommand GuideColumn "Show a column guide in this window"
+      [column {:parse parse-column :prompt "Column or off: "}]
+      (set vim.wo.colorcolumn column))
+
+    {:setup GuideColumn.setup :set_column GuideColumn.run}
+<
+2. Add guide_column to FENNEL_MODULES in Makefile. Use the name relative
+   to fnl/config/ without the extension. For a nested file, use a slash
+   as in review/git. The build writes lua/config/guide_column.lua.
+
+3. Add (setup :config.guide_column) in fnl/init.fnl, for example after
+   (setup :config.processes). This calls GuideColumn.setup when Neovim
+   starts.
+
+4. Run make fennel and make run. In a file window, try :GuideColumn 88
+   and check :setlocal colorcolumn? for the value. Try :GuideColumn bad
+   and check that 88 is still set. Run :GuideColumn with no argument to
+   get a prompt. Cancel it with Esc, then try :GuideColumn off.
+
+Why two entry points? ~
+GuideColumn.setup registers the Ex command. Its description appears in
+Space ? unless a help entry supplies a longer preview. GuideColumn.run
+takes the raw input directly. Both paths use the same parser. A parser
+returns a value on success or (values nil message) on failure. Only the
+interactive path opens a prompt. Call the exported function from Lua with >
+    :lua require('config.guide_column').set_column('88')
+<
+To check a command's preview without opening the picker, use >
+    (local commands (require :config.commands))
+    (local item (: (vim.iter (commands.list)) :find #(= $1.name :GuideColumn)))
+    (when item (vim.print (commands.docs item.name item.definition)))
+<
+Run this in the buffer where you use the command. A buffer-local command
+takes precedence over a global command with the same name.
+
+Choose the argument form that matches the command. ~
+    []                          No input.
+    [path {:complete :file}]    One string with filename completion.
+    [n {:prompt "Number: "}]    Prompt if omitted. Empty input cancels.
+    [words {:nargs "*"}]        A list of zero or more arguments.
+    [words {:nargs "+"}]        A list of one or more arguments.
+
+The list forms use Neovim's fargs, including its handling of escaped
+spaces. Pass a list to .run for those forms. A prompt takes a single
+value. See fnl/config/processes.fnl for a parser and fnl/config/zoxide.fnl
+for a list.
+
+When you want the native callback arguments ~
+Use command! to register a callback directly. This example lets you see
+how Neovim handles a bang and escaped spaces in the current buffer. >fennel
+    (import-macros {: command!} :fnl.config.macros)
+
+    (command! :GuideArgs "Show the arguments and bang"
+              (fn [{: fargs : bang}] (vim.print fargs bang))
+              {:buffer 0 :nargs "*" :bang true})
+<
+Try :GuideArgs! two\ words three. The first item in fargs is "two words"
+and bang is true. Omit :buffer for a global command. Other options, such
+as :complete, go straight to Neovim. See fnl/config/worktrunk_command.fnl
+for :WtRemove and fnl/config/go.fnl for a buffer-local example.
+
+Use defcommand for parsing, prompting or a separate .run entry point.
+Its description also serves as the docstring for .run. Direct calls to
+vim.api.nvim_create_user_command work too, as in :ReviewOpen.
+
+==============================================================================
+Give it a key                                                *config-fnl-keys*
+
+For the example above, check :verbose nmap <Space>8 for an existing
+binding. If free, add this one row inside the existing :bindings list in
+fnl/config/keymap_specs.fnl. >fennel
+    [:n "<Leader>8" (lazy-call :config.guide_column :set_column "88")
+     "Show a guide at column 88"]
+<
+After rebuilding and restarting, Space 8 calls the same function as the
+command. The four fields are mode, keys, action and description. Use
+[:n :x] for Normal and Visual mode together. lazy-call builds a callback
+that loads the module when the key is pressed and passes along its
+arguments. Here the parser expects a string, so keep the quotes on "88".
+
+For a picker, use (pick :files) or substitute another name from
+fnl/config/pickers.fnl. Each fzf call there declares one action. >
+    (fzf :buffers "Buffers" :buffers)
+    (fzf :global_search "Search" :live_grep #{:cwd (project-root)})
+<
+The first argument is the name to use in (pick ...). The label becomes
+the prompt, e.g. "Search> ". The third argument names the fzf-lua method.
+Omit the last argument for default options. The # in #{...} makes a
+function that returns a fresh table each time. This lets Space / follow
+the focused file as you move between projects.
+
+When writing a picker, choose its starting directory at call time. >
+    (local project (require :config.project))
+    (project.root)         ;; Space f starts at the focused project's root
+    (project.buffer_dir)   ;; Space . starts in the current file's folder
+<
+For session operations, use (workspaces.current_root) from config.worktrees.
+It follows the active worktree even when you open a file from another repo.
+
+Edit native menu labels in fnl/config/picker_ui.fnl. Key descriptions
+live with the bindings so they can explain the shortcut in more detail.
+
+For a menu that previews text, follow fnl/config/zoxide.fnl. >
+    (ui.select_with_preview dirs
+      {:kind :zoxide :prompt ui.PROMPTS.zoxide
+       :format_item label :contents ui.path_contents}
+      cd)
+<
+Here ui is config.picker_ui. The label function formats a row. The
+contents function returns lines and an optional filetype, or nil to
+skip the preview. The helper frees its scratch buffer before calling
+cd with the selected directory. Cancelling just frees the buffer.
+For a menu without a preview, call vim.ui.select directly.
+
+Keep global shortcuts and descriptions in fnl/config/keymap_specs.fnl.
+Put callbacks that interpret a keypress, such as selecting a line or
+Visual range to move, in fnl/config/keymap_actions.fnl. Put reusable
+actions in their feature module. For example, try these in a split tab. >
+    :lua require('config.windows').focus(2)
+    :lua require('config.windows').resize_width('>', 3)
+<
+The first call selects the second split in screen order. The second moves
+the divider three columns to the right. Omitting the count uses the Vim
+count at the time of the call.
+
+An optional fifth field sets mapping options. Use booleans for each.
+    {:remap true}                  Follow another mapping, as Space c does.
+    {:expr true}                   Use the callback's result as keys.
+    {:expr true :replace_keycodes false}
+                                   Return already encoded keys, as Enter does.
+
+defkeys checks for duplicate mode/key pairs across the declaration.
+fnl/config/keymaps.fnl registers the resulting rows with vim.keymap.set.
+Check for plugin and buffer-local bindings in the affected buffer too.
+For example, :verbose nmap gr lists shortcuts that share the references
+prefix. Setup removes Neovim's built-in gr mappings. A longer custom
+shortcut survives a reload and can make gr wait for another key.
+
+Two other lists in the same declaration make paired mappings.
+    :textobjects   [:f :function "Function"] gives if and af.
+    :motions       [:f "@function.outer" "function"] gives ]f and [f.
+
+Keep a buffer-local shortcut with the feature that knows when it applies.
+For example, terminal.fnl binds Ctrl-o on TermOpen and fnl/config/go.fnl
+removes the source/test shortcut when the filetype changes. Use
+:verbose nmap <buffer> to inspect local mappings. For plugin-provided
+shortcuts such as Mini's text operators, see fnl/config/plugins.fnl.
+See |config-fnl-events| for filetype setup and cleanup.
+
+==============================================================================
+Register events and filetype defaults                      *config-fnl-events*
+
+This module reports each Markdown file you save. Wire it up the same way
+as the command example, with its own module name. >fennel
+    (import-macros {: augroup} :fnl.config.macros)
+
+    (fn setup []
+      "Report the filename after each Markdown save."
+      (augroup :config.markdown_notice
+        (autocmd :BufWritePost {:pattern "*.md"} [ev]
+          (vim.notify (.. "Saved " (vim.fs.basename ev.file))))))
+
+    {: setup}
+<
+The augroup owns its handlers. Calling setup twice clears and replaces
+only that named group's handlers. Give unrelated features distinct names.
+The macro supplies the group and callback, and ends the callback with nil
+so a truthy result cannot accidentally unregister it.
+
+    [ev]          Receive the event. Use [] if you ignore it.
+    {:once true}  Run once and let Neovim remove the handler.
+    {: buf}       Restrict the event to buf. Omit :pattern in this case.
+    {:when ok}    Decide at registration time whether to install the hook.
+    {:command "redrawstatus"}
+                  Run an Ex command. Omit the argument vector and body.
+
+For a condition that can change after setup, check it inside the callback.
+If you create a separate group per buffer, include the buffer number in
+its name and remove the group when that buffer unloads.
+
+For workspace changes, subscribe to a User event in the feature that
+needs it. fnl/config/worktrees.fnl emits these events in order on a switch.
+
+    WorkspaceLeave   ev.data.from and ev.data.to name the two roots.
+    WorkspaceSave    ev.data.root names the layout about to be saved.
+    WorkspaceEnter   The session or first visit is ready at ev.data.to.
+
+Leaving a removed worktree skips WorkspaceSave. A blocked switch emits
+none of these events. See fnl/config/zoom.fnl for a save hook and
+fnl/config/claude.fnl for paired leave and enter hooks.
+
+Choose what opens in a new workspace in fnl/init.fnl. >
+    (setup :config.worktrees
+      {:on_first_visit (lazy-call :config.pickers :files)})
+    (setup :config.review
+      {:on_first_visit (lazy-call :config.pickers :changed_files)})
+<
+To print the new directory, replace the first lazy-call with
+(fn [] (vim.cmd.pwd)). A review can keep its own picker or follow the
+workspace preference if you use (setup :config.review) at startup.
+Rebuild with make fennel and restart. Calling setup without options in
+a running editor keeps the previous callback.
+
+An individual switch can supply a callback as its second argument. It
+takes priority over the workspace default. A saved session restores the
+layout and skips both callbacks.
+
+For language defaults add fnl/ftplugin/<filetype>.fnl and list the filetype
+in FENNEL_FTPLUGINS. Neovim loads after/ftplugin/<filetype>.lua after its
+own defaults. Leave it out of fnl/init.fnl. In fnl/ftplugin/go.fnl,
+go.attach sets up the current buffer. Appending to b:undo_ftplugin keeps
+Neovim's own cleanup intact when the filetype changes.
+
+Keep setup and cleanup together. In fnl/config/go.fnl, attach
+installs the Go commands, mapping and hooks. Both BufUnload and a filetype
+change call undo. It checks the current callbacks before deleting commands
+and mappings so a replacement survives. The buffer keeps its formatting
+preference for the next time it loads.
+
+==============================================================================
+Configure language servers                                    *config-fnl-lsp*
+
+Choose languages in fnl/init.fnl. For example, to start only Pyright and
+fennel-ls and skip automatic reference highlights, use >
+    (setup :config.lsp
+      {:languages [:python :fennel]
+       :document_highlight false})
+<
+Each entry names a file in fnl/config/languages/. Use :typescript for
+both JavaScript and TypeScript. Removing :go leaves Go's filetype commands
+and mappings available. Use :languages [] to disable all managed servers.
+
+The three switches start on. :completion enables native LSP completion
+and :document_highlight adds reference highlights and the buffer toggle.
+With :hover false, Space k opens ordinary Neovim hover help without the
+extra Escape mappings. Calling setup again keeps omitted settings and
+replaces the language list when you supply one.
+
+To add a server, follow fennel.fnl. Set :name to the Neovim server name
+and :server to the table for vim.lsp.config. Its cmd starts the server,
+filetypes lists the buffers it handles, and root_markers gives the project
+search order. Add languages/<file> to FENNEL_MODULES in the Makefile and
+the file stem to :languages in fnl/init.fnl. Run make fennel and restart.
+
+Where should a language feature live? ~
+
+    Before detection        Java's BufReadCmd reads jdt:// classes before
+                            it sets the filetype. Its setup and teardown
+                            follow the server selection.
+    On filetype detection   Use an ftplugin for buffer commands, mappings
+                            and save hooks. See |config-fnl-events|.
+    On client startup       Use :server callbacks. Python's :on_init picks
+                            the project interpreter once per client.
+    Across languages        Edit fnl/config/lsp.fnl for shared completion,
+                            hover and reference highlighting.
+
+TypeScript, Fennel and Lua only need server settings. The Lua settings
+also drive make check.
+
+==============================================================================
+Run a task without blocking the editor                      *config-fnl-async*
+
+Use async-fn to define a named function that starts a task on each call.
+Use fn for a helper that runs inside an existing task, even if it yields.
+This example asks Git for a repository root. >fennel
+    (import-macros {: async-fn} :fnl.config.macros)
+    (local await-system (. (require :config.async) :checked))
+
+    (async-fn find-root [dir]
+      "Return a task that resolves to the Git root containing dir."
+      (let [out (await-system [:git :rev-parse "--show-toplevel"]
+                              {:cwd dir :text true})]
+        (vim.trim out.stdout)))
+
+    {:find_root find-root}
+<
+Calling find-root returns a named Neovim task. Inside another task use
+(vim.async.await (find-root dir)) for its result. From a key or command,
+use (task:on_complete callback). The callback receives the error first
+and then the result. See fnl/config/processes.fnl for both paths through
+a completion callback.
+
+await-system is a local name for config.async.checked. It yields while
+the process runs and raises an error on failure. Pass an extra exit code
+only when the tool uses that code for an expected empty result. The file
+search in fnl/config/explorer.fnl accepts 1 for no matches.
+
+When a failed command can still produce a useful result, use
+config.async.system to keep both output streams. In fnl/config/worktrunk.fnl
+the create function returns a checkout and an error if a hook fails after
+creation. Bind both results with (local (checkout err) (wt.create root opts))
+so the caller can keep track of the new directory.
+
+Logging a background failure ~                              *config-fnl-log*
+
+Use |vim.notify()| when a command fails and the user needs to act. For a
+background failure that can be investigated later, use |vim.log.new()|
+in the feature that knows what went wrong. Reporting it in config.async
+as well would duplicate the message and could flag expected exit codes.
+
+The DirChanged hook in fnl/config/zoxide.fnl calls (track vim.v.event.cwd).
+The protected call also covers Zoxide disappearing after startup. >fennel
+    (local log (vim.log.new {:name :zoxide}))
+
+    (fn track [dir]
+      "Keep directory changes working even when Zoxide fails."
+      (local ok (pcall vim.fn.system [:zoxide :add dir]))
+      (local code vim.v.shell_error)
+      (if (not ok) (log.warn "could not start zoxide add")
+          (not= code 0) (log.warn "zoxide add failed" {: code}))
+      nil)
+<
+Create the logger once at module scope. The default threshold is WARN.
+The first warning or error creates the file. To read the Zoxide log, use >
+    :view `=stdpath('log') .. '/zoxide.log'`
+<
+When several modules belong to one feature, they can share the same
+logger. The cache and CLI runner use (require :config.annotate.log)
+to write to annotate.log.
+
+For temporary tracing, add (vim.log.set_level log vim.log.levels.DEBUG)
+after creating the logger and call (log.debug ...) where needed. Entries
+point to the compiled Lua file and line. Avoid logging working directories,
+prompts and raw command output.
+
+Choosing a shared helper ~
+For Git in an async task, use (git.run root :rev-parse :HEAD). It yields
+until Git exits and raises an error on failure. For a synchronous lookup,
+(git.head root) returns a commit ID or nil and an error. When filenames
+may contain newlines, use git.raw with Git's -z flag to preserve the NUL
+separators. The statusline reads HEAD with git.branch during buffer events
+and uses the cached value while drawing.
+
+If you already have a remote and commit, format a link directly. >
+    (local permalink (require :config.permalink))
+    (permalink.build "git@gitlab.com:team/demo.git"
+                     {:commit :abc123 :path "src/main.lua" :range [3 9]})
+<
+This returns https://gitlab.com/team/demo/-/blob/abc123/src/main.lua#L3-9
+without loading Git. To link the current buffer, use (permalink.get [3 9]).
+It looks up the repository and returns a table with :url and :dirty.
+Both functions return nil and a message on failure.
+
+Inside a task, use (github.repository root) to discover the repository
+from origin. If you already have the host and name, pass them directly. >
+    (local github (require :config.github))
+    (local repo {:host "code.example.org" :name "team/fork"})
+    (github.api repo "pulls/17" root)
+<
+Here root is the working directory for gh. Both github.api and
+github.graphql use the supplied host without loading config.git.
+See fnl/config/review/github.fnl for how reviews save this information.
+
+To change how a stack skips closed PRs or resumes a review, edit
+fnl/config/review/stack.fnl. Its functions accept ordinary tables. The
+GitHub adapter fetches the pages and the review commands supply the
+saved position. To change the first-visit action, see |config-fnl-events|.
+
+To test Worktrunk parsing with saved output, bind wt with
+(local wt (require :config.worktrunk)). Pass the JSON from
+wt list --format=json to (wt.parse_list raw). For a switch, pass the
+process result to (wt.switch_result out). Read both return values because
+a failed hook can leave a checkout on disk. Neither parser runs a command.
+
+For :Wt switch completion, edit git.checkouts to change which checkouts
+count as live. The checkout-targets function in fnl/config/worktrunk.fnl
+chooses between branch names and paths. Both Git and Worktrunk completion
+wait up to 150 ms.
+
+To change the rows shown by Space W, edit fnl/config/worktree_picker.fnl.
+From the config directory, try a sample in clean Neovim. >
+    (vim.opt.runtimepath:prepend ".")
+    (local menu (require :config.worktree_picker))
+    (local rows [{:branch :main :path "/repos/app" :added 3}
+                 {:branch :topic :path "/repos/topic" :ahead 2 :base :main}])
+    (vim.print (menu.labels rows "/repos/app"))
+<
+The optional second argument is the resolved path of the current checkout.
+Omit it to hide the marker. Only (menu.pick) needs Worktrunk and sessions.
+
+==============================================================================
+Change a theme                                             *config-fnl-colors*
+
+To change the startup theme, edit (vim.cmd.colorscheme :redshift-midnight)
+in fnl/init.fnl. Run make fennel and restart Neovim. Try the
+name with :colorscheme first to make sure it loads.
+
+For Redshift, edit fnl/config/themes/redshift.fnl. Change :keyword in
+palette to recolor keywords in both variants. Change :canvas in midnight
+to adjust only the darker background. Both share the highlight groups
+and terminal color order under deftheme. Run make fennel and try both
+:colorscheme redshift and :colorscheme redshift-midnight in a fresh editor.
+
+Run make extras after make fennel to refresh the files in extras/. Ghostty
+and Zed get both variants. Sublime Text gets the original Redshift palette.
+Edit fnl/config/redshift.fnl for the Ghostty format or the list of exports.
+Zed and Sublime mappings live in fnl/config/themes/redshift/ in zed.fnl
+and sublime.fnl. Run make install-extras to copy the files to those apps.
+
+To adjust Anysphere, edit fnl/config/themes/anysphere.fnl. Change :peach
+to recolor function declarations or :gold to recolor calls. A palette
+role can appear in several places. To change only one highlight, set a
+hex color on that group or give it a new role.
+
+To create a colorscheme, save this as fnl/config/themes/dusk.fnl. >fennel
+    (import-macros {: deftheme} :fnl.config.highlights)
+
+    (local palette {:canvas "#181818" :text "#d6d6dd" :keyword "#83d6c5"
+                    :red "#f14c4c" :green "#a8cc7c" :gold "#ebc88d"
+                    :blue "#87c3ff" :pink "#e394dc" :dim "#6d6d6d"})
+
+    (deftheme :dusk
+      {:background :dark : palette
+       :terminal [:canvas :red :green :gold :blue :pink :keyword :text
+                  :dim :red :green :gold :blue :pink :keyword :text]}
+      (Normal :fg :text :bg :canvas)
+      (NormalNC :link :Normal)
+      (defsemantic :keyword Statement Operator))
+<
+Add dusk to FENNEL_THEMES in the Makefile. Run make fennel, then make run
+and try :colorscheme dusk. The file name and the name after deftheme must
+match. Use :light or :dark for :background. The first eight :terminal
+entries supply normal ANSI colors and the next eight supply bright ones.
+The build checks both rows and generates colors/dusk.lua for Neovim.
+
+Modus and Standard share one declaration in fnl/config/themes/modus.fnl.
+Changing a group there affects all 14 variants. Try :colorscheme
+modus-operandi and :colorscheme standard-dark to check both backgrounds.
+Run make palettes only when refreshing colors from upstream. It downloads
+both repositories and runs scripts/modus_palettes.lua in clean Neovim.
+The script uses Neovim's built-in LPeg to read palette data without
+executing Emacs Lisp or loading a Fennel compiler.
+
+For a family, replace :palette with :palettes, a table keyed by colorscheme
+name. List those names in order in :variants, for example [:dawn :dusk].
+Set :background in each palette or once in deftheme for the whole family.
+Add only the family name to FENNEL_THEMES. Run make fennel to check every
+palette and generate colors/dawn.lua and colors/dusk.lua.
+
+To try a group mapping without installing a colorscheme, use defhighlights.
+It accepts the same group syntax as deftheme. >fennel
+    (import-macros {: defhighlights} :fnl.config.highlights)
+
+    (defhighlights example
+      (Normal :fg :text :bg :canvas)
+      (NormalNC :link :Normal)
+      (defsemantic :keyword Statement Operator))
+
+    example
+<
+Calling the builder with a palette returns a table of highlight groups.
+:text reads the palette's text field. A quoted hex value sets a fixed
+color. defsemantic gives several groups one foreground. A link follows a
+group defined in the same builder and takes no other attributes. To style
+several groups alike, use a list as in ([CursorLine ColorColumn] :bg
+:cursorline). The build checks palette lookups across theme variants and
+requires 4.5 to 1 contrast for Redshift text with both colors specified.
+
+==============================================================================
+Read or extend a macro                                     *config-fnl-macros*
+
+Start with the Neovim API. Compare how you would read and change a real
+example in each form. A direct assignment shows an option and its value
+on one line. A loop makes sense for the four Neovide padding settings
+because they share one value. A macro is worth learning when it makes a
+recurring pattern clearer or prevents a mistake that is easy to miss.
+For example, augroup ties each callback to its group, and defkeys catches
+duplicate mappings during the build.
+
+When a build error shows two locations, the first names the macro call.
+The second points to the declaration to edit. For example, a duplicate
+mapping points to the second binding. In a macro, pass the original row
+to assert-compile so Fennel can show that location. See
+fnl/test_macro_errors.fnl for examples.
+
+Look at lazy-call in fnl/config/macros.fnlm. Its backtick quotes a form
+to generate. A comma inserts a macro argument into that form. For example,
+the Space q action (lazy-call :mini.bufremove :delete) expands to the Lua
+equivalent of >lua
+    function() return require("mini.bufremove").delete() end
+<
+The compiler knows the module and field names. The callback calls require
+when you press the key. Inspect the emitted callbacks with >sh
+    fennel --globals vim --compile fnl/config/keymap_specs.fnl
+<
+Keep new macro helpers local. Use gensym for temporary names that might
+collide with names at the call site. Export the macro in the final table
+and import it in each .fnl file that uses it. Only the macro file needs
+the compiler's syntax helpers. A macro file has no runtime module to add
+to FENNEL_MODULES. See fnl/test_commands.fnl for checks of both accepted
+and rejected declarations.
+
+==============================================================================
+Check your work                                             *config-fnl-check*
+
+From the repository root, rebuild, check the generated output and run the
+tests for the feature you changed. For example, after a keymap change >sh
+    make fennel
+    make test-fennel
+    make test FILE=tests/test_keymaps.lua
+    make check
+<
+Use make test for the full suite. Edit MiniTest suites in fnl/tests/
+and commit the generated files in tests/ alongside the Fennel sources.
+For changes to this guide's help tags, run
+:helptags doc from the repository root and include doc/tags.
+
+Writing a MiniTest suite in Fennel ~
+Start with a module you can call directly. This small suite uses the
+same remote parser as fnl/tests/test_permalink.fnl. >fennel
+    (import-macros {: deftest} :fnl.tests.macros)
+    (local test (require :mini.test))
+    (local T (test.new_set))
+    (local {: eq} (dofile "tests/helpers/expect.lua"))
+    (local permalink (require :config.permalink))
+
+    (deftest T "rejects local paths and empty remotes"
+      (eq (permalink.parse_remote "/local/bare/repo.git") nil)
+      (eq (permalink.parse_remote "") nil))
+
+    T
+<
+deftest takes a MiniTest set, a name and the forms to run for that case.
+It registers a function on the set. Use test.new_set for groups and hooks.
+Failure traces point to the generated Lua file. Edit its Fennel source.
+
+Pick the assertions you need from tests/helpers/expect.lua. Put the
+observed value first. eq and neq use MiniTest's deep comparisons.
+Use (contains text "a.b") for a literal substring, including the dot,
+and (matches key "^%x+$") for a Lua pattern. Both show the actual text
+on failure. Use test.expect.error to check that a function raises.
+
+For mappings or editor state, follow fnl/tests/test_options.fnl.
+Start with (local (T child) (dofile "tests/helpers/editor.lua")). The
+helper starts a fresh Neovim with init.lua before each case and stops
+the child after the last case. Use child.o for options, child.fn for
+Vim functions and child.api for Neovim calls. For tests that need their
+own startup arguments, see fnl/tests/test_startup.fnl.
+
+For asynchronous changes, use {: eq : eventually} in the binding for
+tests/helpers/expect.lua. Trigger the action once, then only read the
+result. For example, after accepting a command in the palette, use
+(eventually child.fn.getcmdline item.name). It compares the result every
+20 ms for up to five seconds. A third argument sets the timeout in ms.
+On timeout you see the last value and the expected value. Errors from
+the reader fail the test immediately.
+
+Use child.lua_func when several steps must run together inside the child.
+MiniTest sends the compiled function without its surrounding locals. Pass
+values as arguments and require modules inside the function. For example,
+the terminal test uses (eventually #(child.lua_func echoed? term) true 2000)
+to wait for output in a specific buffer. Return plain data from the child.
+Finish the suite with T so MiniTest can collect its cases.
+
+For a mix of direct and editor tests, see fnl/tests/test_commands.fnl.
+Its outer test set checks help extraction with sample lines. A nested
+set from tests/helpers/editor.lua starts a fresh editor only for cases
+that need one, such as selecting a command with Space ?.
+
+For fnl/tests/test_example.fnl, add tests/test_example to FENNEL_FILES
+in the Makefile before init. Run make fennel. Pass the compiled Lua path
+to MiniTest, for example make test FILE=tests/test_example.lua.
+
+My edit disappeared. ~
+Check the generated file's first line for its source. For a new module,
+check FENNEL_MODULES and, if it needs setup, its setup call in
+fnl/init.fnl. Rebuild and restart Neovim.
+
+I want to run the callback checks. ~
+Run make test-fennel. It compiles the checks for keymaps, autocommands,
+workflows and dependencies into temporary Lua files. Each runs in a clean Neovim
+process against the compiled modules. Edit the checks in fnl/test_*.fnl.
+
+The command exists but the key does nothing. ~
+Check :verbose nmap <Space>8 in the affected buffer. Verify the module
+path, the exported field name and the argument type. Check :messages for
+errors raised inside the callback.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

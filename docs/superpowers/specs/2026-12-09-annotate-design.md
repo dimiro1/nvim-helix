@@ -279,24 +279,18 @@ discards its provisional notes. Other buffers can run independently.
   with a decorated or registered handler → service → target. Assert that
   the gathered context contains the chain and the root's
   decorator/registration line.
-- **CI gap (found in review):** CLAUDE.md says CI installs pyright and
-  typescript-language-server, but `.github/workflows/ci.yml` does not
-  install them (it installs only fzf, ripgrep, tree-sitter-cli and
-  Worktrunk). The existing pyright test (`tests/test_lsp.lua:294`) therefore
-  always skips in CI. The plan adds `npm install -g pyright typescript
-  typescript-language-server` to CI. The new LSP tests self-skip locally
-  when a server is missing, matching the existing tests, and so run for
-  real in CI. The lua_ls fallback test self-skips because CI doesn't
-  install lua_ls. *(Builder's call.)*
+- **CI coverage:** [CI](../../../.github/workflows/ci.yml) installs Pyright,
+  TypeScript and typescript-language-server for the integration tests.
+  Tests skip when their server is unavailable, including the lua_ls
+  fallback test in CI.
 - **Config-state assertions:** the command exists, the highlight groups
   exist, and the backend argv matches.
 
 ### Docs
 
 - ADR 0016: the CLI subprocess over the API, and one call per file.
-- README: what the user types and sees. No module names.
-- CONTEXT.md: add **Annotation**, a model-written note attached to a symbol
-  as virtual text, compact until the cursor enters the symbol.
+- README: explain how to request a note and how its virtual text expands
+  when the cursor enters the symbol.
 
 ## Left to the builder
 

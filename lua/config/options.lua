@@ -1,94 +1,43 @@
--- Editor options for the personal configuration.
-local M = {}
-
-local o = vim.o
-
--- Relative line numbers with the absolute number on the cursor line.
-o.number = true
-o.relativenumber = true
-o.signcolumn = 'yes'
-o.updatetime = 250 -- CursorHold latency: document-highlight responsiveness
-o.ignorecase = true
-o.smartcase = true
-o.splitright = true
-o.splitbelow = true
-
--- The statusline shows the mode as a colored badge, so the built-in
--- '-- INSERT --' line on the command area is redundant.
-o.showmode = false
-
--- No tab bar, not even for tab pages: buffers are switched from the
--- picker (Space b) and the statusline already names the current file.
-o.showtabline = 0
-
-o.winborder = 'single'
-
--- Display and indent width. The ftplugins set expandtab so Go keeps tabs.
-o.tabstop = 4
-o.shiftwidth = 4
-
-o.wrap = true
-o.linebreak = true
-o.breakindent = true
-
--- Neovide: keep the grid off the window edges, where the macOS traffic
--- lights and rounded corners clip the first column and the cmdline.
--- Plain globals, so a terminal Neovim just ignores them.
-for _, side in ipairs({ 'top', 'bottom', 'left', 'right' }) do
-  vim.g['neovide_padding_' .. side] = 15
+-- Generated from fnl/config/options.fnl by make fennel. Edit the Fennel source.
+vim.o.number = true
+vim.o.relativenumber = true
+vim.o.signcolumn = "yes"
+vim.o.updatetime = 250
+vim.o.ignorecase = true
+vim.o.smartcase = true
+vim.o.splitright = true
+vim.o.splitbelow = true
+vim.o.showmode = false
+vim.o.showtabline = 0
+vim.o.winborder = "single"
+vim.o.tabstop = 4
+vim.o.shiftwidth = 4
+vim.o.wrap = true
+vim.o.linebreak = true
+vim.o.breakindent = true
+vim.o.sessionoptions = {"blank", "buffers", "curdir", "folds", "help", "tabpages", "winsize"}
+vim.o.autocomplete = true
+vim.o.complete = {"o^10", ".^5", "w^5", "b^5"}
+vim.o.completeopt = {"menuone", "noselect", "fuzzy", "popup"}
+vim.o.wildmode = {"noselect:lastused", "full"}
+vim.o.wildcharm = 26
+vim.opt.shortmess:append("cS")
+vim.opt.wildoptions:append("fuzzy")
+for _, side in ipairs({"top", "bottom", "left", "right"}) do
+  vim.g[("neovide_padding_" .. side)] = 15
 end
-
--- Send Option chords as Meta mappings on macOS (for example mini.move's
--- Alt-h/j/k/l), rather than composing special characters.
-vim.g.neovide_input_macos_option_key_is_meta = 'both'
-
--- Indent guides are drawn by mini.indentscope (config.plugins), which marks
--- only the scope at the cursor rather than every level.
-
--- What a workspace session captures; 'terminal' deliberately
--- excluded for clean restores.
-o.sessionoptions = { 'blank', 'buffers', 'curdir', 'folds', 'help', 'tabpages', 'winsize' }
-
--- Native as-you-type completion. Sources, in order: 'o' = LSP (omnifunc),
--- '.' = current buffer, 'w' = other windows, 'b' = other loaded buffers;
--- ^N caps how many matches each source may contribute.
-o.autocomplete = true
-o.complete = { 'o^10', '.^5', 'w^5', 'b^5' }
-o.completeopt = { 'menuone', 'noselect', 'fuzzy', 'popup' }
--- 'c' silences "match 1 of N" while completing; 'S' drops the built-in
--- '[1/5]' search-count message, which the statusline now renders itself.
-o.shortmess = o.shortmess .. 'cS'
-
--- Cmdline autocompletion (:h cmdline-autocompletion): popup menu as you
--- type, nothing preselected so the typed text is never clobbered, fuzzy
--- filtering to match the pickers.
-o.wildmode = { 'noselect:lastused', 'full' }
-o.wildcharm = 26 -- Ctrl-Z; completion trigger usable from cmdline mappings
-vim.opt.wildoptions:append('fuzzy')
-vim.api.nvim_create_autocmd('CmdlineChanged', {
-  pattern = { ':', '/', '\\?' },
-  group = vim.api.nvim_create_augroup('config.cmdlinecomplete', {}),
-  callback = function()
+vim.g.neovide_input_macos_option_key_is_meta = "both"
+do
+  local group_1_ = vim.api.nvim_create_augroup("config.cmdlinecomplete", {clear = true})
+  local function _2_()
     vim.fn.wildtrigger()
-  end,
-})
-
--- Show compact diagnostics on other lines and expanded ones on the cursor line.
-vim.diagnostic.config({
-  severity_sort = true,
-  signs = true,
-  virtual_text = { current_line = false },
-  virtual_lines = { current_line = true },
-})
-
--- The experimental ui2 message/cmdline layer (:h ui2) drops hit-enter
--- prompts: long messages collapse behind a [+x] spill indicator (g<
--- expands) and :messages gets a real pager buffer. enable() no-ops unless
--- a UI is attached, so it is exposed here for callers that attach one
--- first (the TUI attaches before init).
-function M.enable_ui2()
-  require('vim._core.ui2').enable()
+    return nil
+  end
+  vim.api.nvim_create_autocmd("CmdlineChanged", {pattern = {":", "/", "\\?"}, callback = _2_, group = group_1_})
 end
-M.enable_ui2()
-
-return M
+vim.diagnostic.config({severity_sort = true, signs = true, virtual_text = {current_line = false}, virtual_lines = {current_line = true}})
+local function enable_ui2()
+  return require("vim._core.ui2").enable()
+end
+enable_ui2()
+return {enable_ui2 = enable_ui2}

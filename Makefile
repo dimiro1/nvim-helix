@@ -14,7 +14,7 @@ export _ZO_DATA_DIR := $(XDG)/zoxide
 # isolated state dir: workspace sessions from tests stay out of ~/.local/state
 export XDG_STATE_HOME := $(XDG)/state
 
-.PHONY: bootstrap test test-review-live run check palettes extras install-extras clean
+.PHONY: bootstrap test fennel test-fennel test-review-live run check palettes extras install-extras clean
 
 $(XDG)/config/nvim:
 	mkdir -p $(XDG)/config $(XDG)/zoxide
@@ -32,6 +32,75 @@ test: export CLAUDE_CONFIG_DIR := $(XDG)/claude
 test: bootstrap
 	nvim --headless -c "lua require('mini.test').setup()" -c "lua MiniTest.run($(if $(FILE),{ collect = { find_files = function() return { '$(FILE)' } end } }))"
 
+# Compile every module before replacing any working Lua files.
+FENNEL ?= fennel
+FENNEL_THEMES := anysphere modus redshift
+FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async workflows \
+	themes/core $(FENNEL_THEMES:%=themes/%) anysphere modus redshift \
+	themes/redshift/zed themes/redshift/sublime \
+	redshift_highlights modus_highlights breadcrumbs statusline/style statusline/layout statusline \
+	float windows terminal termbg document_highlight processes zoxide zoom claude git github \
+	go languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
+	worktrunk worktrunk_command worktrees worktree_picker project explorer permalink picker_ui pickers commands \
+	annotate/path annotate/prompt annotate/log annotate/cache annotate/stream annotate/documents annotate/context \
+	annotate/render annotate/ranges annotate/process annotate \
+	annotate_cache annotate_stream annotate_context annotate_render \
+	review/check review/stack review/git review/state review/github review/worktree review/refresh review
+FENNEL_FTPLUGINS := go
+# These sources mirror their output paths under fnl/. Install the entry point last.
+FENNEL_FILES := scripts/test_review_live tests/helpers/editor tests/helpers/expect \
+	tests/test_startup tests/test_options tests/test_terminal tests/test_editing tests/test_textobjects \
+	tests/test_async tests/test_git tests/test_annotate_stream tests/test_modus_palettes \
+	tests/test_commands tests/test_pickers \
+	tests/test_explorer tests/test_zoom tests/test_zoxide \
+	tests/test_go tests/test_breadcrumbs tests/test_claude \
+	tests/test_termbg tests/test_anysphere \
+	tests/test_annotate_cache tests/test_permalink tests/test_processes \
+	tests/test_modus tests/test_redshift tests/test_statusline \
+	tests/test_plugins tests/test_keymaps tests/test_lsp \
+	tests/test_annotate tests/test_annotate_context tests/test_annotate_render \
+	tests/test_worktrees tests/test_review \
+	init
+fennel test-fennel:
+	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	compile() { \
+		src="$$1"; out="$$2"; \
+		mkdir -p "$$tmp/$$(dirname "$$out")"; \
+		echo "-- Generated from $$src by make fennel. Edit the Fennel source." > "$$tmp/$$out"; \
+		$(FENNEL) --globals vim --compile "$$src" >> "$$tmp/$$out"; \
+	}; \
+	for name in $(FENNEL_MODULES); do \
+		compile "fnl/config/$$name.fnl" "lua/config/$$name.lua"; \
+	done; \
+	for name in $(FENNEL_FTPLUGINS); do \
+		compile "fnl/ftplugin/$$name.fnl" "after/ftplugin/$$name.lua"; \
+	done; \
+	for name in $(FENNEL_FILES); do \
+		compile "fnl/$$name.fnl" "$$name.lua"; \
+	done; \
+	compile fnl/build_themes.fnl build_themes.lua; \
+	nvim --clean -l "$$tmp/lua/config/options.lua"; \
+	mkdir -p "$$tmp/colors"; \
+	nvim --clean -l "$$tmp/build_themes.lua" "$$tmp" $(FENNEL_THEMES); \
+	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) \
+		$$(cd "$$tmp" && echo colors/*.lua) $(FENNEL_FILES:%=%.lua); do \
+		if [ "$@" = fennel ]; then \
+			mkdir -p "$$(dirname "$$out")"; mv "$$tmp/$$out" "$$out"; \
+		else diff -u "$$out" "$$tmp/$$out"; fi; \
+	done; \
+	if [ "$@" = test-fennel ]; then \
+		$(FENNEL) fnl/test_keymap_macros.fnl; \
+		$(FENNEL) fnl/test_commands.fnl; \
+		$(FENNEL) fnl/test_pack.fnl; \
+		$(FENNEL) fnl/test_highlight_macros.fnl; \
+		$(FENNEL) fnl/test_macro_errors.fnl; \
+		for check in test_keymap_specs test_autocmds test_workflows test_picker_dependencies test_statusline test_lsp; do \
+			compile "fnl/$$check.fnl" "$$check.lua"; \
+			nvim --clean -l "$$tmp/$$check.lua"; \
+		done; \
+	fi
+
 # Optional real GitHub compatibility check; the default suite mocks gh only.
 # Supply a repo, stack number, and the known open PR order (comma-separated).
 test-review-live: export CLAUDE_CONFIG_DIR := $(XDG)/claude
@@ -42,10 +111,9 @@ test-review-live: bootstrap
 run: $(XDG)/config/nvim
 	nvim
 
-# lua_ls type-check over the whole repo, with the same settings the editor
-# uses (lua/config/lsp.lua) — keep the two in sync when editing either.
+# Check with the editor's Lua settings without starting plugins or language servers.
 check: $(XDG)/config/nvim
-	nvim --clean --headless "+lua io.write(vim.json.encode({ runtime = { version = 'LuaJIT' }, workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME, '\$${3rd}/luv/library' } }, diagnostics = { globals = { 'MiniTest' } } }))" +q > $(XDG)/luarc-check.json 2>/dev/null
+	nvim --clean --headless "+lua io.write(vim.json.encode(dofile('lua/config/languages/lua.lua').server.settings.Lua))" +q > $(XDG)/luarc-check.json
 	lua-language-server --check $(CURDIR) --configpath $(XDG)/luarc-check.json --checklevel=Warning
 
 # Regenerate the Modus/Standard palettes from fresh upstream clones. The

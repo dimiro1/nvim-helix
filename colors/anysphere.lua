@@ -1,2 +1,2 @@
--- Keep the standard :colorscheme entry point separate from the theme module.
-require('config.anysphere').apply()
+-- Generated from fnl/config/themes/anysphere.fnl by make fennel. Edit the Fennel source.
+require('config.themes.anysphere').apply()

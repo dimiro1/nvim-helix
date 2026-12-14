@@ -1,107 +1,131 @@
--- File explorer (Space-e / Space-.): a picker over one directory's entries —
--- `../` first, then directories, then files; Enter descends into directories
--- or opens files. No file operations: those belong to the terminal, like git.
-local M = {}
-
--- Names in `dir` that .gitignore rules ignore (empty outside git repos;
--- check-ignore's "not a repository" stderr never matches real names).
-local function gitignored(dir, names)
-  if #names == 0 then
-    return {}
-  end
-  local out = vim.fn.systemlist({ 'git', '-C', dir, 'check-ignore', '--stdin' }, names)
-  local ignored = {}
-  for _, name in ipairs(out) do
-    ignored[name] = true
-  end
-  return ignored
-end
-
--- Listing: { '../', dirs…/, files… }, each group alphabetical. `.git` and
--- anything .gitignore ignores is hidden, like the pickers.
-function M.dir_entries(dir)
-  local names = {}
-  for name in vim.fs.dir(dir) do
-    if name ~= '.git' then
-      names[#names + 1] = name
+-- Generated from fnl/config/explorer.fnl by make fennel. Edit the Fennel source.
+local async = require("config.async")
+local scan = nil
+local function directory_entries(root)
+  local function _1_()
+    local files = async.checked({"rg", "--files", "--hidden", "-g", "!.git", "-0"}, {cwd = root}, 1)
+    local dirs = {}
+    for path in vim.gsplit(files.stdout, "\0", {plain = true, trimempty = true}) do
+      dirs[vim.fs.dirname(path)] = true
     end
+    local tmp_9_ = vim.tbl_keys(dirs)
+    table.sort(tmp_9_)
+    return tmp_9_
   end
-  local ignored = gitignored(dir, names)
-  local dirs, files = {}, {}
+  return vim.async.run("directory-entries", _1_)
+end
+local function dir_entries(dir)
+  local git = require("config.git")
+  local names
+  do
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for name in vim.fs.dir(dir) do
+      local val_28_
+      if (name ~= ".git") then
+        val_28_ = name
+      else
+        val_28_ = nil
+      end
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
+    end
+    names = tbl_26_
+  end
+  local ignored = git.ignored(dir, names)
+  local dirs = {}
+  local files = {}
   for _, name in ipairs(names) do
     if not ignored[name] then
-      if vim.fn.isdirectory(dir .. '/' .. name) == 1 then
-        dirs[#dirs + 1] = name .. '/'
+      if (1 == vim.fn.isdirectory(vim.fs.joinpath(dir, name))) then
+        table.insert(dirs, (name .. "/"))
       else
-        files[#files + 1] = name
+        table.insert(files, name)
       end
+    else
     end
   end
   table.sort(dirs)
   table.sort(files)
-  local out = { '../' }
-  vim.list_extend(out, dirs)
-  return vim.list_extend(out, files)
+  local tmp_9_ = {"../"}
+  vim.list_extend(tmp_9_, dirs)
+  vim.list_extend(tmp_9_, files)
+  return tmp_9_
 end
-
-function M.explorer(dir)
-  dir = vim.fs.normalize(dir, { plain = true })
-  local preview, close_preview = require('config.pickers').path_preview()
-  vim.ui.select(M.dir_entries(dir), {
-    prompt = vim.fn.fnamemodify(dir, ':~') .. '/',
-    kind = 'explorer',
-    format_item = vim.fn.strtrans,
-    preview_item = function(entry) return preview(vim.fs.joinpath(dir, entry)) end,
-  }, function(entry)
-    close_preview()
-    if not entry then return end
-    local path = vim.fs.joinpath(dir, entry)
-    if entry:sub(-1) == '/' then
-      M.explorer(path)
-    else
-      vim.cmd.edit({ args = { path }, magic = { file = false, bar = false } })
-    end
-  end)
+local function edit(path)
+  return vim.cmd.edit({args = {path}, magic = {bar = false, file = false}})
 end
-
--- Recursive directory list for the whole workspace, derived from rg's
--- gitignore-respecting file walk ('.' = the root itself; empty dirs and
--- dirs with only ignored files don't appear).
-function M.directory_entries(root)
-  local files = vim.system({ 'rg', '--files', '--hidden', '-g', '!.git', '-0' }, { cwd = root }):wait()
-  local dirs = {}
-  for path in vim.gsplit(files.stdout or '', '\0', { plain = true, trimempty = true }) do
-    dirs[vim.fs.dirname(path)] = true
+local function browse(path)
+  local dir = vim.fs.normalize(path, {plain = true})
+  local ui = require("config.picker_ui")
+  local function _6_(_241)
+    return ui.path_contents(vim.fs.joinpath(dir, _241))
   end
-  local entries = vim.tbl_keys(dirs)
-  table.sort(entries)
-  return entries
+  local function _7_(entry)
+    local target = vim.fs.joinpath(dir, entry)
+    if vim.endswith(entry, "/") then
+      return browse(target)
+    else
+      return edit(target)
+    end
+  end
+  return ui.select_with_preview(dir_entries(dir), {kind = "explorer", prompt = (vim.fn.fnamemodify(dir, ":~") .. "/"), format_item = vim.fn.strtrans, contents = _6_}, _7_)
 end
-
--- Space-e: fuzzy search over every directory under the workspace root;
--- Enter lands in the level explorer at the chosen directory.
-function M.directories()
-  local root = require('config.worktrees').workspace_root()
-  local entries = M.directory_entries(root)
-  if #entries == 0 then return end
-  vim.ui.select(entries, {
-    prompt = vim.fn.fnamemodify(root, ':~') .. '/**/',
-    kind = 'directories',
-    format_item = vim.fn.strtrans,
-  }, function(dir)
-    if dir then M.explorer(vim.fs.joinpath(root, dir)) end
-  end)
+local function pick_directory(root, entries)
+  local function _9_(dir)
+    if dir then
+      return browse(vim.fs.joinpath(root, dir))
+    else
+      return nil
+    end
+  end
+  return vim.ui.select(entries, {kind = "directories", prompt = (vim.fn.fnamemodify(root, ":~") .. "/**/"), format_item = vim.fn.strtrans}, _9_)
 end
-
-function M.explorer_buffer_dir()
-  M.explorer(require('config.worktrees').buffer_dir())
+local explorer = {directory_entries = directory_entries, dir_entries = dir_entries, explorer = browse}
+local function directories()
+  local project = require("config.project")
+  local root = project.root()
+  local win = vim.api.nvim_get_current_win()
+  local previous = scan
+  local task = explorer.directory_entries(root)
+  scan = task
+  if previous then
+    previous:close()
+  else
+  end
+  local function _12_(err, entries)
+    if (scan == task) then
+      scan = nil
+      if ((win == vim.api.nvim_get_current_win()) and (root == project.root())) then
+        if err then
+          return vim.notify(tostring(err), vim.log.levels.ERROR)
+        elseif (#entries > 0) then
+          return pick_directory(root, entries)
+        else
+          return nil
+        end
+      else
+        return nil
+      end
+    else
+      return nil
+    end
+  end
+  task:on_complete(_12_)
+  return task
 end
-
-function M.browse_workspace()
-  vim.cmd.edit({
-    args = { require('config.worktrees').workspace_root() },
-    magic = { file = false, bar = false },
-  })
+local function explorer_buffer_dir()
+  local project = require("config.project")
+  return browse(project.buffer_dir())
 end
-
-return M
+local function browse_workspace()
+  local project = require("config.project")
+  return edit(project.root())
+end
+explorer["directories"] = directories
+explorer["explorer_buffer_dir"] = explorer_buffer_dir
+explorer["browse_workspace"] = browse_workspace
+return explorer

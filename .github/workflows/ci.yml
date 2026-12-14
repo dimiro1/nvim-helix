@@ -25,8 +25,14 @@ jobs:
       - name: Install tooling
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q fzf ripgrep
+          sudo apt-get install -y -q fzf ripgrep lua5.4
           npm install -g tree-sitter-cli pyright typescript@6.0.3 typescript-language-server@6.0.2
+
+      - name: Check generated Fennel modules
+        run: |
+          curl -fsSL https://fennel-lang.org/downloads/fennel-1.6.1 -o /tmp/fennel
+          echo '8d0c1e838c5604b42151ea8696a41251bebacf299273c3c5b3c99c0c5ad7d6d7  /tmp/fennel' | sha256sum -c -
+          make test-fennel FENNEL='lua5.4 /tmp/fennel'
 
       - name: Install Worktrunk for review integration tests
         run: cargo install --locked worktrunk --version 0.83.0

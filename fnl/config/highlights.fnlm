@@ -1,0 +1,129 @@
+;; Check theme declarations and compile them into Neovim highlight builders.
+(local colors {:fg true :bg true :sp true})
+(local styles {:bold true :italic true :underline true :undercurl true
+               :underdotted true :strikethrough true})
+
+(fn group-name [value form]
+  "Validate a highlight name and return its spelling as a string."
+  (assert-compile (or (sym? value) (= (type value) :string)) "Expected highlight name" form)
+  (local name (tostring value))
+  (assert-compile (name:match "^@?[%w_.-]+$") (.. "Invalid highlight name: " name) form)
+  name)
+
+(fn color [role form]
+  "Keep a literal hex color or emit a palette lookup for a named role."
+  (assert-compile (= (type role) :string) "Expected a palette role or hex color" form)
+  (if (role:match "^#%x%x%x%x%x%x$") role
+      (do
+        (assert-compile (role:match "^[%a_][%w_]*$") (.. "Invalid palette role: " role) form)
+        `(. ,(sym :p) ,role))))
+
+(fn attributes [name args form]
+  "Validate one group's style or link and build its attribute table."
+  (assert-compile (= 0 (% (length args) 2)) (.. "Missing attribute value for " name) form)
+  (local attrs {})
+  (for [i 1 (length args) 2]
+    (local key (. args i))
+    (local value (. args (+ i 1)))
+    (assert-compile (= :string (type key)) (.. "Expected attribute keyword on " name) form)
+    (assert-compile (= nil (. attrs key)) (.. "Duplicate " key " on " name) form)
+    (tset attrs key
+      (if (= key :link)
+          (do
+            (assert-compile (= 2 (length args)) (.. "Link mixed with styles on " name) form)
+            (group-name value form))
+          (. colors key) (color value form)
+          (and (= key :underline) (list? value) (= (length value) 2)
+               (sym? (. value 1) :present))
+          `(not= ,(color (. value 2) value) "NONE")
+          (do
+            (assert-compile (. styles key) (.. "Unknown attribute " key " on " name) form)
+            (assert-compile (= :boolean (type value)) (.. "Expected boolean for " key " on " name) form)
+            value))))
+  attrs)
+
+(fn defhighlights [theme ...]
+  "Generate a palette function with a separate attribute table for each highlight group."
+  (local seen {})
+  (local groups (sym :groups))
+  (local build `(fn ,theme [,(sym :p)] (local ,groups {})))
+  (fn add [form target args]
+    "Reject duplicate names before emitting a group assignment."
+    (local name (group-name target form))
+    (local attrs (attributes name args form))
+    ;; Neovim treats highlight names as case insensitive.
+    (local key (name:lower))
+    (assert-compile (not (. seen key)) (.. "Duplicate highlight: " name) form)
+    (tset seen key {: name : form :link attrs.link})
+    (table.insert build `(tset ,groups ,name ,attrs)))
+
+  (each [_ form (ipairs [...])]
+    (assert-compile (list? form) "Expected a highlight declaration" form theme)
+    (local [target & args] form)
+    (if (sym? target :defsemantic)
+        (let [[role & names] args]
+          (assert-compile (> (length names) 0) "Empty semantic family" form)
+          (each [_ name (ipairs names)] (add form name [:fg role])))
+        (sequence? target)
+        (do
+          (assert-compile (> (length target) 0) "Empty highlight family" form)
+          (each [_ name (ipairs target)] (add form name args)))
+        (add form target args)))
+
+  ;; Resolve after collecting every group so links can point forward.
+  (each [name group (pairs seen)]
+    (var current group)
+    (local path {name true})
+    (while current.link
+      (local key (current.link:lower))
+      (assert-compile (. seen key) (.. "Unknown highlight link: " current.name " -> " current.link)
+                      current.form)
+      (assert-compile (not (. path key)) (.. "Highlight link cycle at " current.link) current.form)
+      (tset path key true)
+      (set current (. seen key))))
+  (table.insert build groups)
+  build)
+
+(fn valid-name? [name]
+  "Allow only colorscheme names that can safely become file names."
+  (and (= :string (type name)) (name:match "^[%w][%w_-]*$")))
+
+(fn check-variants [variants options]
+  "Require a nonempty ordered list with one entry per colorscheme."
+  (assert-compile (and (sequence? variants) (> (length variants) 0))
+                  "Expected a nonempty :variants vector" variants options)
+  (local seen {})
+  (each [_ name (ipairs variants)]
+    (assert-compile (valid-name? name) "Invalid colorscheme name" variants)
+    (assert-compile (not (. seen name)) (.. "Duplicate variant " name) variants)
+    (tset seen name true)))
+
+(fn deftheme [name options ...]
+  "Compile one highlight and ANSI mapping for a single palette or a family of variants."
+  (assert (valid-name? name) "Invalid colorscheme name")
+  (assert (and (table? options) (not (sequence? options))) "Expected theme options in {}")
+  (local allowed {:background true :palette true :palettes true :variants true :terminal true})
+  (each [key _ (pairs options)]
+    (assert-compile (. allowed key) (.. "Unknown theme option " (tostring key)) options))
+  (local {: background : palette : palettes : variants : terminal} options)
+  (when (or background (not (or variants palettes)))
+    (assert-compile (or (= background :dark) (= background :light))
+                    "Expected :dark or :light background" options))
+  (if (or variants palettes)
+      (do
+        (assert-compile (not palette) "Use :palettes alone with :variants" palette options)
+        (check-variants variants options)
+        (assert-compile palettes "Missing :palettes for variants" options))
+      (assert-compile palette "Missing theme palette" options))
+  (assert-compile (and (sequence? terminal) (= 16 (length terminal)))
+                  "Expected 16 terminal colors" terminal options)
+  (local slots (sequence))
+  (each [_ role (ipairs terminal)] (table.insert slots (color role terminal)))
+  (local highlights (gensym :highlights))
+  (local theme {:name name :background background :palette palette :palettes palettes
+                :themes variants :highlights highlights :terminal `(fn [,(sym :p)] ,slots)})
+  `(do
+     ,(defhighlights highlights ...)
+     ((. (require :config.themes.core) :define) ,theme)))
+
+{: defhighlights : deftheme}

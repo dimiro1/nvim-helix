@@ -1,669 +1,526 @@
-local cache = require('config.annotate_cache')
-local context = require('config.annotate_context')
-local render = require('config.annotate_render')
-local stream = require('config.annotate_stream')
-
-local M = {}
-
+-- Generated from fnl/config/annotate.fnl by make fennel. Edit the Fennel source.
+local cache = require("config.annotate.cache")
+local prompts = require("config.annotate.prompt")
+local ranges = require("config.annotate.ranges")
+local render = require("config.annotate.render")
+local _local_1_ = require("config.annotate.stream")
+local backends = _local_1_.backends
+local api = vim.api
+local nanoseconds_per_second = 1000000000
 local function backend_path()
-  return vim.fn.stdpath('state') .. '/annotate-backend'
+  return vim.fs.joinpath(vim.fn.stdpath("state"), "annotate-backend")
 end
-
 local function default_backend()
   local configured = vim.g.annotate_backend
-  if stream.backends[configured] then return configured end
-  local ok, lines = pcall(vim.fn.readfile, backend_path(), '', 1)
-  return ok and stream.backends[lines[1]] and lines[1] or 'claude'
-end
-
-M.models = vim.tbl_extend('force', { claude = 'sonnet', codex = 'gpt-6-luna' }, vim.g.annotate_models or {})
-M.backend = default_backend()
-
----@type table<integer, vim.SystemObj>
-M.jobs = {}
-
----@class AnnotateBufferState
----@field backend string
----@field model string
----@field key? string the cache entry this buffer's notes were last written to
----@field dirty? boolean completed notes still need to be written
----@field file_done boolean the file notes come from a completed file run or a complete entry
-
----@type table<integer, AnnotateBufferState>
-M.state = {}
-
-local TRACK = vim.api.nvim_create_namespace('annotate_track')
-
----@class AnnotateRun
----@field bufnr integer
----@field backend string
----@field model string
----@field scope 'file'|'deep'|'region'
----@field prompt string
----@field fixed? { start_row: integer, end_row: integer } snapshot rows every note is forced onto
----@field lines string[] the buffer when the run started
----@field changedtick integer the buffer version sent to the model
----@field marks integer[] a TRACK mark per snapshot line, following it through edits
----@field started number
----@field received_note? boolean at least one valid and anchored note arrived
----@field symbols_placed integer
----@field skipped integer
----@field events fun(chunk: string): string[]
----@field notes fun(chunk: string): string[]
----@field cancel_context? fun()
----@field error? string
----@field done? boolean the backend reported a finished result
-
--- One run per buffer, from the snapshot to process exit.
----@type table<integer, AnnotateRun>
-local runs = {}
-
----@param msg string
-local function fail(msg)
-  vim.notify('Annotate: ' .. msg, vim.log.levels.ERROR)
-end
-
----@param bufnr integer
----@param rendered? boolean
-local function refresh(bufnr, rendered)
-  for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-    render.refresh(win, rendered)
-  end
-end
-
----@param bufnr integer
-local function persist(bufnr)
-  local st = M.state[bufnr]
-  if not st or runs[bufnr] or vim.bo[bufnr].modified then
-    return
-  end
-  local key = cache.key(bufnr, st.backend, st.model)
-  if key == st.key and not st.dirty then
-    return
-  end
-  local notes = render.notes(bufnr)
-  if not st.file_done and #notes == 0 then
-    return
-  end
-  if not cache.write(key, { version = 1, file_done = st.file_done, notes = notes }) then
-    return fail('could not write annotation cache')
-  end
-  if st.key and st.key ~= key then
-    cache.delete(st.key)
-  end
-  st.key, st.dirty = key, nil
-end
-
----@param bufnr integer
----@param backend string
----@param model string
----@param key string
----@param entry? AnnotateCacheEntry
-local function restore(bufnr, backend, model, key, entry)
-  render.clear(bufnr)
-  M.state[bufnr] = { backend = backend, model = model, file_done = entry ~= nil and entry.file_done == true }
-  if not entry then
-    return
-  end
-  local count = vim.api.nvim_buf_line_count(bufnr)
-  for _, note in ipairs(entry.notes) do
-    local valid = type(note) == 'table' and type(note.line) == 'number'
-      and type(note.summary) == 'string' and type(note.detail) == 'string'
-    if valid and note.line <= count then
-      local start = math.max(note.line - 1, 0)
-      local finish = type(note.end_line) == 'number' and note.end_line - 1 or start
-      render.place(bufnr, note, { start_row = start, end_row = math.max(start, finish) })
-    end
-  end
-  M.state[bufnr].key = key
-  render.attach(bufnr)
-  refresh(bufnr, true)
-end
-
----@param run AnnotateRun
----@return boolean
-local function live(run)
-  return runs[run.bufnr] == run and vim.api.nvim_buf_is_loaded(run.bufnr)
-end
-
----@param run AnnotateRun
-local function release(run)
-  runs[run.bufnr], M.jobs[run.bufnr] = nil, nil
-  if vim.api.nvim_buf_is_valid(run.bufnr) then
-    for _, id in ipairs(run.marks) do
-      vim.api.nvim_buf_del_extmark(run.bufnr, TRACK, id)
-    end
-  end
-end
-
----@param bufnr integer
-local function stop(bufnr)
-  local run = runs[bufnr]
-  if not run then
-    return
-  end
-  local proc = M.jobs[bufnr]
-  release(run)
-  if run.cancel_context then
-    run.cancel_context()
-  end
-  if proc and not proc:is_closing() then
-    proc:kill('sigterm')
-  end
-  render.finish(bufnr, false)
-  refresh(bufnr)
-end
-
----@param run AnnotateRun
----@param row integer 0-based row in the snapshot
----@return integer|nil row 0-based row in the buffer now
-local function track(run, row)
-  local id = run.marks[row + 1]
-  return id and vim.api.nvim_buf_get_extmark_by_id(run.bufnr, TRACK, id, {})[1]
-end
-
---- The last row of the largest treesitter node that starts on `row`, short of
---- the whole tree.
----@param bufnr integer
----@param row integer
----@return integer|nil
-local function node_end(bufnr, row)
-  local parser = vim.treesitter.get_parser(bufnr, nil, { error = false })
-  if not parser then
-    return nil
-  end
-  parser:parse({ row, row + 1 })
-  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
-  local col = (line:find('%S') or 1) - 1
-  local node = parser:named_node_for_range({ row, col, row, col }, { ignore_injections = true })
-  local best
-  while node and node:parent() and node:start() == row do
-    best = node
-    node = node:parent()
-  end
-  if not best then
-    return nil
-  end
-  local _, _, end_row, end_col = best:range()
-  return (end_col == 0 and end_row > row) and end_row - 1 or end_row
-end
-
---- A symbol named like the note beats one that isn't; then the larger wins.
----@param a AnnotateSymbol
----@param b? AnnotateSymbol
----@param name string
----@return boolean
-local function fits(a, b, name)
-  if not b then
-    return true
-  end
-  if (a.name == name) ~= (b.name == name) then
-    return a.name == name
-  end
-  return a.end_row - a.start_row > b.end_row - b.start_row
-end
-
----@param run AnnotateRun
----@param symbols AnnotateSymbol[]
----@param note AnnotateNote
----@param row integer 0-based anchor row in the snapshot
----@return { start_row: integer, end_row: integer }|nil
-local function range_for(run, symbols, note, row)
-  if note.line == 0 then
-    return { start_row = 0, end_row = 0 }
-  end
-  local start = track(run, row)
-  if not start then
-    return nil
-  end
-  local best
-  for _, s in ipairs(symbols) do
-    if s.start_row <= row and row <= s.sel_row and fits(s, best, note.symbol) then
-      best = s
-    end
-  end
-  local finish = best and track(run, best.end_row) or node_end(run.bufnr, start) or start
-  return { start_row = start, end_row = math.max(start, finish) }
-end
-
----@param run AnnotateRun
----@param symbols AnnotateSymbol[]
----@param line string
-local function on_note(run, symbols, line)
-  local note, why = stream.parse_note(line)
-  if not note then
-    if why == 'malformed' then
-      run.skipped = run.skipped + 1
-    end
-    return
-  end
-  if run.scope == 'region' and (run.received_note or note.symbol ~= 'region' or note.line ~= run.fixed.start_row + 1) then
-    run.skipped = run.skipped + 1
-    return
-  end
-  local range
-  if run.fixed then
-    local start, finish = track(run, run.fixed.start_row), track(run, run.fixed.end_row)
-    range = start and { start_row = start, end_row = math.max(start, finish or start) }
+  if backends[configured] then
+    return configured
   else
-    local row = render.anchor(run.lines, note)
-    range = row and range_for(run, symbols, note, row)
-  end
-  if not range then
-    run.skipped = run.skipped + 1
-    return
-  end
-  note.scope = run.scope == 'file' and 'file' or 'deep'
-  if note.line ~= 0 or run.fixed then
-    note.line = range.start_row + 1
-  end
-  run.received_note = true
-  note.stale = vim.api.nvim_buf_get_changedtick(run.bufnr) ~= run.changedtick or nil
-  if render.place(run.bufnr, note, range, true) and note.line ~= 0 then
-    run.symbols_placed = run.symbols_placed + 1
-  end
-  render.attach(run.bufnr)
-  refresh(run.bufnr, true)
-end
-
----@param run AnnotateRun
----@param symbols AnnotateSymbol[]
----@param chunk string
-local function on_stdout(run, symbols, chunk)
-  local backend = stream.backends[run.backend]
-  for _, line in ipairs(run.events(chunk)) do
-    local event = backend.parse(line)
-    if event and event.error then
-      run.error = event.error
-    elseif event and event.done then
-      run.done = true
-    elseif event and event.text then
-      for _, note in ipairs(run.notes(event.text)) do
-        on_note(run, symbols, note)
-      end
+    local ok, lines = pcall(vim.fn.readfile, backend_path(), "", 1)
+    local saved
+    if ok then
+      saved = lines[1]
+    else
+      saved = nil
+    end
+    if (saved and backends[saved]) then
+      return saved
+    else
+      return "claude"
     end
   end
 end
-
----@param run AnnotateRun
----@param success boolean
-local function complete(run, success)
-  release(run)
-  local file = run.scope == 'file'
-  render.finish(run.bufnr, success, success and file)
-  refresh(run.bufnr)
-
-  if success then
-    local st = M.state[run.bufnr]
-    st.file_done = st.file_done or file
-    st.dirty = true
+local models = vim.tbl_extend("force", {claude = "sonnet", codex = "gpt-6-luna"}, (vim.g.annotate_models or {}))
+local runs = {}
+local jobs = {}
+local state = {}
+local annotate = {backend = default_backend(), models = models, jobs = jobs, state = state}
+local function buffer(handle)
+  if (handle == 0) then
+    return api.nvim_get_current_buf()
+  else
+    return handle
   end
-  persist(run.bufnr)
 end
-
----@param run AnnotateRun
----@param symbols AnnotateSymbol[]
----@param out vim.SystemCompleted
-local function on_exit(run, symbols, out)
-  -- the model's last note often lacks a trailing newline
-  on_stdout(run, symbols, '\n')
-  for _, note in ipairs(run.notes('\n')) do
-    on_note(run, symbols, note)
-  end
-  local cmd = run.backend
-  local problem = run.error
-  if not problem then
-    if out.code ~= 0 then
-      local stderr = vim.split(vim.trim(out.stderr or ''), '\n')
-      problem = stderr[#stderr] ~= '' and stderr[#stderr] or ('%s exited with code %d'):format(cmd, out.code)
-    elseif out.signal ~= 0 then
-      problem = ('%s killed by signal %d'):format(cmd, out.signal)
-    elseif not run.done then
-      problem = cmd .. ' exited without a result'
-    elseif not run.received_note then
-      problem = cmd .. ' returned no valid annotations'
-    end
-  end
-  complete(run, not problem)
-  if problem then
-    return fail(problem)
-  end
-  local count = run.symbols_placed
-  local seconds = math.floor((vim.uv.hrtime() - run.started) / 1e9 + 0.5)
-  local msg = ('Annotated %d symbol%s in %ds'):format(count, count == 1 and '' or 's', seconds)
-  if run.skipped > 0 then
-    msg = msg .. (', skipped %d malformed'):format(run.skipped)
-  end
-  vim.notify(msg, vim.log.levels.INFO)
+local function file_3f(buf)
+  return (("" == vim.bo[buf].buftype) and ("" ~= api.nvim_buf_get_name(buf)))
 end
-
----@param run AnnotateRun
----@param ctx AnnotateContext
-local function spawn(run, ctx)
-  local backend = stream.backends[run.backend]
-  local cwd = ctx.root
-  if backend.isolated then
-    local dir, err = vim.uv.fs_mkdtemp(vim.fn.tempname() .. '-annotate-XXXXXX')
-    if not dir then
-      complete(run, false)
-      return fail('could not create Codex working directory: ' .. tostring(err))
-    end
-    cwd = dir
-  end
-  local argv = backend.argv(run.model, run.prompt)
-  local ok, proc = pcall(vim.system, argv, {
-    cwd = cwd,
-    stdin = context.input(ctx, run.lines, run.scope == 'region' and run.fixed or nil),
-    text = true,
-    stdout = function(_, data)
-      if data then
-        vim.schedule(function()
-          if live(run) then
-            on_stdout(run, ctx.symbols, data)
-          end
-        end)
-      end
-    end,
-  }, function(out)
-    if backend.isolated then
-      vim.uv.fs_rmdir(cwd)
-    end
-    vim.schedule(function()
-      if live(run) then
-        on_exit(run, ctx.symbols, out)
-      end
-    end)
-  end)
-  if not ok then
-    if backend.isolated then
-      vim.uv.fs_rmdir(cwd)
-    end
-    complete(run, false)
-    return fail(tostring(proc))
-  end
-  M.jobs[run.bufnr] = proc
+local function fail(message)
+  return vim.notify(("Annotate: " .. message), vim.log.levels.ERROR)
 end
-
----@param bufnr? integer
----@return boolean
-function M.busy(bufnr)
-  if bufnr == nil then
-    return next(runs) ~= nil
-  end
-  return runs[bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr] ~= nil
-end
-
--- Definitions only: matching on the words "function" or "method" would also
--- take call nodes (Lua function_call, Java method_invocation).
-local FUNCTION_NODES = {}
-for _, kind in ipairs({
-  'function_definition',
-  'function_declaration',
-  'generator_function_declaration',
-  'method_definition',
-  'method_declaration',
-  'arrow_function',
-  'function_expression',
-  'function_item',
-  'method',
-  'function',
-}) do
-  FUNCTION_NODES[kind] = true
-end
-
----@param bufnr integer
----@param row integer 0-based
----@return { name: string, sel_row: integer, end_row: integer }|nil
-local function ts_function(bufnr, row)
-  local parser = vim.treesitter.get_parser(bufnr, nil, { error = false })
-  if not parser then
-    return nil
-  end
-  parser:parse({ row, row + 1 })
-  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
-  local col = (line:find('%S') or 1) - 1
-  local node = parser:named_node_for_range({ row, col, row, col }, { ignore_injections = true })
-  while node do
-    local kind = node:type()
-    if FUNCTION_NODES[kind] then
-      local name = node:field('name')[1]
-      local end_row, end_col = select(3, node:range()), select(4, node:range())
-      return {
-        name = name and vim.treesitter.get_node_text(name, bufnr) or 'function',
-        sel_row = node:start(),
-        end_row = (end_col == 0 and end_row > node:start()) and end_row - 1 or end_row,
-      }
-    end
-    node = node:parent()
+local function refresh(buf, rendered)
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    render.refresh(win, rendered)
   end
   return nil
 end
-
----@param bufnr integer
----@param scope 'file'|'deep'|'region'
----@param prompt string
----@return AnnotateRun
-local function begin(bufnr, scope, prompt)
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local st = M.state[bufnr]
-  ---@type AnnotateRun
-  local run = {
-    bufnr = bufnr,
-    backend = st.backend,
-    model = st.model,
-    scope = scope,
-    prompt = prompt,
-    lines = lines,
-    changedtick = vim.api.nvim_buf_get_changedtick(bufnr),
-    marks = {},
-    started = vim.uv.hrtime(),
-    symbols_placed = 0,
-    skipped = 0,
-    events = stream.splitter(),
-    notes = stream.splitter(),
-  }
-  for i = 1, #lines do
-    run.marks[i] = vim.api.nvim_buf_set_extmark(bufnr, TRACK, i - 1, 0, {})
+local function persist(buf)
+  local st = state[buf]
+  if (st and not runs[buf] and not vim.bo[buf].modified) then
+    local key = cache.key(buf, st.backend, st.model)
+    if (st.dirty or (key ~= st.key)) then
+      local notes = render.notes(buf)
+      if (st.file_done or (#notes > 0)) then
+        if cache.write(key, {version = 1, file_done = st.file_done, notes = notes}) then
+          if (st.key and (st.key ~= key)) then
+            cache.delete(st.key)
+          else
+          end
+          st.key = key
+          st.dirty = nil
+          return nil
+        else
+          return fail("could not write annotation cache")
+        end
+      else
+        return nil
+      end
+    else
+      return nil
+    end
+  else
+    return nil
   end
-  runs[bufnr] = run
-  vim.notify('Annotating ' .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ':t') .. '…', vim.log.levels.INFO)
-  return run
 end
-
----@param bufnr integer
----@param scope 'file'|'function'|'region'
----@param opts? { force?: boolean, range?: integer[], row?: integer }
-function M.run(bufnr, scope, opts)
-  opts = opts or {}
-  bufnr = bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr
-  if vim.bo[bufnr].buftype ~= '' or vim.api.nvim_buf_get_name(bufnr) == '' then
-    return fail('buffer has no file')
+local function cached_range(note, count)
+  local and_11_ = ((_G.type(note) == "table") and (nil ~= note.line) and (nil ~= note.summary) and (nil ~= note.detail))
+  if and_11_ then
+    local line = note.line
+    local summary = note.summary
+    local detail = note.detail
+    local _13_ = type(summary)
+    and_11_ = ((("string" == _13_) and (_13_ == type(detail))) and ("number" == type(line)) and ((0 <= line) and (line <= count)) and (0 == (line % 1)))
   end
-  local backend, model = M.backend, M.models[M.backend]
-  local key = cache.key(bufnr, backend, model)
-  local entry = cache.read(key)
-  if scope == 'file' and not opts.force and entry and entry.file_done then
-    stop(bufnr)
-    restore(bufnr, backend, model, key, entry)
-    return vim.notify('Annotations restored from cache', vim.log.levels.INFO)
-  end
-  if vim.fn.executable(backend) == 0 then
-    return fail(backend .. ' not found on PATH')
-  end
-
-  stop(bufnr)
-  local st = M.state[bufnr]
-  if not st or st.backend ~= backend or st.model ~= model then
-    restore(bufnr, backend, model, key, entry)
-  end
-
-  if scope == 'file' then
-    local run = begin(bufnr, 'file', context.prompt('file'))
-    run.cancel_context = context.gather(bufnr, 'file', nil, function(ctx)
-      if live(run) then
-        spawn(run, ctx)
-      end
-    end)
-    return
-  end
-
-  if scope == 'region' then
-    local first, last = opts.range[1], opts.range[2]
-    local run = begin(bufnr, 'region', context.prompt('region', { line = first, end_line = last }))
-    run.fixed = { start_row = first - 1, end_row = last - 1 }
-    run.cancel_context = context.gather(bufnr, 'region', nil, function(ctx)
-      if live(run) then
-        spawn(run, ctx)
-      end
-    end)
-    return
-  end
-
-  local win = vim.fn.bufwinid(bufnr)
-  local row = opts.row or vim.api.nvim_win_get_cursor(win ~= -1 and win or 0)[1] - 1
-  local run = begin(bufnr, 'deep', '')
-  run.cancel_context = context.gather(bufnr, 'deep', row, function(ctx)
-    if not live(run) then
-      return
+  if and_11_ then
+    local line = note.line
+    local summary = note.summary
+    local detail = note.detail
+    local start = math.max(0, (line - 1))
+    local last = (note.end_line or line)
+    if (("number" == type(last)) and (0 == (last % 1))) then
+      return {start_row = start, end_row = math.max(start, (last - 1))}
+    else
+      return nil
     end
-    local symbol = context.enclosing(ctx.symbols, row) or ts_function(bufnr, row)
-    if not symbol then
-      complete(run, false)
-      return fail('no function under cursor')
-    end
-    run.fixed = { start_row = symbol.sel_row, end_row = symbol.end_row }
-    run.prompt = context.prompt('deep', { symbol = symbol.name, line = symbol.sel_row + 1, end_line = symbol.end_row + 1 })
-    spawn(run, ctx)
-  end)
+  else
+    return nil
+  end
 end
-
----@param bufnr integer
-function M.clear(bufnr)
-  bufnr = bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr
-  stop(bufnr)
-  render.clear(bufnr)
-  local st = M.state[bufnr]
-  if st and st.key then
-    cache.delete(st.key)
+local function restore(buf, backend, model, key, entry)
+  render.clear(buf)
+  state[buf] = {backend = backend, model = model, key = (entry and key), file_done = (true == (entry and entry.file_done))}
+  if entry then
+    local count = api.nvim_buf_line_count(buf)
+    for _, note in ipairs(entry.notes) do
+      local range = cached_range(note, count)
+      if range then
+        render.place(buf, note, range)
+      else
+      end
+    end
+    render.attach(buf)
+    return refresh(buf, true)
+  else
+    return nil
   end
-  M.state[bufnr] = nil
 end
-
-function M.setup()
-  vim.api.nvim_create_user_command('Annotate', function(cmd)
-    local bufnr = vim.api.nvim_get_current_buf()
-    if cmd.args ~= '' and cmd.args ~= 'function' and cmd.args ~= 'clear' then
-      return fail('unknown argument ' .. cmd.args)
-    end
-    if cmd.args == 'clear' then
-      return M.clear(bufnr)
-    end
-    if cmd.range > 0 then
-      return M.run(bufnr, 'region', { force = cmd.bang, range = { cmd.line1, cmd.line2 } })
-    end
-    M.run(bufnr, cmd.args == 'function' and 'function' or 'file', { force = cmd.bang })
-  end, {
-    nargs = '?',
-    bang = true,
-    range = true,
-    complete = function(arglead)
-      return vim.tbl_filter(function(arg)
-        return vim.startswith(arg, arglead)
-      end, { 'function', 'clear' })
-    end,
-    desc = 'Annotate the file, the function under the cursor or a range',
-  })
-
-  vim.api.nvim_create_user_command('AnnotateBackend', function(cmd)
-    local backend = cmd.args ~= '' and cmd.args or M.backend
-    if not stream.backends[backend] then
-      return fail('unknown backend ' .. backend)
-    end
-    if cmd.bang then
-      local ok, result = pcall(function()
-        local path = backend_path()
-        vim.fs.mkdir(vim.fs.dirname(path), { parents = true })
-        return vim.fn.writefile({ backend }, path)
-      end)
-      if not ok or result ~= 0 then
-        return fail('could not save the default backend')
-      end
-    end
-    M.backend = backend
-    local action = cmd.bang and 'Saved annotation backend' or 'Annotation backend'
-    vim.notify(('%s: %s (%s)'):format(action, backend, M.models[backend]), vim.log.levels.INFO)
-  end, {
-    nargs = '?',
-    bang = true,
-    complete = function(arglead)
-      return vim.tbl_filter(function(name)
-        return vim.startswith(name, arglead)
-      end, vim.fn.sort(vim.tbl_keys(stream.backends)))
-    end,
-    desc = 'Show, select, or save the annotation backend',
-  })
-
-  local group = vim.api.nvim_create_augroup('config.annotate', { clear = true })
-  vim.api.nvim_create_autocmd('CursorMoved', {
-    group = group,
-    callback = function(ev)
-      if render.state[ev.buf] then
-        render.refresh(0)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd('WinScrolled', {
-    group = group,
-    callback = function(ev)
-      local win = ev.win
-      if win ~= 0 and vim.api.nvim_win_is_valid(win) and render.state[vim.api.nvim_win_get_buf(win)] then
-        render.refresh(win)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd('ColorScheme', {
-    group = group,
-    callback = function()
-      render.highlights()
-    end,
-  })
-  -- :bdelete only unloads, and the empty buffer it leaves would hash and
-  -- persist as if its notes were gone.
-  vim.api.nvim_create_autocmd({ 'BufUnload', 'BufWipeout' }, {
-    group = group,
-    callback = function(ev)
-      if runs[ev.buf] or render.state[ev.buf] then
-        stop(ev.buf)
-        render.clear(ev.buf)
-      end
-      M.state[ev.buf] = nil
-    end,
-  })
-  vim.api.nvim_create_autocmd('BufReadPost', {
-    group = group,
-    callback = function(ev)
-      if runs[ev.buf] or render.state[ev.buf] then
-        stop(ev.buf)
-        render.clear(ev.buf)
-      end
-      M.state[ev.buf] = nil
-      if vim.bo[ev.buf].buftype ~= '' or vim.api.nvim_buf_get_name(ev.buf) == '' then
-        return
-      end
-      local backend, model = M.backend, M.models[M.backend]
-      local key = cache.key(ev.buf, backend, model)
-      local entry = cache.read(key)
-      if entry then
-        restore(ev.buf, backend, model, key, entry)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd('BufWritePost', {
-    group = group,
-    callback = function(ev)
-      persist(ev.buf)
-    end,
-  })
+local function live_3f(run)
+  return ((runs[run.buf] == run) and api.nvim_buf_is_loaded(run.buf))
 end
-
-return M
+local function release(run)
+  runs[run.buf] = nil
+  jobs[run.buf] = nil
+  return run.source.release()
+end
+local function stop(buf)
+  local run = runs[buf]
+  if run then
+    local proc = jobs[buf]
+    release(run)
+    if run.cancel then
+      run.cancel()
+    else
+    end
+    if (proc and not proc:is_closing()) then
+      proc:kill("sigterm")
+    else
+    end
+    render.finish(buf, false)
+    return refresh(buf)
+  else
+    return nil
+  end
+end
+local function complete(run, problem, skipped)
+  local buf = run.buf
+  local file = (run.scope == "file")
+  release(run)
+  render.finish(buf, not problem, (not problem and file))
+  refresh(buf)
+  if not problem then
+    local st = state[buf]
+    st.file_done = (st.file_done or file)
+    st.dirty = true
+  else
+  end
+  persist(buf)
+  if problem then
+    return fail(problem)
+  else
+    local count = run.placed
+    local seconds = math.floor((((vim.uv.hrtime() - run.started) / nanoseconds_per_second) + 0.5))
+    local suffix
+    if (skipped > 0) then
+      suffix = string.format(", skipped %d malformed", skipped)
+    else
+      suffix = ""
+    end
+    local _23_
+    if (count == 1) then
+      _23_ = ""
+    else
+      _23_ = "s"
+    end
+    return vim.notify(string.format("Annotated %d symbol%s in %ds%s", count, _23_, seconds, suffix), vim.log.levels.INFO)
+  end
+end
+local function locate(run, symbols, note)
+  if (run.scope == "region") then
+    if ((run.placed == 0) and (note.symbol == "region") and (note.line == (run.fixed.start_row + 1))) then
+      return ranges.fixed(run.source, run.fixed)
+    else
+      return nil
+    end
+  elseif run.fixed then
+    return ranges.fixed(run.source, run.fixed)
+  elseif (note.line == 0) then
+    return {start_row = 0, end_row = 0}
+  else
+    local row = render.anchor(run.source.lines, note)
+    return (row and ranges.symbol(run.source, symbols, note.symbol, row))
+  end
+end
+local function receive(run, symbols, note)
+  local range = locate(run, symbols, note)
+  if range then
+    if (run.scope == "file") then
+      note.scope = "file"
+    else
+      note.scope = "deep"
+    end
+    if (run.fixed or (note.line ~= 0)) then
+      note.line = (range.start_row + 1)
+    else
+    end
+    if (api.nvim_buf_get_changedtick(run.buf) ~= run.source.changedtick) then
+      note.stale = true
+    else
+    end
+    if (render.place(run.buf, note, range, true) and (note.line ~= 0)) then
+      run.placed = (run.placed + 1)
+    else
+    end
+    render.attach(run.buf)
+    refresh(run.buf, true)
+    return true
+  else
+    return nil
+  end
+end
+local function spawn(run, ctx, target)
+  local process = require("config.annotate.process")
+  local _local_33_ = state[run.buf]
+  local backend = _local_33_.backend
+  local model = _local_33_.model
+  local request = {backend = backend, model = model, root = ctx.root, prompt = prompts.prompt(run.scope, target), input = prompts.input(ctx, run.source.lines, ((run.scope == "region") and run.fixed))}
+  local proc, err
+  local function _34_(note)
+    if live_3f(run) then
+      return receive(run, ctx.symbols, note)
+    else
+      return nil
+    end
+  end
+  local function _36_(problem, skipped)
+    if live_3f(run) then
+      return complete(run, problem, skipped)
+    else
+      return nil
+    end
+  end
+  proc, err = process.start(request, _34_, _36_)
+  if proc then
+    jobs[run.buf] = proc
+    return nil
+  else
+    return complete(run, err)
+  end
+end
+local function prepare(run, ctx, row)
+  if (run.scope == "deep") then
+    local context = require("config.annotate.context")
+    local symbol = (context.enclosing(ctx.symbols, row) or ranges.enclosing(run.buf, row))
+    if symbol then
+      run.fixed = {start_row = symbol.sel_row, end_row = symbol.end_row}
+      return spawn(run, ctx, {symbol = symbol.name, line = (symbol.sel_row + 1), end_line = (symbol.end_row + 1)})
+    else
+      return complete(run, "no function under cursor")
+    end
+  elseif (run.scope == "region") then
+    return spawn(run, ctx, {line = (run.fixed.start_row + 1), end_line = (run.fixed.end_row + 1)})
+  else
+    return spawn(run, ctx)
+  end
+end
+local function cursor_row(buf)
+  local win = vim.fn.bufwinid(buf)
+  local function _41_()
+    if (win == -1) then
+      return 0
+    else
+      return win
+    end
+  end
+  return (api.nvim_win_get_cursor(_41_())[1] - 1)
+end
+local function begin(buf, scope, opts)
+  local context = require("config.annotate.context")
+  local row = ((scope == "deep") and (opts.row or cursor_row(buf)))
+  local run = {buf = buf, scope = scope, source = ranges.snapshot(buf), started = vim.uv.hrtime(), placed = 0}
+  if (scope == "region") then
+    local first = opts.range[1]
+    local last = opts.range[2]
+    run.fixed = {start_row = (first - 1), end_row = (last - 1)}
+  else
+  end
+  runs[buf] = run
+  vim.notify(("Annotating " .. vim.fn.fnamemodify(api.nvim_buf_get_name(buf), ":t") .. "\226\128\166"), vim.log.levels.INFO)
+  local function _43_(ctx)
+    if live_3f(run) then
+      return prepare(run, ctx, row)
+    else
+      return nil
+    end
+  end
+  run.cancel = context.gather(buf, scope, row, _43_)
+  return nil
+end
+local function valid_selection_3f(buf, selection)
+  if ((_G.type(selection) == "table") and (nil ~= selection[1]) and (nil ~= selection[2])) then
+    local first = selection[1]
+    local last = selection[2]
+    local _45_ = type(first)
+    local and_46_ = (("number" == _45_) and (_45_ == type(last)))
+    if and_46_ then
+      local _47_ = (first % 1)
+      and_46_ = ((0 == _47_) and (_47_ == (last % 1)))
+    end
+    return (and_46_ and ((1 <= first) and (first <= last) and (last <= api.nvim_buf_line_count(buf))))
+  else
+    return nil
+  end
+end
+local function run(handle, scope, options)
+  local buf = buffer(handle)
+  local opts = (options or {})
+  if not file_3f(buf) then
+    return fail("buffer has no file")
+  elseif ((scope == "region") and not valid_selection_3f(buf, opts.range)) then
+    return fail("invalid line range")
+  else
+    local backend = annotate.backend
+    local model = annotate.models[backend]
+    local key = cache.key(buf, backend, model)
+    local entry = cache.read(key)
+    local st = state[buf]
+    if ((scope == "file") and not opts.force and entry and (true == entry.file_done)) then
+      stop(buf)
+      restore(buf, backend, model, key, entry)
+      return vim.notify("Annotations restored from cache", vim.log.levels.INFO)
+    elseif (0 == vim.fn.executable(backend)) then
+      return fail((backend .. " not found on PATH"))
+    else
+      stop(buf)
+      if (not st or (st.backend ~= backend) or (st.model ~= model)) then
+        restore(buf, backend, model, key, entry)
+      else
+      end
+      local _50_
+      if (scope == "function") then
+        _50_ = "deep"
+      else
+        _50_ = scope
+      end
+      return begin(buf, _50_, opts)
+    end
+  end
+end
+local function busy(handle)
+  if (handle == nil) then
+    return (next(runs) ~= nil)
+  else
+    return (runs[buffer(handle)] ~= nil)
+  end
+end
+local function unload(buf)
+  stop(buf)
+  if render.state[buf] then
+    render.clear(buf)
+  else
+  end
+  state[buf] = nil
+  return nil
+end
+local function clear(handle)
+  local buf = buffer(handle)
+  local st = state[buf]
+  unload(buf)
+  if (st and st.key) then
+    return cache.delete(st.key)
+  else
+    return nil
+  end
+end
+local function reread(buf)
+  unload(buf)
+  if file_3f(buf) then
+    local backend = annotate.backend
+    local model = annotate.models[backend]
+    local key = cache.key(buf, backend, model)
+    local entry = cache.read(key)
+    if entry then
+      return restore(buf, backend, model, key, entry)
+    else
+      return nil
+    end
+  else
+    return nil
+  end
+end
+local function dispatch(_59_)
+  local args = _59_.args
+  local bang = _59_.bang
+  local range = _59_.range
+  local line1 = _59_.line1
+  local line2 = _59_.line2
+  local buf = api.nvim_get_current_buf()
+  if (args == "clear") then
+    return annotate.clear(buf)
+  elseif ((args ~= "") and (args ~= "function")) then
+    return fail(("unknown argument " .. args))
+  elseif (range > 0) then
+    return annotate.run(buf, "region", {force = bang, range = {line1, line2}})
+  else
+    local _60_
+    if (args == "") then
+      _60_ = "file"
+    else
+      _60_ = "function"
+    end
+    return annotate.run(buf, _60_, {force = bang})
+  end
+end
+local function save_backend(backend)
+  local path = backend_path()
+  vim.fs.mkdir(vim.fs.dirname(path), {parents = true})
+  return vim.fn.writefile({backend}, path)
+end
+local function select_backend(_63_)
+  local args = _63_.args
+  local bang = _63_.bang
+  local backend
+  if (args == "") then
+    backend = annotate.backend
+  else
+    backend = args
+  end
+  if not backends[backend] then
+    return fail(("unknown backend " .. backend))
+  else
+    local ok, result
+    if bang then
+      ok, result = pcall(save_backend, backend)
+    else
+      ok, result = true, 0
+    end
+    if (not ok or (result ~= 0)) then
+      return fail("could not save the default backend")
+    else
+      annotate.backend = backend
+      local _66_
+      if bang then
+        _66_ = "Saved annotation backend"
+      else
+        _66_ = "Annotation backend"
+      end
+      return vim.notify(string.format("%s: %s (%s)", _66_, backend, annotate.models[backend]), vim.log.levels.INFO)
+    end
+  end
+end
+local function completions(choices)
+  local function _70_(lead)
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for _, choice in ipairs(choices) do
+      local val_28_
+      if vim.startswith(choice, lead) then
+        val_28_ = choice
+      else
+        val_28_ = nil
+      end
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
+    end
+    return tbl_26_
+  end
+  return _70_
+end
+local function setup()
+  vim.api.nvim_create_user_command("Annotate", dispatch, {nargs = "?", bang = true, range = true, complete = completions({"function", "clear"}), desc = "Annotate the file, the function under the cursor or a range"})
+  vim.api.nvim_create_user_command("AnnotateBackend", select_backend, {nargs = "?", bang = true, complete = completions(vim.fn.sort(vim.tbl_keys(backends))), desc = "Show, select, or save the annotation backend"})
+  local group_73_ = vim.api.nvim_create_augroup("config.annotate", {clear = true})
+  local function _74_(ev)
+    if render.state[ev.buf] then
+      render.refresh(0)
+    else
+    end
+    return nil
+  end
+  vim.api.nvim_create_autocmd("CursorMoved", {callback = _74_, group = group_73_})
+  local function _76_(ev)
+    if ((ev.win ~= 0) and api.nvim_win_is_valid(ev.win) and render.state[api.nvim_win_get_buf(ev.win)]) then
+      render.refresh(ev.win)
+    else
+    end
+    return nil
+  end
+  vim.api.nvim_create_autocmd("WinScrolled", {callback = _76_, group = group_73_})
+  local function _78_()
+    render.highlights()
+    return nil
+  end
+  vim.api.nvim_create_autocmd("ColorScheme", {callback = _78_, group = group_73_})
+  local function _79_(ev)
+    unload(ev.buf)
+    return nil
+  end
+  vim.api.nvim_create_autocmd({"BufUnload", "BufWipeout"}, {callback = _79_, group = group_73_})
+  local function _80_(ev)
+    reread(ev.buf)
+    return nil
+  end
+  vim.api.nvim_create_autocmd("BufReadPost", {callback = _80_, group = group_73_})
+  local function _81_(ev)
+    persist(ev.buf)
+    return nil
+  end
+  vim.api.nvim_create_autocmd("BufWritePost", {callback = _81_, group = group_73_})
+  return nil
+end
+annotate["setup"] = setup
+annotate["run"] = run
+annotate["busy"] = busy
+annotate["clear"] = clear
+return annotate
