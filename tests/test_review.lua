@@ -3,6 +3,23 @@ local eq = MiniTest.expect.equality
 local child = MiniTest.new_child_neovim()
 local T = MiniTest.new_set()
 
+T['setup registers eight native commands and one copy of each session hook'] = function()
+  review.setup()
+  review.setup()
+  local commands = vim.api.nvim_get_commands({})
+  for _, name in ipairs({
+    'ReviewPR', 'ReviewStack', 'ReviewStackNext', 'ReviewStackPrev',
+    'ReviewApprove', 'ReviewOpen', 'ReviewRefresh', 'ReviewDone',
+  }) do
+    local cmd = assert(commands[name], name)
+    eq(cmd.nargs, (name == 'ReviewPR' or name == 'ReviewStack') and '+' or '0')
+    eq(type(cmd.desc) == 'string' and cmd.desc:find('%S') ~= nil, true)
+  end
+  for _, event in ipairs({ 'DirChanged', 'VimLeavePre' }) do
+    eq(#vim.api.nvim_get_autocmds({ group = 'review_sessions', event = event }), 1)
+  end
+end
+
 local function entries()
   return {
     { position = 3, pullRequest = { number = 141, state = 'OPEN' } },

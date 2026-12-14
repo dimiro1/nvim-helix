@@ -36,7 +36,7 @@ test: bootstrap
 FENNEL ?= fennel
 FENNEL_MODULES := keymap_actions keymap_specs keymaps autocmds workflows redshift_highlights modus_highlights \
 	terminal termbg document_highlight languages/go processes zoxide \
-	review/git
+	review/git review/state review/github review/worktree review/refresh review
 FENNEL_FTPLUGINS := go
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
