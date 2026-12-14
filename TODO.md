@@ -13,6 +13,15 @@ using the configuration. Check an item off after its behavior and tests agree.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.
+  - [ ] **Review feature boundaries for standalone plugins.** For each
+    feature, ask what it would take to publish it as a Neovim plugin.
+    - [ ] Map required dependencies, optional integrations and assumptions
+      about global state or startup order. Flag circular dependencies,
+      starting with pickers and worktrees.
+    - [ ] Identify what belongs inside the feature and what the surrounding
+      config can supply through options, callbacks or Neovim events.
+    - [ ] Verify the feature's core behavior in `nvim --clean` with only
+      its declared dependencies and record what still blocks extraction.
   - [x] Add docstrings to named Fennel functions and macros, including
     keymaps, autocommands, processes, terminal colors and Zoxide.
   - [x] **Shared modules** — centralize [Git](fnl/config/git.fnl),
