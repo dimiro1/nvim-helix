@@ -75,6 +75,12 @@ Press Space g to see which files changed. Open one and use ]g or [g to
 move between changes. Space G shows the old lines alongside your edits
 in the file. Press it again to hide them. Use :Git to stage and commit.
 
+Press Space l to copy a link to the current line or Space L to open it
+in your browser. Select several lines first to link to the whole range,
+or run :2,4Permalink open to view lines 2 through 4. Links use the current
+commit on GitHub, GitLab or Codeberg. Push that commit before sharing.
+Local edits won't appear in the link and may shift the line numbers.
+
 In Go, Space t switches between a source file and its existing test.
 With gopls running, saving organizes imports and formats the file.
 Use |:GoFormatOnSaveToggle| if you need to save without those changes.

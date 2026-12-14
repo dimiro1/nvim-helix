@@ -95,10 +95,10 @@ end
 T['build']['percent-encodes path bytes that hosts misread'] = function()
   eq(
     permalink.build('git@github.com:u/r.git', {
-      path = 'dir with space/file#1.lua',
+      path = 'dir with space/λ#1?%.lua',
       commit = 'abc',
     }),
-    'https://github.com/u/r/blob/abc/dir%20with%20space/file%231.lua'
+    'https://github.com/u/r/blob/abc/dir%20with%20space/%CE%BB%231%3F%25.lua'
   )
 end
 
@@ -166,8 +166,9 @@ local make_repo = [[
   vim.cmd.edit(repo .. '/a.txt')
 ]]
 
-T['in a live instance'][':Permalink command is registered'] = function()
+T['in a live instance'][':Permalink registers both actions for completion'] = function()
   eq(child.lua_get([[vim.api.nvim_get_commands({})['Permalink'] ~= nil]]), true)
+  eq(child.lua_get([[vim.fn.getcompletion('Permalink ', 'cmdline')]]), { 'copy', 'open' })
 end
 
 T['in a live instance']['space-l and space-L are mapped in normal and visual mode'] = function()
@@ -208,6 +209,19 @@ T['in a live instance']['visual space-l copies the line range and leaves visual 
   eq(child.lua_get([[vim.fn.mode()]]), 'n')
 end
 
+T['in a live instance']['visual space-L opens a reversed block selection in line order'] = function()
+  child.lua(make_repo)
+  child.lua([[vim.ui.open = function(url) _G.opened = url end]])
+  child.type_keys('4gg', '<C-v>', '2k')
+  eq(child.lua_get([[require('config.permalink').current_range()]]), { 4, 2 })
+  child.type_keys(' L')
+  eq(
+    child.lua_get('_G.opened'),
+    'https://github.com/dimiro1/demo/blob/' .. child.lua_get('_G.sha') .. '/a.txt#L2-L4'
+  )
+  eq(child.lua_get([[vim.fn.mode()]]), 'n')
+end
+
 T['in a live instance'][':Permalink takes a command range'] = function()
   child.lua(make_repo)
   child.lua([[vim.cmd('2,4Permalink')]])
@@ -230,6 +244,23 @@ T['in a live instance']['open routes through vim.ui.open'] = function()
     child.lua_get('_G.opened'),
     'https://github.com/dimiro1/demo/blob/' .. child.lua_get('_G.sha') .. '/a.txt#L5'
   )
+end
+
+T['in a live instance'][':Permalink open reports browser failure without claiming success'] = function()
+  child.lua(make_repo)
+  child.lua([[
+    vim.ui.open = function(url)
+      _G.opened = url
+      return nil, 'browser unavailable'
+    end
+    _G.messages = {}
+    vim.cmd('1,3Permalink open')
+  ]])
+  eq(
+    child.lua_get('_G.opened'),
+    'https://github.com/dimiro1/demo/blob/' .. child.lua_get('_G.sha') .. '/a.txt#L1-L3'
+  )
+  eq(child.lua_get('_G.messages'), { { msg = 'browser unavailable', level = vim.log.levels.ERROR } })
 end
 
 T['in a live instance']['uncommitted changes downgrade the link with a warning'] = function()
