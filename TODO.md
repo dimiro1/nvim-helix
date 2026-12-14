@@ -76,7 +76,10 @@ for changes there.
   - [x] Compile the [startup](fnl/tests/test_startup.fnl) and
     [terminal](fnl/tests/test_terminal.fnl) suites. Replace embedded Lua
     in the options tests with native calls and `child.lua_func`.
-  - [ ] For the 26 remaining suites that send Lua to child editors, use
+  - [x] Compile the [editing](fnl/tests/test_editing.fnl) and
+    [text object](fnl/tests/test_textobjects.fnl) suites. Use child editor
+    APIs for text, keys and registers. Check each parser independently.
+  - [ ] For the 24 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from

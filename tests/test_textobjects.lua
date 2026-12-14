@@ -1,175 +1,121 @@
--- Exercise syntax-aware selection and movement alongside native text objects.
-local T, child = dofile('tests/helpers/editor.lua')
-
-local go_sample = {
-  'package main',
-  '',
-  'func alpha(count int) {',
-  '\tx := count',
-  '\t_ = x',
-  '}',
-  '',
-  'func beta() {',
-  '}',
-}
-
-local eq = MiniTest.expect.equality
-
--- Tree-sitter objects need a compiled parser; the pattern-based pair set
--- below must keep running even where parsers are missing, so the skip
--- lives in this nested set, not the file-level hooks.
-T['tree-sitter'] = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      -- language.add returns nil (no error) when the parser is missing,
-      -- so check the return value, not just pcall success
-      local has_go_parser = child.lua_get(
-        [[(function()
-          local ok, added = pcall(vim.treesitter.language.add, 'go')
-          return ok and added == true
-        end)()]]
-      )
-      if not has_go_parser then
-        MiniTest.skip('go parser not installed')
-      end
-      child.lua(
-        [[vim.api.nvim_buf_set_lines(0, 0, -1, false, ...) vim.bo.filetype = 'go']],
-        { go_sample }
-      )
-      child.lua([[vim.api.nvim_win_set_cursor(0, { 1, 0 })]])
-    end,
-  },
-})
-
-T['tree-sitter'][']f jumps between function starts'] = function()
-  child.type_keys(']f')
-  eq(child.lua_get([[vim.api.nvim_win_get_cursor(0)]])[1], 3)
-  child.type_keys(']f')
-  eq(child.lua_get([[vim.api.nvim_win_get_cursor(0)]])[1], 8)
-  child.type_keys('[f')
-  eq(child.lua_get([[vim.api.nvim_win_get_cursor(0)]])[1], 3)
-end
-
-T['tree-sitter']['vif selects a function body'] = function()
-  child.lua([[vim.api.nvim_win_set_cursor(0, { 4, 2 })]])
-  child.type_keys('vif', 'y')
-  local yanked = child.lua_get([[vim.fn.getreg('"')]])
-  eq(yanked:find('x := count', 1, true) ~= nil, true)
-  eq(yanked:find('func', 1, true), nil)
-end
-
-T['tree-sitter']['vaf selects the whole function'] = function()
-  child.lua([[vim.api.nvim_win_set_cursor(0, { 4, 2 })]])
-  child.type_keys('vaf', 'y')
-  local yanked = child.lua_get([[vim.fn.getreg('"')]])
-  eq(yanked:find('func alpha(count int)', 1, true) ~= nil, true)
-end
-
-T['tree-sitter']['via selects an argument'] = function()
-  child.lua([[vim.api.nvim_win_set_cursor(0, { 3, 12 })]])
-  child.type_keys('via', 'y')
-  eq(child.lua_get([[vim.fn.getreg('"')]]), 'count int')
-end
-
-T['tree-sitter']['vif works in lua buffers too'] = function()
-  local has_lua_parser = child.lua_get(
-    [[(function()
-      local ok, added = pcall(vim.treesitter.language.add, 'lua')
-      return ok and added == true
-    end)()]]
-  )
-  if not has_lua_parser then
-    MiniTest.skip('lua parser not installed')
+-- Generated from fnl/tests/test_textobjects.fnl by make fennel. Edit the Fennel source.
+local T, child = dofile("tests/helpers/editor.lua")
+local test = require("mini.test")
+local eq = test.expect.equality
+local function source(lang, lines)
+  local function available_3f(language)
+    local ok, added = pcall(vim.treesitter.language.add, language)
+    return (ok and (added == true))
   end
-  child.lua([[vim.cmd.enew()
-    vim.api.nvim_buf_set_lines(0, 0, -1, false,
-      { 'local function greet(name)', '  return name', 'end' })
-    vim.bo.filetype = 'lua']])
-  child.lua([[vim.api.nvim_win_set_cursor(0, { 2, 4 })]])
-  child.type_keys('vif', 'y')
-  local yanked = child.lua_get([[vim.fn.getreg('"')]])
-  eq(yanked:find('return name', 1, true) ~= nil, true)
-  eq(yanked:find('function', 1, true), nil)
+  if not child.lua_func(available_3f, lang) then
+    test.skip((lang .. " parser not installed"))
+  else
+  end
+  child.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+  child.bo.filetype = lang
+  return child.api.nvim_win_set_cursor(0, {1, 0})
 end
-
--- Pattern-based pair objects (mini.ai): q for quotes, m for the closest
--- surrounding pair. Plain buffers, no parser involved.
-T['pairs'] = MiniTest.new_set()
-
-local function set_line(line, col)
-  child.lua([[vim.api.nvim_buf_set_lines(0, 0, -1, false, { ... })]], { line })
-  child.lua(([[vim.api.nvim_win_set_cursor(0, { 1, %d })]]):format(col))
+local function go_sample()
+  return source("go", {"package main", "", "func alpha(count int) {", "\tx := count", "\t_ = x", "}", "", "func beta() {", "}"})
 end
-
-local function yanked()
-  return child.lua_get([[vim.fn.getreg('"')]])
+local function yank_at(row, col, keys)
+  child.api.nvim_win_set_cursor(0, {row, col})
+  child.type_keys(keys, "y")
+  return child.fn.getreg("\"")
 end
-
-T['pairs']['viq selects inside double quotes'] = function()
-  set_line('local s = "hello world"', 14)
-  child.type_keys('viq', 'y')
-  eq(yanked(), 'hello world')
+local syntax = test.new_set()
+T["tree-sitter"] = syntax
+local function _2_()
+  go_sample()
+  child.type_keys("]f")
+  eq(child.api.nvim_win_get_cursor(0)[1], 3)
+  child.type_keys("]f")
+  eq(child.api.nvim_win_get_cursor(0)[1], 8)
+  child.type_keys("[f")
+  return eq(child.api.nvim_win_get_cursor(0)[1], 3)
 end
-
-T['pairs']['vaq includes the quote characters'] = function()
-  set_line('local s = "hello world"', 14)
-  child.type_keys('vaq', 'y')
-  eq(yanked(), '"hello world"')
+syntax["]f jumps between function starts"] = _2_
+local function _3_()
+  go_sample()
+  local text = yank_at(4, 2, "vif")
+  eq((nil ~= text:find("x := count", 1, true)), true)
+  return eq(text:find("func", 1, true), nil)
 end
-
-T['pairs']['viq picks the nearest quotes of any kind'] = function()
-  set_line([[print("say 'hi' there")]], 12)
-  child.type_keys('viq', 'y')
-  eq(yanked(), 'hi')
+syntax["vif selects a function body"] = _3_
+local function _4_()
+  go_sample()
+  local text = yank_at(4, 2, "vaf")
+  return eq((nil ~= text:find("func alpha(count int)", 1, true)), true)
 end
-
-T['pairs']['viq matches backticks too'] = function()
-  set_line('msg := `raw text`', 8)
-  child.type_keys('viq', 'y')
-  eq(yanked(), 'raw text')
+syntax["vaf selects the whole function"] = _4_
+local function _5_()
+  go_sample()
+  return eq(yank_at(3, 12, "via"), "count int")
 end
-
-T['pairs']['viq seeks forward when the cursor is before the quotes'] = function()
-  set_line('local s = "hello"', 0)
-  child.type_keys('viq', 'y')
-  eq(yanked(), 'hello')
+syntax["via selects an argument"] = _5_
+local function _6_()
+  source("lua", {"local function greet(name)", "  return name", "end"})
+  local text = yank_at(2, 4, "vif")
+  eq((nil ~= text:find("return name", 1, true)), true)
+  return eq(text:find("function", 1, true), nil)
 end
-
-T['pairs']['diq works from operator-pending mode'] = function()
-  set_line('local s = "hello world"', 14)
-  child.type_keys('diq')
-  eq(child.lua_get([[vim.api.nvim_get_current_line()]]), 'local s = ""')
+syntax["vif works in lua buffers too"] = _6_
+local pair = test.new_set()
+T.pairs = pair
+local function selection(line, col, keys)
+  child.api.nvim_set_current_line(line)
+  return yank_at(1, col, keys)
 end
-
-T['pairs']['ciq deletes the quote body and enters insert'] = function()
-  set_line('local s = "hello world"', 14)
-  child.type_keys('ciq')
-  eq(child.lua_get([[vim.api.nvim_get_current_line()]]), 'local s = ""')
-  eq(child.lua_get([[vim.fn.mode()]]), 'i')
+local quoted = "local s = \"hello world\""
+local function _7_()
+  return eq(selection(quoted, 14, "viq"), "hello world")
 end
-
-T['pairs']['vim selects inside the closest surrounding pair'] = function()
-  set_line('foo(bar[baz])', 9)
-  child.type_keys('vim', 'y')
-  eq(yanked(), 'baz')
+pair["viq selects inside double quotes"] = _7_
+local function _8_()
+  return eq(selection(quoted, 14, "vaq"), "\"hello world\"")
 end
-
-T['pairs']['vam includes the pair characters'] = function()
-  set_line('foo(bar[baz])', 9)
-  child.type_keys('vam', 'y')
-  eq(yanked(), '[baz]')
+pair["vaq includes the quote characters"] = _8_
+local function _9_()
+  return eq(selection("print(\"say 'hi' there\")", 12, "viq"), "hi")
 end
-
-T['pairs']['m treats quotes as surrounding pairs'] = function()
-  set_line('foo("baz")', 6)
-  child.type_keys('vim', 'y')
-  eq(yanked(), 'baz')
+pair["viq picks the nearest quotes of any kind"] = _9_
+local function _10_()
+  return eq(selection("msg := `raw text`", 8, "viq"), "raw text")
 end
-
-T['pairs']['dam works from operator-pending mode'] = function()
-  set_line('foo(bar[baz])', 9)
-  child.type_keys('dam')
-  eq(child.lua_get([[vim.api.nvim_get_current_line()]]), 'foo(bar)')
+pair["viq matches backticks too"] = _10_
+local function _11_()
+  return eq(selection("local s = \"hello\"", 0, "viq"), "hello")
 end
-
+pair["viq seeks forward when the cursor is before the quotes"] = _11_
+local function edit(line, col, keys)
+  child.api.nvim_set_current_line(line)
+  child.api.nvim_win_set_cursor(0, {1, col})
+  child.type_keys(keys)
+  return child.api.nvim_get_current_line()
+end
+local function _12_()
+  return eq(edit(quoted, 14, "diq"), "local s = \"\"")
+end
+pair["diq works from operator-pending mode"] = _12_
+local function _13_()
+  eq(edit(quoted, 14, "ciq"), "local s = \"\"")
+  return eq(child.fn.mode(), "i")
+end
+pair["ciq deletes the quote body and enters insert"] = _13_
+local function _14_()
+  return eq(selection("foo(bar[baz])", 9, "vim"), "baz")
+end
+pair["vim selects inside the closest surrounding pair"] = _14_
+local function _15_()
+  return eq(selection("foo(bar[baz])", 9, "vam"), "[baz]")
+end
+pair["vam includes the pair characters"] = _15_
+local function _16_()
+  return eq(selection("foo(\"baz\")", 6, "vim"), "baz")
+end
+pair["m treats quotes as surrounding pairs"] = _16_
+local function _17_()
+  return eq(edit("foo(bar[baz])", 9, "dam"), "foo(bar)")
+end
+pair["dam works from operator-pending mode"] = _17_
 return T
