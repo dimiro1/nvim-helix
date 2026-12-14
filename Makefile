@@ -76,9 +76,10 @@ fennel test-fennel:
 		$(FENNEL) fnl/test_commands.fnl; \
 		$(FENNEL) fnl/test_pack.fnl; \
 		$(FENNEL) fnl/test_highlight_macros.fnl; \
-		nvim --clean -l fnl/test_keymap_specs.lua; \
-		nvim --clean -l fnl/test_autocmds.lua; \
-		nvim --clean -l fnl/test_workflows.lua; \
+		for check in test_keymap_specs test_autocmds test_workflows; do \
+			compile "fnl/$$check.fnl" "$$check.lua"; \
+			nvim --clean -l "$$tmp/$$check.lua"; \
+		done; \
 	fi
 
 # Optional real GitHub compatibility check; the default suite mocks gh only.

@@ -564,10 +564,10 @@ Check the generated file's first line for its source. For a new module,
 check FENNEL_MODULES and, if it needs setup, the features list in
 fnl/init.fnl. Rebuild and restart Neovim.
 
-The compiler reports invalid whitespace after a quoting prefix. ~
-Check the extension first. Files like fnl/test_keymap_specs.lua contain
-Lua tests. Run them with make test-fennel or nvim --clean -l followed by
-the Lua path. The Fennel compiler expects Fennel source.
+I want to run the callback checks. ~
+Run make test-fennel. It compiles the checks for keymaps, autocommands
+and workflows into temporary Lua files. Each runs in a clean Neovim
+process against the compiled modules. Edit the checks in fnl/test_*.fnl.
 
 The command exists but the key does nothing. ~
 Check :verbose nmap <Space>8 in the affected buffer. Verify the module
