@@ -1,0 +1,79 @@
+# Fennel features use native Neovim modules
+
+Use Neovim's filetypes, buffer variables, commands, and events directly.
+Fennel compiles ahead of time, so startup, plugins, and tests can keep using
+`require('config.…')` without loading a compiler.
+
+## Conventions
+
+- When moving a whole feature to Fennel, keep its state, functions, and
+  augroup together. Lua callers keep their existing module path and API.
+- Define functions lexically and end the file with an explicit export
+  table, e.g. `{: setup : toggle :is_open open?}`. Internal calls use the
+  local names directly.
+- Put a docstring immediately after the parameter vector of a named
+  function, macro or `defasync` task. Describe the result, side effect or
+  surprising case a caller needs to know. Use comments inside the body
+  when the reason for an implementation choice deserves explanation.
+- Use `setup()` to register native commands and hooks. Repeating setup
+  should preserve user choices and leave one copy of each handler.
+- Prefer ordinary functions until repeated declarations justify a macro.
+  The existing `augroup` macro handles callback registration and prevents
+  an incidental return value from removing a handler.
+
+## Where state belongs
+
+Keep each choice with the Neovim object that owns it. A toggle is an
+ordinary command. Its implementation depends on the events it controls.
+
+- Terminal background sync uses a module-local flag. Disabling it removes
+  its augroup and restores the terminal color only if it set one.
+- Reference highlighting attaches when an LSP client supports it. A
+  buffer-local command records the user's choice in `vim.b[buf]`. The last
+  supporting client leaving clears highlights and removes the command.
+  A later attachment respects a manual opt-out.
+- Go's save hook and source/test shortcut follow the buffer's filetype.
+  The floating terminal's Ctrl-o mapping belongs to the terminal buffer.
+
+## Interactive commands
+
+`command!` registers a native callback directly. The description becomes
+`desc` and an optional `:buffer` selects Neovim's buffer-local API. All
+other options pass through to Neovim. For example, `:WtRemove!` reads
+`fargs` and `bang` from the same callback argument. The Go and LSP toggles
+use `:buffer` to limit their scope.
+
+`defcommand` binds a pair of functions. `setup` registers a native Ex
+command through `command!`. Its description doubles as the docstring
+for `run`. That function takes the raw argument and returns the body's
+result, so Lua callers can await a task directly. Only the interactive
+entry point prompts.
+
+- `[]` accepts no argument. `[path {:complete :file}]` requires one and
+  uses Neovim's file completion.
+- `[port {:parse parse-port :prompt "Kill port: "}]` makes the argument
+  optional at the command line. The parser returns a value or
+  `(values nil message)`. Errors stop before the command body runs.
+- `[words {:nargs "*"}]` binds Neovim's `fargs` list, preserving escaped
+  spaces. `:Z` opens the picker for an empty list and passes search terms
+  directly to Zoxide otherwise. Use `"+"` to require at least one term.
+  Lua callers pass a list to `run` directly.
+
+The command palette reads Neovim's command descriptions directly.
+`config.review` uses `defcommand` for the two commands that parse numbers.
+Its six argument-free commands pass their functions straight to
+`nvim_create_user_command`.
+
+## Filetype plugins
+
+`fnl/ftplugin/go.fnl` compiles to `after/ftplugin/go.lua`. Neovim applies
+its own Go defaults first, including real tabs. The filetype plugin adds
+the buffer-local source/test command and mapping. A single `BufWritePre`
+callback organizes imports and formats the buffer in that order.
+The save hook follows the buffer's filetype, including after `:setfiletype`.
+Cleanup runs through `b:undo_ftplugin` when the filetype changes and
+`BufUnload` when the buffer leaves memory.
+
+The source for a generated module lives in `fnl/config/`. Keep its Lua
+output under `lua/config/` alongside the handwritten modules. Move features
+individually as they change and test through the same entry points.

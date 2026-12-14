@@ -4,9 +4,28 @@ A personal Neovim 0.13 setup with fuzzy pickers, Git workspaces, LSP navigation,
 and source annotations. Press `Space` to discover commands for finding and
 acting on code. Editing uses Vim's motions, operators, text objects, and registers.
 
-It also leans on what Neovim already ships. Completion, plugin management,
-and LSP are all built in; plugins are only here for things Neovim can't do
-on its own.
+**New here?** Open `:help config-guide` in Neovim or read the
+[walkthrough](doc/config-guide.txt). It follows a change from finding an
+error message to checking the diff, then shows how to pause for a PR review
+and come back to the same files and splits.
+
+## Your first few minutes
+
+Start `nvim` in a project folder. Press `Esc` for Normal mode. In this guide,
+`Space f` means press Space, release it, then press lowercase f. Pause after
+Space to see what you can do next.
+
+1. **Find your way in.** Use `Space f` if you know the filename or `Space /`
+   if you remember a few words from the code. Press `Enter` to open a match.
+   Try `Space '` to return to the same search.
+2. **Follow the code.** On a function call, press `gd` for its definition
+   and `Ctrl-o` to jump back. Use `Space b` to switch among open files.
+3. **Check your work.** Save with `:w`. Use `Space g` to choose a changed
+   file and `Space G` to toggle the inline diff.
+
+When you remember a command but forget how to use it, press `Space ?` and
+type part of its name. Read the preview. Pressing `Enter` fills in the
+command line so you can add arguments or cancel with `Esc`.
 
 ## Getting started
 
@@ -38,6 +57,7 @@ when it's on your `PATH`:
 | Python | `uv tool install pyright` |
 | Java | `brew install jdtls` |
 | Lua | `brew install lua-language-server` |
+| Fennel | `brew install fennel fennel-ls` |
 
 ### Optional extras
 
@@ -99,6 +119,7 @@ Inside the fuzzy pickers:
 | `Space k` | show documentation for the symbol under the cursor |
 | `Space r` | rename it everywhere |
 | `Space a` | code actions (quick fixes, imports, refactors) |
+| `Space t` | switch between a Go source file and its test |
 | `]f` `[f` · `]t` `[t` · `]a` `[a` | next / previous function · type · argument |
 | `]g` `[g` | next / previous git change |
 | `gw` | label every word on screen and jump to one by typing its label |
@@ -145,13 +166,25 @@ shortcuts require the Option Key setting to be **Sends Alt**. The `Space o m`
 bindings work with either Option-key setting.
 
 A few things happen on their own. Resting the cursor on a symbol highlights
-its other uses. When you scroll past the top of a long function, its
+its other uses. Run `:DocumentHighlightToggle` to switch this off or on in
+the current buffer. The command appears when a language server supports
+reference highlights. When you scroll past the top of a long function, its
 signature sticks to the top of the window. Completion pops up as you type.
 `Tab` accepts the highlighted suggestion or the first one if none is highlighted.
 Use `Ctrl-n` / `Ctrl-p` to move and `Enter` or `Ctrl-y` to accept a highlighted
 suggestion. With nothing highlighted, `Enter` starts a new line.
 
 > `gw` replaces Vim's "format without moving the cursor". Use `gq` to format.
+
+### Go
+
+`Space t` or `:GoAlternate` switches between `example.go` and
+`example_test.go` in the same directory. If the other file is missing,
+you stay in the current buffer.
+
+With `gopls` attached, saving a Go buffer organizes imports and then formats
+the code. `:GoFormatOnSaveToggle` switches both steps off or on for just
+that buffer.
 
 ## Moving around the project
 
@@ -163,8 +196,11 @@ suggestion. With nothing highlighted, `Enter` starts a new line.
 | `Space z` | recently visited directories, ranked by zoxide |
 | `Space W` | switch git worktree (see below) |
 
-Use `:Z {query}` to jump directly to a zoxide match, or `Space F` to pick a
-file after switching directories.
+Use `:Z` or `Space z` to browse recent directories. Add search terms to
+jump directly to the best match. For example, `:Z work api` narrows the
+search to an `api` directory under `work`. Escape a space within a term
+with a backslash, as in `:Z client\ projects api`. Use `Space F` to pick a
+file in the new directory.
 
 ### The directory browser
 
@@ -178,7 +214,9 @@ The listing is read-only and uses the browsed directory for buffer-local command
 your open files and window layout for the worktree you're leaving and
 restores the ones for the worktree you're entering — like separate editor
 windows, one per branch. The first visit to a worktree opens the file picker.
-Save your changes first; switching is blocked while buffers are unsaved.
+Save your changes first. Unsaved buffers block switching. If a worktree
+disappears while the picker is open, your layout stays in place. Press
+`Space W` again to refresh the list.
 
 Claude follows the worktree too. If Claude is running when you switch, it
 restarts in the worktree you're entering, picking up the last conversation
@@ -229,11 +267,9 @@ unsaved.
 
 ### Reviewing pull requests
 
-With GitHub CLI (`gh`) installed and authenticated, review a PR as
-uncommitted changes in a separate worktree:
-
-The first time you enter a review, the changed-file picker (`Space g`)
-opens on the PR's changes.
+With GitHub CLI (`gh`) installed and authenticated, use `:ReviewPR 123` to
+review PR #123 in a separate worktree. The first visit opens the changed-file
+picker (`Space g`). See `:help config-review` for the whole workflow.
 
 ```vim
 :ReviewPR 123
@@ -284,6 +320,7 @@ leave.
 
 `ReviewDone` returns to the original workspace, removes the current PR's
 review worktree and branch through Worktrunk, and clears its saved session.
+**This discards local experiments in that worktree, even saved edits.**
 Earlier PR worktrees in the stack remain available. Revisiting a preserved
 review uses its original snapshot; opening a removed review prepares a new one.
 Reviews previously created inside Neovim's state directory relocate through
@@ -472,7 +509,9 @@ pink strings, and blue types, ported from an Emacs theme of the same name
 `oshen-night`, and `oshen-day`.
 
 On terminals that support it (Ghostty, for one), the window's tabs and title
-bar take on the editor's background color.
+bar take on the editor's background color. Run `:TermBackgroundToggle` to
+restore the terminal's own color for this Neovim session. Run it again to
+follow the current colorscheme immediately.
 
 ## Utilities
 
@@ -482,12 +521,40 @@ and asks before killing anything.
 
 ## Hacking on this config
 
+Open `:help config-fennel` or read the [configuration guide](doc/config-fennel.txt)
+to build a command, give it a key, and try it in a fresh editor. The guide
+also covers Fennel idioms, filetype defaults, autocommands, async tasks,
+themes, and how to inspect a macro's output.
+
+The [configuration roadmap](TODO.md) tracks completed work, upcoming
+changes, and ideas to revisit.
+
 ```sh
-make run        # try this checkout without touching ~/.config/nvim
-make test       # run the test suite
-make check      # type-check the Lua
-make bootstrap  # install plugins and wait for parsers to compile
+make run         # try this checkout without touching ~/.config/nvim
+make test        # run the test suite
+make check       # type-check the Lua
+make bootstrap   # install plugins and wait for parsers to compile
+make fennel      # rebuild the Lua modules generated from Fennel
+make test-fennel # check generated Lua, macros, and callbacks
 ```
+
+For a specific task, jump to a section in Neovim or open a working example.
+
+| I want to… | Help | Example |
+|---|---|---|
+| Understand the syntax and exports | `:help config-fnl-idioms` | [Floating terminal](fnl/config/terminal.fnl) |
+| Define a command with input | `:help config-fnl-command` | [KillPort](fnl/config/processes.fnl) |
+| Handle a bang or custom completion | `:help config-fnl-command` | [Worktrunk](fnl/config/worktrunk_command.fnl) |
+| Add a key or text object | `:help config-fnl-keys` | [Keymaps](fnl/config/keymap_specs.fnl) |
+| Handle an event or filetype | `:help config-fnl-events` | [Go](fnl/ftplugin/go.fnl) |
+| Run a background task | `:help config-fnl-async` | [Review fetching](fnl/config/review/git.fnl) |
+| Change highlight groups | `:help config-fnl-colors` | [Redshift](fnl/config/redshift_highlights.fnl) |
+| Write or debug a macro | `:help config-fnl-macros` | [Shared macros](fnl/config/macros.fnlm) |
+
+After editing a Fennel source file or [the macros](fnl/config/macros.fnlm),
+run `make fennel` with Fennel 1.6.1 and restart Neovim. Commit the generated
+files in `lua/config/` and `after/ftplugin/` alongside the source.
+Startup needs only Lua.
 
 The review tests use Python 3 for a fixture-backed `gh` executable. Git,
 Worktrunk, and Neovim run normally against temporary repositories; GitHub credentials and

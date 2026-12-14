@@ -113,7 +113,8 @@ function M.normalize(dicts, names)
   for _, dict in ipairs(dicts or {}) do
     for name, def in pairs(dict) do
       if type(def) == 'table' then
-        add(name, def.definition)
+        -- Lua callbacks can have an empty definition and a separate description.
+        add(name, def.desc and def.desc ~= '' and def.desc or def.definition)
       end
     end
   end

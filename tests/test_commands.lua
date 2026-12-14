@@ -144,6 +144,30 @@ T['docs resolves a real built-in command via :help'] = function()
   eq(found, true)
 end
 
+T['both guides open in help and their links reach the documented sections'] = function()
+  child.lua([[
+    for _, guide in ipairs({ 'config-guide', 'config-fennel' }) do
+      vim.cmd.help(guide)
+      assert(vim.bo.filetype == 'help' and vim.fn.expand('%:t') == guide .. '.txt')
+      local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+      for link in text:gmatch('|([^|%s]+)|') do
+        vim.cmd.help(link)
+        assert(vim.api.nvim_get_current_line():find('*' .. link .. '*', 1, true), link)
+      end
+    end
+  ]])
+end
+
+T['the palette previews only the selected review entry'] = function()
+  child.lua([[
+    local docs = require('config.commands').docs
+    local done = table.concat(docs('ReviewDone'), '\n')
+    assert(done:find('will be lost', 1, true) and done:find('Space W', 1, true))
+    assert(not done:find('ReviewStack', 1, true))
+    assert(table.concat(docs('ReviewApprove'), '\n'):find('sends an approval', 1, true))
+  ]])
+end
+
 T['docs falls back to the definition, then to empty'] = function()
   local got = child.lua_get([[(function()
     local c = require('config.commands')
@@ -173,6 +197,15 @@ T['normalize keeps a defined command over a bare built-in of the same name'] = f
     return out
   end)()]])
   eq(got, { { 'Z', 'jump to dir' }, { 'edit', false } })
+end
+
+T['the command palette previews the Fennel command docstring'] = function()
+  eq(child.lua([[
+    local commands = require('config.commands')
+    for _, item in ipairs(commands.list()) do
+      if item.name == 'KillPort' then return commands.docs(item.name, item.definition) end
+    end
+  ]]), { 'Kill the process listening on a TCP port' })
 end
 
 T['list picks up registered user commands'] = function()

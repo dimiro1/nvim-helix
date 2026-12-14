@@ -1,0 +1,184 @@
+*config-guide.txt*    Working in this Neovim setup
+
+                                                               *config-guide*
+Start in a project directory and run nvim. Try the first three steps on a
+file you know. You can come back here with :help config-guide at any time.
+
+    1. Find a file or a line of code          |config-find|
+    2. Follow a call and get back             |config-read|
+    3. Edit, save and check your change       |config-edit|
+    4. Keep two files in view                 |config-windows|
+    5. Switch tasks without losing your place |config-workspaces|
+    6. Review a pull request                  |config-review|
+    7. Change automatic behavior              |config-toggles|
+
+Put the cursor on a link and press Ctrl-] to follow it. Ctrl-t goes back.
+Use :q to close this help window. To customize the editor, see
+|config-fennel|.
+
+Press Esc to return to Normal mode. "Space f" means press Space, release
+it, then press f. Capital letters matter. Pause after Space to see the
+choices. If you remember a command by name, use Space ? to search for it.
+Enter puts it on the command line. Add any arguments and press Enter again
+to run it, or press Esc to cancel.
+
+==============================================================================
+1. Find a file or a line of code                                *config-find*
+
+Say a button shows "Payment failed" and you want to find out why. Press
+Space / and type part of that message. Read the preview, then press Enter
+on a match. If it was the wrong one, Space ' reopens the last picker.
+
+If you know the filename, use Space f and type a few letters of the name.
+For a file next to the one you're reading, Space . opens its folder.
+Press Enter to open an entry or - to go up a level.
+
+Why am I seeing files from the wrong project? ~
+Space f and Space / search the Git project of the file in front of you.
+Space F starts in Neovim's working directory. After using Space z to pick
+a recent directory, use Space F to open the first file there. Check :pwd
+if you're unsure where you landed.
+
+==============================================================================
+2. Follow a call and get back                                   *config-read*
+
+Put the cursor on the function that returned the error. Space k shows its
+documentation. Press gd to see its definition, then gr to find other
+callers. Press Ctrl-o to retrace a jump in a code window. Space j lets you
+pick an earlier location if you've followed several calls.
+
+To skim a long file, use Space s to find a function by name. Use ]f and [f
+to move to the next and previous functions. Space S searches for a symbol
+across the project.
+
+Symbol lookup needs a language server for the file you're reading. If it's
+still starting, watch the progress on the right of the status bar. You can
+always search for the function name as text with Space /.
+
+For a second explanation, :Annotate function asks your configured AI tool
+about the function under the cursor. This is optional and sends code to
+that tool. Use :AnnotateBackend to see which tool and model are selected.
+
+==============================================================================
+3. Edit, save and check your change                             *config-edit*
+
+To change the message, put the cursor inside its quotes and type ciq.
+Type the new words and press Esc. The quotes stay in place. Press u to
+undo. For a symbol used across files, Space r asks the language server
+to rename it. Check the affected buffers before saving them.
+
+A [+] beside a filename means there are unsaved edits. Use :w to save the
+current file. Space d lists problems in this file and Space D lists them
+across the workspace. On a problem line, try Space a for suggested fixes.
+
+Press Space g to see which files changed. Open one and use ]g or [g to
+move between changes. Space G shows the old lines alongside your edits
+in the file. Press it again to hide them. Use :Git to stage and commit.
+
+In Go, Space t switches between a source file and its existing test.
+With gopls running, saving organizes imports and formats the file.
+Use |:GoFormatOnSaveToggle| if you need to save without those changes.
+
+==============================================================================
+4. Keep two files in view                                    *config-windows*
+
+A buffer is an open file. A window is a view of one buffer. Opening a
+different file in the same window leaves the previous buffer available
+from Space b. There's no tab bar to keep track of.
+
+To compare a function with its test, open the function, press Space f,
+find the test and press Ctrl-v instead of Enter. The test opens beside
+the function. Space w 1 and Space w 2 move between the windows. Use
+Space w m to give one window the whole screen, then repeat to restore
+the split. Space q closes a buffer while keeping the window layout.
+Use :q to close the window itself.
+
+Press Ctrl-\ to open a floating shell. Run the project's test command.
+Press Ctrl-\ again to hide the shell. Reopen it to see the output.
+Inside a terminal, Esc Esc lets you scroll with Normal mode keys.
+Press i to type into the shell again.
+
+==============================================================================
+5. Switch tasks without losing your place                  *config-workspaces*
+
+A Git worktree is a separate folder for a branch. Each worktree has a
+workspace here, with its own open files and window layout. This is useful
+when you're halfway through a change and need to look at another branch.
+
+Save your edits first. You can leave them uncommitted in that worktree.
+Use Space W to choose another worktree, or :WtCreate fix/login to start
+a new branch in its own folder. The first visit opens a file picker.
+Use Space W to go back and your files and splits come back with you.
+If you leave while zoomed, the original split layout returns with the
+file you last viewed in the zoomed window.
+
+If unsaved edits block a switch, run :ls and look for a + beside a buffer.
+Use Space b to go to it and decide whether to save the edits. If a folder
+disappears while the picker is open, your files and splits stay in place.
+Press Space W again to refresh the list.
+
+If Claude is responding, let it finish before switching. Switching restarts
+Claude in the other workspace and interrupts a reply in progress.
+
+==============================================================================
+6. Review a pull request                                      *config-review*
+
+You need Worktrunk and a signed-in GitHub CLI. Save your edits first.
+To try this on your own repository, substitute a real PR number for 123.
+
+                                                                  *:ReviewPR*
+:ReviewPR 123 opens the PR in a separate worktree. The changed-file picker
+opens on your first visit. The changes look uncommitted so you can inspect
+them with Space g, ]g and Space G. Your original branch stays where it was.
+Reopening a saved review shows the version you last reviewed.
+
+
+                                                                *:ReviewOpen*
+:ReviewOpen opens the current pull request in your browser. Use it to
+read the discussion or leave a comment.
+
+
+                                                             *:ReviewRefresh*
+:ReviewRefresh fetches the latest version of the PR in place. Save first.
+If a local file would be overwritten, move your edits somewhere safe
+before trying again. Check the new changes with Space g.
+
+
+                                                             *:ReviewApprove*
+:ReviewApprove sends an approval to GitHub immediately, without a comment.
+It applies to the commit you reviewed. If the head or target changed,
+use :ReviewRefresh and read the updated diff before approving.
+
+
+                                                                *:ReviewDone*
+:ReviewDone returns to your original workspace and removes this PR's
+worktree, review branch and saved layout. Local experiments in that
+worktree will be lost, even if you saved the files. To pause and keep
+your work, switch away with Space W instead. Approval is a separate action.
+
+
+                          *:ReviewStack* *:ReviewStackNext* *:ReviewStackPrev*
+:ReviewStack 42 starts or resumes stack 42. To begin at a particular open
+PR in the stack, use :ReviewStack 42 125. Move with :ReviewStackNext and
+:ReviewStackPrev. They skip closed and merged PRs and keep each workspace
+for later. :ReviewDone removes only the current PR's workspace.
+
+==============================================================================
+7. Change automatic behavior                                 *config-toggles*
+
+                                                      *:GoFormatOnSaveToggle*
+:GoFormatOnSaveToggle switches import organization and formatting on save
+off or on for this Go buffer. Other Go files keep their own settings.
+
+
+                                                   *:DocumentHighlightToggle*
+:DocumentHighlightToggle turns highlighting of the symbol under the cursor
+off or on for this buffer. It appears when the language server supports it.
+
+
+                                                      *:TermBackgroundToggle*
+:TermBackgroundToggle restores your terminal's own background color for
+this session. Run it again to follow the editor's colorscheme.
+
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
