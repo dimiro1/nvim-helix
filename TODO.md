@@ -5,6 +5,9 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Next
 
+- [ ] **Investigate why `Space /` fails to search the workspace.** Reproduce
+  the failure, trace the mapping through `global_search` to fzf-lua's
+  `live_grep`, and check the selected root and ripgrep output.
 - [ ] **Configuration cleanup** — review the whole config one feature at
   a time, including handwritten Lua and Fennel. Remove dead code, simplify
   repeated logic, and add or update docstrings where needed. Keep comments
