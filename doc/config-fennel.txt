@@ -596,9 +596,16 @@ fnl/config/review/stack.fnl. Its functions accept ordinary tables. The
 GitHub adapter fetches the pages and the review commands supply the
 saved position. To change the first-visit action, see |config-fnl-events|.
 
-Worktrunk uses the same Git registry as the workspace commands. To change
-which checkouts count as live, edit git.checkouts. For completion behavior
-and timeouts, edit fnl/config/worktrunk.fnl.
+To test Worktrunk parsing with saved output, bind wt with
+(local wt (require :config.worktrunk)). Pass the JSON from
+wt list --format=json to (wt.parse_list raw). For a switch, pass the
+process result to (wt.switch_result out). Read both return values because
+a failed hook can leave a checkout on disk. Neither parser runs a command.
+
+For :Wt switch completion, edit git.checkouts to change which checkouts
+count as live. The checkout-targets function in fnl/config/worktrunk.fnl
+chooses between branch names and paths. Both Git and Worktrunk completion
+wait up to 150 ms.
 
 To change the rows shown by Space W, edit fnl/config/worktree_picker.fnl.
 From the config directory, try a sample in clean Neovim. >

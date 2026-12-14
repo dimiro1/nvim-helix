@@ -175,10 +175,31 @@
 (assert (= :editor (. (vim.api.nvim_win_get_config window) :relative)))
 (vim.api.nvim_win_close window true)
 
-;; Formatting a supplied list needs no sessions, Worktrunk or picker UI.
+;; Saved Worktrunk output can be parsed and formatted with Neovim alone.
+(local adapter (load-feature :worktrunk {}))
+(local report {:items [{:branch :main :worktree {:path "/a" :changes {:diff {:added 3}}}}
+                       {:branch :unattached}
+                       {:head {:short_sha :abc123} :worktree {:path "/long"}}]})
+(local rows (adapter.parse_list (vim.json.encode report)))
+(local (result hook-error)
+  (adapter.switch_result {:code 1 :stdout (vim.json.encode {:path "/new tree"}) :stderr "hook failed\n"}))
+(assert (= result.path "/new tree"))
+(assert (= hook-error "Worktrunk failed: hook failed"))
+(set adapter.available (fn [] false))
+(local (created missing) (adapter.create first {:branch :topic}))
+(assert (and (not created) (= missing adapter.missing)))
+
+;; Completing an existing checkout only needs the Git registry.
+(fn checkouts [cwd timeout]
+  "Supply a detached checkout and a primary branch within the completion time limit."
+  (assert (and (= cwd first) (= timeout 150)))
+  (values [{:path second} {:path first :branch :main}] first))
+(local completion (load-feature :worktrunk {:config.git {: checkouts}}))
+(set completion.available (fn [] true))
+(assert (vim.deep_equal (completion.complete first [:switch ""]) [second :main]))
+
 (local menu-deps {})
 (local menu (load-feature :worktree_picker menu-deps))
-(local rows [{:branch :main :path "/a" :added 3} {:head :abc123 :path "/long"}])
 (assert (= "+3 uncommitted" (menu.status (. rows 1))))
 (assert (vim.deep_equal (menu.labels rows "/long")
                         ["main    /a     +3 uncommitted" "abc123  /long  (current)"]))

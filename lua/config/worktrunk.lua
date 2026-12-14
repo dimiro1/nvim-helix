@@ -1,7 +1,4 @@
 -- Generated from fnl/config/worktrunk.fnl by make fennel. Edit the Fennel source.
-local _local_1_ = require("config.git")
-local checkouts = _local_1_.checkouts
-local async = require("config.async")
 local missing = "Worktrunk (wt) is required; install worktrunk and add wt to PATH"
 local invalid_json = "invalid Worktrunk JSON response; check the installed wt version"
 local completion_ms = 150
@@ -19,12 +16,12 @@ local function run(root, args, opts, timeout)
   if not wt.available() then
     return nil, missing
   else
-    local case_2_, case_3_ = pcall(vim.system, argv(args), vim.tbl_extend("force", {cwd = root, text = true}, opts))
-    if ((case_2_ == true) and (nil ~= case_3_)) then
-      local process = case_3_
+    local case_1_, case_2_ = pcall(vim.system, argv(args), vim.tbl_extend("force", {cwd = root, text = true}, opts))
+    if ((case_1_ == true) and (nil ~= case_2_)) then
+      local process = case_2_
       return process:wait(timeout)
-    elseif ((case_2_ == false) and (nil ~= case_3_)) then
-      local err = case_3_
+    elseif ((case_1_ == false) and (nil ~= case_2_)) then
+      local err = case_2_
       return launch_error(err)
     else
       return nil
@@ -35,12 +32,13 @@ local function await(root, args)
   if not wt.available() then
     return nil, missing
   else
-    local case_6_, case_7_ = async.system(argv(args), {cwd = root, text = true})
-    if ((case_6_ == nil) and (nil ~= case_7_)) then
-      local err = case_7_
+    local async = require("config.async")
+    local case_5_, case_6_ = async.system(argv(args), {cwd = root, text = true})
+    if ((case_5_ == nil) and (nil ~= case_6_)) then
+      local err = case_6_
       return launch_error(err)
-    elseif (nil ~= case_6_) then
-      local out = case_6_
+    elseif (nil ~= case_5_) then
+      local out = case_5_
       return out
     else
       return nil
@@ -51,15 +49,15 @@ local function failure(out)
   local signal = (out.signal or 0)
   if ((0 ~= out.code) or (0 ~= signal)) then
     local err = vim.trim((out.stderr or ""))
-    local _10_
+    local _9_
     if ("" ~= err) then
-      _10_ = err
+      _9_ = err
     elseif (0 ~= signal) then
-      _10_ = ("signal " .. signal)
+      _9_ = ("signal " .. signal)
     else
-      _10_ = ("exit status " .. out.code)
+      _9_ = ("exit status " .. out.code)
     end
-    return ("Worktrunk failed: " .. _10_)
+    return ("Worktrunk failed: " .. _9_)
   else
     return nil
   end
@@ -78,26 +76,26 @@ local function checked(out, err)
   end
 end
 local function decode(raw)
-  local case_15_, case_16_ = pcall(vim.json.decode, raw, {luanil = {object = true}})
-  local and_17_ = ((case_15_ == true) and (nil ~= case_16_))
-  if and_17_ then
-    local value = case_16_
-    and_17_ = (("table" == type(value)) and not vim.islist(value))
+  local case_14_, case_15_ = pcall(vim.json.decode, raw, {luanil = {object = true}})
+  local and_16_ = ((case_14_ == true) and (nil ~= case_15_))
+  if and_16_ then
+    local value = case_15_
+    and_16_ = (("table" == type(value)) and not vim.islist(value))
   end
-  if and_17_ then
-    local value = case_16_
+  if and_16_ then
+    local value = case_15_
     return value
   else
     return nil
   end
 end
 local function check(root)
-  local case_20_, case_21_ = checked(await(root, {"--help"}))
-  if ((case_20_ == nil) and (nil ~= case_21_)) then
-    local err = case_21_
+  local case_19_, case_20_ = checked(await(root, {"--help"}))
+  if ((case_19_ == nil) and (nil ~= case_20_)) then
+    local err = case_20_
     return nil, err
-  elseif (nil ~= case_20_) then
-    local help = case_20_
+  elseif (nil ~= case_19_) then
+    local help = case_19_
     if help:find("worktrunk.dev", 1, true) then
       return true
     else
@@ -110,62 +108,62 @@ end
 local function entry(item, default)
   local tree = item.worktree
   local diff
-  local _25_
+  local _24_
   do
-    local t_24_ = tree
-    if (nil ~= t_24_) then
-      t_24_ = t_24_.changes
+    local t_23_ = tree
+    if (nil ~= t_23_) then
+      t_23_ = t_23_.changes
     else
     end
-    if (nil ~= t_24_) then
-      t_24_ = t_24_.diff
+    if (nil ~= t_23_) then
+      t_23_ = t_23_.diff
     else
     end
-    _25_ = t_24_
+    _24_ = t_23_
   end
-  diff = (_25_ or {})
+  diff = (_24_ or {})
   local base = (item.default_branch or {})
-  local _29_
+  local _28_
   do
-    local t_28_ = item
-    if (nil ~= t_28_) then
-      t_28_ = t_28_.head
+    local t_27_ = item
+    if (nil ~= t_27_) then
+      t_27_ = t_27_.head
     else
     end
-    if (nil ~= t_28_) then
-      t_28_ = t_28_.short_sha
+    if (nil ~= t_27_) then
+      t_27_ = t_27_.short_sha
     else
     end
-    _29_ = t_28_
+    _28_ = t_27_
   end
-  return {path = tree.path, branch = item.branch, head = _29_, detached = (tree.detached or nil), main = (tree.main or nil), added = diff.added, deleted = diff.deleted, ahead = base.ahead, behind = base.behind, base = (item.default_branch and default)}
+  return {path = tree.path, branch = item.branch, head = _28_, detached = (tree.detached or nil), main = (tree.main or nil), added = diff.added, deleted = diff.deleted, ahead = base.ahead, behind = base.behind, base = (item.default_branch and default)}
 end
 local function parse_list(raw)
   local data = decode(raw)
   if (data and ("table" == type(data.items)) and vim.islist(data.items)) then
     local default
     do
-      local t_32_ = data
-      if (nil ~= t_32_) then
-        t_32_ = t_32_.repo
+      local t_31_ = data
+      if (nil ~= t_31_) then
+        t_31_ = t_31_.repo
       else
       end
-      if (nil ~= t_32_) then
-        t_32_ = t_32_.default_branch
+      if (nil ~= t_31_) then
+        t_31_ = t_31_.default_branch
       else
       end
-      default = t_32_
+      default = t_31_
     end
     local entries = {}
     local valid = true
     for _, item in ipairs(data.items) do
       if not valid then break end
-      local and_35_ = ((_G.type(item) == "table") and ((_G.type(item.worktree) == "table") and (nil ~= item.worktree.path)))
-      if and_35_ then
+      local and_34_ = ((_G.type(item) == "table") and ((_G.type(item.worktree) == "table") and (nil ~= item.worktree.path)))
+      if and_34_ then
         local path = item.worktree.path
-        and_35_ = (("string" == type(path)) and ("" ~= path))
+        and_34_ = (("string" == type(path)) and ("" ~= path))
       end
-      if and_35_ then
+      if and_34_ then
         local path = item.worktree.path
         table.insert(entries, entry(item, default))
       elseif ((_G.type(item) == "table") and (item.worktree == nil)) then
@@ -184,12 +182,12 @@ local function parse_list(raw)
   end
 end
 local function list(root)
-  local case_40_, case_41_ = checked(run(root, {"list", "--format=json"}, {}))
-  if ((case_40_ == nil) and (nil ~= case_41_)) then
-    local err = case_41_
+  local case_39_, case_40_ = checked(run(root, {"list", "--format=json"}, {}))
+  if ((case_39_ == nil) and (nil ~= case_40_)) then
+    local err = case_40_
     return nil, err
-  elseif (nil ~= case_40_) then
-    local raw = case_40_
+  elseif (nil ~= case_39_) then
+    local raw = case_39_
     local entries = parse_list(raw)
     if entries then
       return entries
@@ -216,10 +214,10 @@ local function switch_result(out, err)
     end
   end
 end
-local function create(root, _46_)
-  local branch = _46_.branch
-  local base = _46_.base
-  local hooks = _46_.hooks
+local function create(root, _45_)
+  local branch = _45_.branch
+  local base = _45_.base
+  local hooks = _45_.hooks
   local args = {"--create", branch}
   if base then
     vim.list_extend(args, {"--base", base})
@@ -232,12 +230,12 @@ local function create(root, _46_)
   return switch_result(await(root, switch_args(args)))
 end
 local function relocate(root, branch)
-  local case_49_, case_50_ = checked(await(root, {"step", "relocate", branch, "--yes", "--format=json"}))
-  if ((case_49_ == nil) and (nil ~= case_50_)) then
-    local err = case_50_
+  local case_48_, case_49_ = checked(await(root, {"step", "relocate", branch, "--yes", "--format=json"}))
+  if ((case_48_ == nil) and (nil ~= case_49_)) then
+    local err = case_49_
     return nil, err
-  elseif (nil ~= case_49_) then
-    local raw = case_49_
+  elseif (nil ~= case_48_) then
+    local raw = case_48_
     local report = decode(raw)
     if report then
       return report
@@ -249,20 +247,24 @@ local function relocate(root, branch)
   end
 end
 local function remove(root, args)
-  local case_53_, case_54_ = checked(await(root, vim.list_extend({"remove", "--foreground"}, args)))
-  if ((case_53_ == nil) and (nil ~= case_54_)) then
-    local err = case_54_
+  local case_52_, case_53_ = checked(await(root, vim.list_extend({"remove", "--foreground"}, args)))
+  if ((case_52_ == nil) and (nil ~= case_53_)) then
+    local err = case_53_
     return nil, err
   else
-    local _ = case_53_
+    local _ = case_52_
     return true
   end
+end
+local function checkouts(root, timeout)
+  local git = require("config.git")
+  return git.checkouts(root, timeout)
 end
 local function checkout_targets(root)
   local entries = (checkouts(root, completion_ms) or {})
   local counts = {}
-  for _, _56_ in ipairs(entries) do
-    local branch = _56_.branch
+  for _, _55_ in ipairs(entries) do
+    local branch = _55_.branch
     if branch then
       counts[branch] = (1 + (counts[branch] or 0))
     else
@@ -270,9 +272,9 @@ local function checkout_targets(root)
   end
   local tbl_26_ = {}
   local i_27_ = 0
-  for _, _58_ in ipairs(entries) do
-    local branch = _58_.branch
-    local path = _58_.path
+  for _, _57_ in ipairs(entries) do
+    local branch = _57_.branch
+    local path = _57_.path
     local val_28_
     if (branch and (1 == counts[branch])) then
       val_28_ = branch

@@ -1,6 +1,4 @@
 ;; Translate Worktrunk CLI output into checkout paths, status and completions.
-(local {: checkouts} (require :config.git))
-(local async (require :config.async))
 (local missing "Worktrunk (wt) is required; install worktrunk and add wt to PATH")
 (local invalid-json "invalid Worktrunk JSON response; check the installed wt version")
 (local completion-ms 150)
@@ -29,9 +27,10 @@
 (fn await [root args]
   "Yield inside a review task and keep stdout even when a hook fails."
   (if (not (wt.available)) (values nil missing)
-      (case (async.system (argv args) {:cwd root :text true})
-        (nil err) (launch-error err)
-        out out)))
+      (let [async (require :config.async)]
+        (case (async.system (argv args) {:cwd root :text true})
+          (nil err) (launch-error err)
+          out out))))
 
 (fn failure [out]
   "Return a failed command's diagnostic, falling back to its signal or exit code."
@@ -123,6 +122,11 @@
   (case (checked (await root (vim.list_extend [:remove "--foreground"] args)))
     (nil err) (values nil err)
     _ true))
+
+(fn checkouts [root timeout]
+  "Read Git's live checkouts and primary root for completion and session cleanup."
+  (local git (require :config.git))
+  (git.checkouts root timeout))
 
 (fn checkout-targets [root]
   "Complete unique branch names and use paths for detached or ambiguous checkouts."

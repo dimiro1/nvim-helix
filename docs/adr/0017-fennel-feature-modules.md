@@ -81,8 +81,11 @@ decide when to run them and how to present the result.
   and GraphQL requests through `gh`. Reviews own the saved repository,
   stack pagination and the decision to approve a specific commit.
 - [Worktrunk](../../fnl/config/worktrunk.fnl) owns the `wt` protocol,
-  including partial results and completion. Workspace commands own
-  terminal prompts and the decision to switch or keep the current layout.
+  including partial results and completion. Neovim alone can parse saved
+  list and switch output. A failed hook can leave a usable checkout, so
+  `switch_result` returns the path in the result alongside the diagnostic.
+  Workspace commands own terminal prompts and the decision to switch or
+  keep the current layout.
 
 [Permalinks](../../fnl/config/permalink.fnl) keep host formats, path
 encoding and line ranges together. Registering the command and building
@@ -162,8 +165,11 @@ paths for display and selection. Only a nonempty selection menu needs the
 shared prompt from `config.picker_ui`. Choosing a row switches sessions.
 
 The terminal and Worktrunk share a [window opener](../../fnl/config/float.fnl).
-Each owns its buffers. A standalone command plugin would need these small
-helpers, a session provider and the adapter's Git and async dependencies.
+Each owns its buffers. The adapter loads Git for checkout completion and
+session cleanup. Other completions and the synchronous list use `wt`
+directly. Only review tasks that run `wt` load the async helper through
+this adapter. A standalone command plugin would need a session provider,
+the menu and window helpers, and the Git registry.
 Managed switches also assume a POSIX shell and a writable temporary directory.
 
 [Review commands](../../fnl/config/review.fnl) coordinate these operations.
