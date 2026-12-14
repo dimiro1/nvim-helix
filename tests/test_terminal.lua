@@ -11,6 +11,18 @@ local T = MiniTest.new_set({
 
 local eq = MiniTest.expect.equality
 
+T['repeated setup leaves one TermOpen hook and keeps the floating terminal'] = function()
+  eq(child.lua_get([[(function()
+    local term = require('config.terminal')
+    term.toggle()
+    local win, buf = term.state.win, term.state.buf
+    term.setup()
+    term.setup()
+    local hooks = vim.api.nvim_get_autocmds({ group = 'config.terminal', event = 'TermOpen' })
+    return { #hooks, term.state.win == win, term.state.buf == buf, vim.api.nvim_win_get_buf(win) == buf }
+  end)()]]), { 1, true, true, true })
+end
+
 T['Ctrl-o in a terminal goes to the program, not the jumplist'] = function()
   local got = child.lua_get([[(function()
     vim.cmd.edit(vim.fn.tempname())

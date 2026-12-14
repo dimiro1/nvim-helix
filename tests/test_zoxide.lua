@@ -116,13 +116,16 @@ T['Space z launches the picker and cancelling leaves the directory alone'] = fun
     vim.env._ZO_DATA_DIR = data
     vim.fn.system({ 'zoxide', 'add', data })
     _G.original_cwd = vim.fn.getcwd()
-    vim.ui.select = function(items, _, on_choice)
+    vim.ui.select = function(items, opts, on_choice)
       _G.zoxide_opened = #items == 1
+      local preview = opts.preview_item(items[1])
       on_choice(nil)
+      _G.preview_closed = not vim.api.nvim_buf_is_valid(preview.buf)
     end
   ]])
   child.type_keys('<Space>z')
   eq(child.lua_get([[{ zoxide_opened, vim.fn.getcwd() == original_cwd }]]), { true, true })
+  eq(child.lua_get([[preview_closed]]), true)
 end
 
 T['pick reports an empty zoxide database without opening a menu'] = function()
@@ -146,6 +149,44 @@ end
 
 T[':Z command is registered'] = function()
   eq(child.lua_get([[vim.api.nvim_get_commands({})['Z'] ~= nil]]), true)
+  eq(child.lua_get([[vim.api.nvim_get_commands({}).Z.nargs]]), '*')
+  eq(child.lua_get([[vim.api.nvim_get_commands({}).Z.desc]]), 'Jump to a recent directory (zoxide)')
+end
+
+T[':Z passes each search term to zoxide and preserves escaped spaces'] = function()
+  local result = child.lua([[
+    local original = vim.fn.getcwd()
+    local args, notice
+    local systemlist, executable = vim.fn.systemlist, vim.fn.executable
+    vim.fn.executable = function() return 1 end
+    vim.fn.systemlist = function(argv) args = argv; return {} end
+    vim.notify = function(msg, level) notice = { msg, level } end
+    vim.cmd('Z parent path\\ with\\ spaces')
+    vim.fn.systemlist, vim.fn.executable = systemlist, executable
+    return { args, notice, vim.fn.getcwd() == original }
+  ]])
+  eq(result, {
+    { 'zoxide', 'query', 'parent', 'path with spaces' },
+    { 'zoxide: no match for parent path with spaces', vim.log.levels.WARN },
+    true,
+  })
+end
+
+T['without zoxide both invocation forms report the missing tool and skip lookup'] = function()
+  local result = child.lua([[
+    local notices = {}
+    local executable, systemlist = vim.fn.executable, vim.fn.systemlist
+    vim.fn.executable = function() return 0 end
+    vim.fn.systemlist = function() error('unexpected query') end
+    vim.notify = function(msg, level) table.insert(notices, { msg, level }) end
+    vim.cmd.Z()
+    vim.cmd('Z project')
+    assert(require('config.zoxide').top() == nil)
+    vim.fn.executable, vim.fn.systemlist = executable, systemlist
+    return notices
+  ]])
+  local unavailable = { 'zoxide not found on PATH', vim.log.levels.ERROR }
+  eq(result, { unavailable, unavailable })
 end
 
 T[':Z jumps to the best frecent match'] = function()

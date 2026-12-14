@@ -63,6 +63,46 @@ end
 
 -- Behavior ---------------------------------------------------------------
 
+T[':TermBackgroundToggle restores the terminal and re-enables sync immediately'] = function()
+  local result = child.lua_get([[(function()
+    local bg = require('config.termbg')
+    local captured = {}
+    local uis, stdout = vim.api.nvim_list_uis, io.stdout
+    vim.api.nvim_list_uis = function() return { { stdout_tty = true } } end
+    io.stdout = { write = function(_, seq) table.insert(captured, seq) end }
+    local expected = bg.osc_set(bg.background())
+    bg.sync()
+    vim.cmd.TermBackgroundToggle()
+    local off = not bg.enabled() and vim.fn.exists('#config.termbg') == 0
+    bg.disable()
+    bg.setup()
+    bg.sync()
+    local stayed_off = not bg.enabled() and #captured == 2
+    vim.cmd.TermBackgroundToggle()
+    bg.enable()
+    local count = #vim.api.nvim_get_autocmds({ group = 'config.termbg' })
+    vim.api.nvim_exec_autocmds('ColorScheme', { group = 'config.termbg' })
+    bg.disable()
+    vim.api.nvim_list_uis, io.stdout = uis, stdout
+    return { off = off, stayed_off = stayed_off, count = count, captured = captured, expected = expected }
+  end)()]])
+  eq({ result.off, result.stayed_off, result.count }, { true, true, 5 })
+  eq(result.captured, { result.expected, termbg.osc_reset, result.expected, result.expected, termbg.osc_reset })
+end
+
+T['toggling without a tty never writes to the RPC channel'] = function()
+  eq(child.lua_get([[(function()
+    local bg = require('config.termbg')
+    local stdout = io.stdout
+    local writes = 0
+    io.stdout = { write = function() writes = writes + 1 end }
+    vim.cmd.TermBackgroundToggle()
+    vim.cmd.TermBackgroundToggle()
+    io.stdout = stdout
+    return { bg.enabled(), writes }
+  end)()]]), { true, 0 })
+end
+
 T['sync and reset are no-ops without a tty UI'] = function()
   -- The child runs embedded: stdout is this suite's RPC channel, so an
   -- unguarded write would corrupt the very connection asserting this.
@@ -74,11 +114,11 @@ T['sync writes the scheme background once a tty UI is attached'] = function()
   local r = child.lua_get([[(function()
     local termbg = require('config.termbg')
     local captured = {}
-    local uis, write = vim.api.nvim_list_uis, termbg.write
+    local uis, stdout = vim.api.nvim_list_uis, io.stdout
     vim.api.nvim_list_uis = function() return { { stdout_tty = true } } end
-    termbg.write = function(seq) table.insert(captured, seq) end
+    io.stdout = { write = function(_, seq) table.insert(captured, seq) end }
     local returned = termbg.sync()
-    vim.api.nvim_list_uis, termbg.write = uis, write
+    vim.api.nvim_list_uis, io.stdout = uis, stdout
     return { returned = returned, captured = captured, expected = termbg.osc_set(termbg.background()) }
   end)()]])
   eq(r.returned, r.expected)
@@ -90,12 +130,12 @@ T['sync falls back to OSC 111 when the scheme has no background'] = function()
     local termbg = require('config.termbg')
     vim.api.nvim_set_hl(0, 'Normal', {})
     local captured
-    local uis, write = vim.api.nvim_list_uis, termbg.write
+    local uis, stdout = vim.api.nvim_list_uis, io.stdout
     vim.api.nvim_list_uis = function() return { { stdout_tty = true } } end
-    termbg.write = function(seq) captured = seq end
+    io.stdout = { write = function(_, seq) captured = seq end }
     local returned = termbg.sync()
     local owed = termbg.reset()
-    vim.api.nvim_list_uis, termbg.write = uis, write
+    vim.api.nvim_list_uis, io.stdout = uis, stdout
     return { returned = returned, captured = captured, owed_is_nil = owed == nil }
   end)()]])
   eq(r.returned, termbg.osc_reset)
@@ -110,14 +150,14 @@ T['reset still writes OSC 111 on exit, after the UI is gone'] = function()
   local r = child.lua_get([[(function()
     local termbg = require('config.termbg')
     local captured = {}
-    local uis, write = vim.api.nvim_list_uis, termbg.write
+    local uis, stdout = vim.api.nvim_list_uis, io.stdout
     vim.api.nvim_list_uis = function() return { { stdout_tty = true } } end
-    termbg.write = function(seq) table.insert(captured, seq) end
+    io.stdout = { write = function(_, seq) table.insert(captured, seq) end }
     termbg.sync()
     vim.api.nvim_list_uis = uis -- the embedded child really has no UIs
     local returned = termbg.reset()
     local again = termbg.reset()
-    termbg.write = write
+    io.stdout = stdout
     return { returned = returned, again_is_nil = again == nil, captured = captured }
   end)()]])
   eq(r.returned, termbg.osc_reset)
@@ -130,12 +170,12 @@ T['a colorscheme switch re-reports the new background'] = function()
   local r = child.lua_get([[(function()
     local termbg = require('config.termbg')
     local captured = {}
-    local uis, write = vim.api.nvim_list_uis, termbg.write
+    local uis, stdout = vim.api.nvim_list_uis, io.stdout
     vim.api.nvim_list_uis = function() return { { stdout_tty = true } } end
-    termbg.write = function(seq) table.insert(captured, seq) end
+    io.stdout = { write = function(_, seq) table.insert(captured, seq) end }
     vim.cmd.colorscheme('rose-pine')
     local expected = termbg.osc_set(termbg.background())
-    vim.api.nvim_list_uis, termbg.write = uis, write
+    vim.api.nvim_list_uis, io.stdout = uis, stdout
     return { captured = captured, expected = expected }
   end)()]])
   eq(#r.captured >= 1, true)
