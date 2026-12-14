@@ -48,7 +48,8 @@ compiler when rebuilding the configuration.
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
     Directory explorer       fnl/config/explorer.fnl
-    Pickers and previews     fnl/config/pickers.fnl
+    Picker actions           fnl/config/pickers.fnl
+    Prompts and previews     fnl/config/picker_ui.fnl
     Command palette          fnl/config/commands.fnl
     Git permalinks           fnl/config/permalink.fnl
     Commands and events      The feature's own module, e.g.
@@ -326,9 +327,14 @@ that loads the module when the key is pressed and passes along its
 arguments. Here the parser expects a string, so keep the quotes on "88".
 
 For a picker, use (pick :files) or substitute another name from
-lua/config/pickers.lua. For an action that depends on the current mode,
-selection or count, put the callback in fnl/config/keymap_actions.fnl.
-Read that state when the key is pressed.
+fnl/config/pickers.fnl. Edit the prompt labels in fnl/config/picker_ui.fnl.
+Its path_preview function returns a preview callback and a cleanup
+function. Call the latter on both selection and cancellation, as in
+fnl/config/zoxide.fnl.
+
+For an action that depends on the current mode, selection or count, put
+the callback in fnl/config/keymap_actions.fnl. Read that state when the
+key is pressed.
 
 An optional fifth field sets mapping options. Use booleans for each.
     {:remap true}                  Follow another mapping, as Space c does.
@@ -388,6 +394,12 @@ needs it. fnl/config/worktrees.fnl emits these events in order on a switch.
 Leaving a removed worktree skips WorkspaceSave. A blocked switch emits
 none of these events. See fnl/config/zoom.fnl for a save hook and
 fnl/config/claude.fnl for paired leave and enter hooks.
+
+To change what opens in a new workspace, edit setup in
+fnl/config/pickers.fnl. It sets workspaces.on_first_visit to files.
+For example, use (fn [] (vim.cmd.pwd)) to print the new directory.
+A switch can supply its own callback as a second argument. Reviews use
+this to show changed files. A saved session takes priority over both.
 
 For language defaults add fnl/ftplugin/<filetype>.fnl and list the filetype
 in FENNEL_FTPLUGINS. Neovim loads after/ftplugin/<filetype>.lua after its

@@ -51,6 +51,33 @@ decide when to run them and how to present the result.
   including partial results and completion. Workspace commands own
   terminal prompts and the decision to switch or keep the current layout.
 
+## Pickers and workspace sessions
+
+[Workspace sessions](../../fnl/config/worktrees.fnl) use only Neovim.
+Switching changes the editor's working directory and replaces its listed
+buffers. It respects `sessionoptions`, stores layouts under
+`stdpath('state')/worktrees` and emits the [workspace events](0005-worktree-workspaces-on-native-sessions.md).
+With no saved layout and no callback, the editor stays in the new directory.
+
+[Picker setup](../../fnl/config/pickers.fnl) supplies the file picker as
+the default first-visit callback. A caller can override it for one switch.
+The registry needs the workspace module for roots and switching, and
+[picker UI](../../fnl/config/picker_ui.fnl) for prompts and previews.
+The command palette, explorer and Zoxide can use that UI directly.
+It only needs Neovim.
+
+The registry loads fzf-lua for fuzzy search and the Worktrunk adapter
+for worktree selection. The full config also loads these through plugin
+startup and the Worktrunk commands. To publish the registry separately,
+the host would need to supply the workspace functions and the actions
+for commands, directories, recent projects and worktrees. A standalone
+session plugin would need to document how it handles existing buffers,
+session storage and the editor's working directory.
+
+Run `make test-fennel` to check the [dependency boundaries](../../fnl/test_picker_dependencies.fnl)
+in clean Neovim. The test allows each module to import only the modules
+needed for the behavior under test.
+
 ## Interactive commands
 
 `command!` registers a native callback directly. The description becomes
