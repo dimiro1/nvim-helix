@@ -85,10 +85,10 @@ end
 T['project pickers resolve roots on each call and files_cwd follows the editor'] = function()
   child.lua([[
     local pickers = require('config.pickers')
-    local workspace = require('config.worktrees')
+    local project = require('config.project')
     local fzf = require('fzf-lua')
     local root = '/first'
-    workspace.workspace_root = function() return root end
+    project.root = function() return root end
     local calls = {}
     local function record(opts) table.insert(calls, opts) end
     fzf.files, fzf.live_grep, fzf.git_status = record, record, record

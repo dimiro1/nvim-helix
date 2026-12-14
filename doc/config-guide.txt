@@ -38,6 +38,10 @@ Press Enter to open an entry or - to go up a level.
 
 Why am I seeing files from the wrong project? ~
 Space f and Space / search the Git project of the file in front of you.
+Space E opens that project's root. Outside Git, these keys use the folder
+you're browsing or, for a regular file, Neovim's working directory.
+Opening a file in another repository leaves your active worktree alone.
+
 Space F starts in Neovim's working directory. After using Space z to pick
 a recent directory, use Space F to open the first file there. Check :pwd
 if you're unsure where you landed.

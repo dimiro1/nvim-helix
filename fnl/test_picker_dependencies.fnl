@@ -87,6 +87,49 @@
 (set definition.jump1 false)
 (assert (. (pickers.definitions) :jump1))
 (assert (vim.deep_equal (pickers.references) {:prompt "References> " :jump1 false}))
+
+;; The focused file belongs to a linked checkout outside the active session.
+(local project (load-feature :project {}))
+(tset deps :config.project project)
+(set deps.fzf-lua {:files capture :live_grep capture :git_status capture})
+(local checkout (directory "project #1"))
+(local src (directory "project #1/src"))
+(vim.fn.writefile ["gitdir: ../metadata"] (.. checkout "/.git"))
+(vim.api.nvim_buf_set_name 0 (.. src "/main.txt"))
+(assert (= (project.buffer_dir) src))
+(assert (= (project.root) checkout))
+(assert (= (. (pickers.files) :cwd) checkout))
+(assert (= (. (pickers.global_search) :cwd) checkout))
+(assert (= (. (pickers.changed_files) :cwd) checkout))
+(assert (= (. (pickers.files_cwd) :cwd) second))
+
+(fn scan [_ opts]
+  "Check the root passed to ripgrep and return one matching directory."
+  (assert (= opts.cwd checkout))
+  {:stdout "src/main.txt\0"})
+(tset deps :config.explorer
+      (load-feature :explorer {:config.project project :config.picker_ui ui
+                               :config.async {:checked scan} :config.git {:ignored (fn [] {})}}))
+(local prompts {})
+(set vim.ui.select
+  (fn [_ opts choose]
+    (tset prompts opts.kind opts.prompt)
+    (choose nil)))
+(pickers.explorer_buffer_dir)
+(: (pickers.directories) :wait 2000)
+(set vim.ui.select original-select)
+(assert (= prompts.explorer (.. (vim.fn.fnamemodify src ":~") "/")))
+(assert (= prompts.directories (.. (vim.fn.fnamemodify checkout ":~") "/**/")))
+(assert (= (workspaces.current_root) second))
+
+;; Outside Git, ordinary files use the cwd and directory buffers search themselves.
+(local plain (directory :plain))
+(vim.api.nvim_buf_set_name 0 (.. plain "/file.txt"))
+(assert (= (project.root) second))
+(vim.api.nvim_buf_set_name 0 plain)
+(set vim.bo.filetype :directory)
+(assert (= (project.root) plain))
+(vim.cmd.enew)
 (set deps.fzf-lua nil)
 
 (tset deps :config.worktrees workspaces)

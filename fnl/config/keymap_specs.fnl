@@ -9,7 +9,7 @@
 (defkeys
   {:bindings
    [;; Files, pickers and workspaces
-    [:n "<Leader>f" (pick :files) "Open file picker (workspace root)"]
+    [:n "<Leader>f" (pick :files) "Open file picker (project root)"]
     [:n "<Leader>F" (pick :files_cwd) "Open file picker (current dir)"]
     [:n "<Leader>b" (pick :buffers) "Open buffer picker"]
     [:n "<Leader>q" (lazy-call :mini.bufremove :delete) "Close buffer (keep splits)"]
@@ -18,11 +18,11 @@
     [:n "<Leader>S" (pick :workspace_symbols) "Open workspace symbol picker"]
     [:n "<Leader>d" (pick :diagnostics_buffer) "Open diagnostic picker (buffer)"]
     [:n "<Leader>D" (pick :diagnostics_workspace) "Open diagnostic picker (workspace)"]
-    [:n "<Leader>/" (pick :global_search) "Global search in workspace"]
+    [:n "<Leader>/" (pick :global_search) "Search text in project"]
     [:n "<Leader>?" (pick :command_palette) "Open command palette"]
     [:n "<Leader>'" (pick :resume) "Open last picker"]
-    [:n "<Leader>e" (pick :directories) "Search directories in workspace"]
-    [:n "<Leader>E" (lazy-call :config.explorer :browse_workspace) "Browse workspace directory"]
+    [:n "<Leader>e" (pick :directories) "Search directories in project"]
+    [:n "<Leader>E" (lazy-call :config.explorer :browse_workspace) "Browse project root"]
     [:n "<Leader>z" (pick :zoxide) "Open recent directory picker (zoxide)"]
     [:n "<Leader>W" (pick :worktrees) "Open worktree picker (switch workspace)"]
     [:n "<Leader>." (pick :explorer_buffer_dir) "Open file explorer (buffer's directory)"]

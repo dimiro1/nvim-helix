@@ -86,8 +86,8 @@ local function pick_directory(root, entries)
 end
 local explorer = {directory_entries = directory_entries, dir_entries = dir_entries, explorer = browse}
 local function directories()
-  local workspaces = require("config.worktrees")
-  local root = workspaces.workspace_root()
+  local project = require("config.project")
+  local root = project.root()
   local win = vim.api.nvim_get_current_win()
   local previous = scan
   local task = explorer.directory_entries(root)
@@ -99,7 +99,7 @@ local function directories()
   local function _12_(err, entries)
     if (scan == task) then
       scan = nil
-      if ((win == vim.api.nvim_get_current_win()) and (root == workspaces.workspace_root())) then
+      if ((win == vim.api.nvim_get_current_win()) and (root == project.root())) then
         if err then
           return vim.notify(tostring(err), vim.log.levels.ERROR)
         elseif (#entries > 0) then
@@ -118,12 +118,12 @@ local function directories()
   return task
 end
 local function explorer_buffer_dir()
-  local workspaces = require("config.worktrees")
-  return browse(workspaces.buffer_dir())
+  local project = require("config.project")
+  return browse(project.buffer_dir())
 end
 local function browse_workspace()
-  local workspaces = require("config.worktrees")
-  return edit(workspaces.workspace_root())
+  local project = require("config.project")
+  return edit(project.root())
 end
 explorer["directories"] = directories
 explorer["explorer_buffer_dir"] = explorer_buffer_dir

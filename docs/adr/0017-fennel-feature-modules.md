@@ -89,7 +89,7 @@ Keep a tool specific to one feature with that feature. The
 [processes](../../fnl/config/processes.fnl) owns listener discovery with
 `lsof` and `ps`. Both tasks need only Neovim and the
 [async helper](../../fnl/config/async.fnl) to run their tools. The explorer
-loads Git when filtering a directory and workspace functions when choosing
+loads Git when filtering a directory and project functions when choosing
 where to browse. The old `config.workflows` entry points forward calls to
 the feature that owns the task.
 
@@ -120,13 +120,23 @@ action. This lets the explorer open a nested menu with its own preview.
 Menus without previews use `vim.ui.select` directly.
 
 The registry resolves fzf-lua and delegated actions on demand. Buffer
-and LSP pickers work without sessions or the worktree menu. Project
-pickers load the workspace module and resolve the focused buffer's root
-each time they open. To publish the registry separately,
-the host would need to supply the workspace functions and the actions
-for commands, directories, recent projects and worktrees. A standalone
-session plugin would need to document how it handles existing buffers,
-session storage and the editor's working directory.
+and LSP pickers need no path lookup. File, grep and changed-file pickers
+share [project paths](../../fnl/config/project.fnl) with the explorer.
+Each invocation looks for the nearest `.git` file or directory above the
+focused buffer. Outside Git, a directory buffer supplies its own root and
+an ordinary file uses the editor's working directory. The explorer checks
+the root again when a scan finishes so stale results stay closed.
+
+Session identity stays anchored to the working directory. Opening a file
+from another checkout can change where you search without changing which
+layout gets saved. The old `config.worktrees.buffer_dir` and
+`config.worktrees.workspace_root` functions load the project module only
+when called. The project module itself needs only Neovim.
+
+A standalone registry would need providers for commands, directories,
+recent projects and worktrees. A standalone session plugin would need to
+document how it handles existing buffers, session storage and the editor's
+working directory.
 
 Run `make test-fennel` to check the [dependency boundaries](../../fnl/test_picker_dependencies.fnl)
 in clean Neovim. The test allows each module to import only the modules

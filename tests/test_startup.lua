@@ -84,7 +84,7 @@ local function _13_()
   end
   eq(child.lua_func(_14_), vim.uv.fs_realpath(cwd))
   eq(child.g.colors_name, "redshift-midnight")
-  for _, name in ipairs({"config.pickers", "config.worktree_picker", "config.picker_ui"}) do
+  for _, name in ipairs({"config.pickers", "config.worktree_picker", "config.picker_ui", "config.project"}) do
     local function _15_(module)
       return not package.loaded[module]
     end

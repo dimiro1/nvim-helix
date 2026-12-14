@@ -189,11 +189,15 @@ that buffer.
 
 | Key | Does |
 |---|---|
-| `Space E` | open the workspace root in Neovim’s directory browser |
+| `Space E` | open the project root in Neovim’s directory browser |
 | `Space .` | browse the current file's folder, one level at a time |
 | `Space e` | search every folder in the project, then browse from the one you pick |
 | `Space z` | recently visited directories, ranked by zoxide |
 | `Space W` | switch git worktree (see below) |
+
+Opening a file from another repository makes `Space f`, `Space /` and
+`Space E` follow that file's project. Your active worktree stays the same.
+Use `Space F` to find files from Neovim's working directory.
 
 Use `:Z` or `Space z` to browse recent directories. Add search terms to
 jump directly to the best match. For example, `:Z work api` narrows the

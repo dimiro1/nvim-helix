@@ -39,7 +39,7 @@ using the configuration. Check an item off after its behavior and tests agree.
       Keep server names, native settings and hooks in each language module.
     - [x] Declare each [fuzzy picker](fnl/config/pickers.fnl) with its
       prompt, provider and options. Keep key descriptions with the bindings
-      and resolve workspace roots when the picker opens.
+      and resolve project roots when the picker opens.
     - [x] Keep startup as ordered setup calls and apply the colorscheme
       directly. Use `lazy-call` for actions that can wait for a first visit.
   - [ ] **Review feature boundaries for standalone plugins.** For each
@@ -61,10 +61,12 @@ using the configuration. Check an item off after its behavior and tests agree.
       after plugin setup and pass lazy first-visit callbacks to workspaces
       and reviews. [Check](fnl/tests/test_startup.fnl) that startup leaves
       the picker registry, worktree menu and preview helpers unloaded.
-    - [ ] Check whether [project pickers](fnl/config/pickers.fnl) and the
-      [explorer](fnl/config/explorer.fnl) can resolve paths independently
-      of workspace sessions. Preserve the difference between the focused
-      buffer's project and the active worktree.
+    - [x] Share [project paths](fnl/config/project.fnl) between file search
+      and the [explorer](fnl/config/explorer.fnl). Verify they follow the
+      focused buffer without loading sessions or moving the active worktree.
+    - [ ] Check whether [permalink formatting](fnl/config/permalink.fnl)
+      can work without loading Git. Keep remote lookup and dirty-file checks
+      with the actions that need them.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

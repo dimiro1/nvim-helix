@@ -7,19 +7,12 @@
   (api.nvim_exec_autocmds :User {:pattern event : data :modeline false}))
 
 (fn buffer-dir [handle]
-  "Return the file's parent, the browsed directory or the cwd for an unnamed buffer."
-  (local buf (or handle 0))
-  (local name (api.nvim_buf_get_name buf))
-  (if (= name "") (assert (vim.uv.cwd))
-      (= (. vim.bo buf :filetype) :directory) (vim.fs.normalize name {:plain true})
-      (vim.fs.dirname name)))
+  "Keep the original Lua entry point for buffer directory lookups."
+  ((. (require :config.project) :buffer_dir) handle))
 
 (fn workspace-root []
-  "Find the picker root from the focused buffer, even when browsing another repository."
-  (local dir (buffer-dir))
-  (or (vim.fs.root dir ".git")
-      (and (= vim.bo.filetype :directory) dir)
-      (assert (vim.uv.cwd))))
+  "Keep the original Lua entry point for the focused buffer's project root."
+  ((. (require :config.project) :root)))
 
 (fn workspace-cwd []
   "Keep worktree operations anchored to the window cwd while browsing directories."

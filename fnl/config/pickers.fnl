@@ -17,7 +17,7 @@
    :zoxide (delegate :config.zoxide :pick)
    :resume (delegate :fzf-lua :resume)})
 
-(local workspace-root (delegate :config.worktrees :workspace_root))
+(local project-root (delegate :config.project :root))
 
 (fn fzf [name label method options]
   "Register a prompt and an action that builds fresh fzf-lua options on every call."
@@ -33,12 +33,12 @@
   (tset pickers name open)
   open)
 
-(local files (fzf :files "Files" :files #{:cwd (workspace-root) :hidden true}))
+(local files (fzf :files "Files" :files #{:cwd (project-root) :hidden true}))
 (fzf :files_cwd "Files (cwd)" :files #{:cwd (vim.uv.cwd) :hidden true})
 (fzf :buffers "Buffers" :buffers)
 (fzf :jumps "Jumps" :jumps)
-(fzf :changed_files "Changed files" :git_status #{:cwd (workspace-root)})
-(fzf :global_search "Search" :live_grep #{:cwd (workspace-root)})
+(fzf :changed_files "Changed files" :git_status #{:cwd (project-root)})
+(fzf :global_search "Search" :live_grep #{:cwd (project-root)})
 
 (fzf :document_symbols "Symbols" :lsp_document_symbols)
 (fzf :workspace_symbols "Workspace symbols" :lsp_live_workspace_symbols)

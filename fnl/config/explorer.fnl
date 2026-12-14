@@ -1,4 +1,4 @@
-;; Browse directories and search the workspace while respecting Git ignores.
+;; Browse directories and search the focused project while respecting Git ignores.
 (import-macros {: async-fn} :fnl.config.macros)
 (local async (require :config.async))
 (var scan nil)
@@ -44,7 +44,7 @@
       (if (vim.endswith entry "/") (browse target) (edit target)))))
 
 (fn pick-directory [root entries]
-  "Open the selected directory relative to the workspace that was scanned."
+  "Open the selected directory relative to the project that was scanned."
   (vim.ui.select entries
     {:kind :directories :prompt (.. (vim.fn.fnamemodify root ":~") "/**/")
      :format_item vim.fn.strtrans}
@@ -53,9 +53,9 @@
 (local explorer {:directory_entries directory-entries :dir_entries dir-entries :explorer browse})
 
 (fn directories []
-  "Start a workspace scan. Only the latest request in the original window may open a picker."
-  (local workspaces (require :config.worktrees))
-  (local root (workspaces.workspace_root))
+  "Start a project scan. Only the latest request in the original window may open a picker."
+  (local project (require :config.project))
+  (local root (project.root))
   (local win (vim.api.nvim_get_current_win))
   (local previous scan)
   (local task (explorer.directory_entries root))
@@ -66,20 +66,20 @@
     (fn [err entries]
       (when (= scan task)
         (set scan nil)
-        (when (and (= win (vim.api.nvim_get_current_win)) (= root (workspaces.workspace_root)))
+        (when (and (= win (vim.api.nvim_get_current_win)) (= root (project.root)))
           (if err (vim.notify (tostring err) vim.log.levels.ERROR)
               (> (length entries) 0) (pick-directory root entries))))))
   task)
 
 (fn explorer-buffer-dir []
   "Browse the focused buffer's directory in the picker."
-  (local workspaces (require :config.worktrees))
-  (browse (workspaces.buffer_dir)))
+  (local project (require :config.project))
+  (browse (project.buffer_dir)))
 
 (fn browse-workspace []
-  "Open the workspace root with Neovim's built-in directory browser."
-  (local workspaces (require :config.worktrees))
-  (edit (workspaces.workspace_root)))
+  "Open the focused project root with Neovim's built-in directory browser."
+  (local project (require :config.project))
+  (edit (project.root)))
 
 (doto explorer
   (tset :directories directories)

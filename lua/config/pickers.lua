@@ -8,7 +8,7 @@ local function delegate(module, method)
   return _1_
 end
 local pickers = {PROMPTS = prompts, preview_buffer = ui.preview_buffer, path_preview = ui.path_preview, worktree_status = delegate("config.worktree_picker", "status"), worktree_labels = delegate("config.worktree_picker", "labels"), worktrees = delegate("config.worktree_picker", "pick"), command_palette = delegate("config.commands", "pick"), directories = delegate("config.explorer", "directories"), explorer_buffer_dir = delegate("config.explorer", "explorer_buffer_dir"), zoxide = delegate("config.zoxide", "pick"), resume = delegate("fzf-lua", "resume")}
-local workspace_root = delegate("config.worktrees", "workspace_root")
+local project_root = delegate("config.project", "root")
 local function fzf(name, label, method, options)
   assert(not ((name == "setup") or pickers[name] or prompts[name]), ("Duplicate picker " .. name))
   assert(((options == nil) or (type(options) == "function")), ("Expected an options function for " .. name))
@@ -28,7 +28,7 @@ local function fzf(name, label, method, options)
 end
 local files
 local function _3_()
-  return {cwd = workspace_root(), hidden = true}
+  return {cwd = project_root(), hidden = true}
 end
 files = fzf("files", "Files", "files", _3_)
 local function _4_()
@@ -38,11 +38,11 @@ fzf("files_cwd", "Files (cwd)", "files", _4_)
 fzf("buffers", "Buffers", "buffers")
 fzf("jumps", "Jumps", "jumps")
 local function _5_()
-  return {cwd = workspace_root()}
+  return {cwd = project_root()}
 end
 fzf("changed_files", "Changed files", "git_status", _5_)
 local function _6_()
-  return {cwd = workspace_root()}
+  return {cwd = project_root()}
 end
 fzf("global_search", "Search", "live_grep", _6_)
 fzf("document_symbols", "Symbols", "lsp_document_symbols")

@@ -15,7 +15,7 @@ T['the explorer is wired'] = function()
   eq(missing, {})
 end
 
-T['Space E opens the workspace root in the built-in directory browser'] = function()
+T['Space E opens the project root in the built-in directory browser'] = function()
   child.lua([[
     local tmp = vim.fn.tempname()
     vim.fn.mkdir(tmp .. '/elsewhere', 'p')
@@ -123,12 +123,12 @@ T['a new directory scan supersedes the pending picker'] = function()
   ]])
 end
 
-T['a scan from another workspace cannot open a picker'] = function()
+T['a scan from another project cannot open a picker'] = function()
   child.lua([[
     local explorer = require('config.explorer')
-    local worktrees = require('config.worktrees')
+    local project = require('config.project')
     local root, shown = 'original', false
-    worktrees.workspace_root = function() return root end
+    project.root = function() return root end
     vim.ui.select = function() shown = true end
     explorer.directory_entries = function()
       return vim.async.run(function()
@@ -143,7 +143,7 @@ T['a scan from another workspace cannot open a picker'] = function()
   ]])
 end
 
-T['a scan from another window cannot take focus even in the same workspace'] = function()
+T['a scan from another window cannot take focus even in the same project'] = function()
   child.lua([[
     local explorer = require('config.explorer')
     local shown = 0

@@ -35,7 +35,7 @@
   ((. spec 3))
   (assert (vim.deep_equal calls [[...]]) (.. "Callback differs for " lhs)))
 
-(check "<Leader>f" :n "Open file picker (workspace root)" :config.pickers :files)
+(check "<Leader>f" :n "Open file picker (project root)" :config.pickers :files)
 (check "<Leader>F" :n "Open file picker (current dir)" :config.pickers :files_cwd)
 (check "<Leader>g" :n "Open changed file picker" :config.pickers :changed_files)
 (check "<Leader>w" :n "Window mode" :which-key :show {:keys "<C-w>"})

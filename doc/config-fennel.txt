@@ -49,6 +49,7 @@ compiler when rebuilding the configuration.
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
     Split focus and resizing fnl/config/windows.fnl
+    Project and buffer paths fnl/config/project.fnl
     Directory explorer       fnl/config/explorer.fnl
     Picker declarations      fnl/config/pickers.fnl
     Menu labels and previews fnl/config/picker_ui.fnl
@@ -361,13 +362,21 @@ arguments. Here the parser expects a string, so keep the quotes on "88".
 For a picker, use (pick :files) or substitute another name from
 fnl/config/pickers.fnl. Each fzf call there declares one action. >
     (fzf :buffers "Buffers" :buffers)
-    (fzf :global_search "Search" :live_grep #{:cwd (workspace-root)})
+    (fzf :global_search "Search" :live_grep #{:cwd (project-root)})
 <
 The first argument is the name to use in (pick ...). The label becomes
 the prompt, e.g. "Search> ". The third argument names the fzf-lua method.
 Omit the last argument for default options. The # in #{...} makes a
 function that returns a fresh table each time. This lets Space / follow
-the current workspace when you switch projects.
+the focused file as you move between projects.
+
+When writing a picker, choose its starting directory at call time. >
+    (local project (require :config.project))
+    (project.root)         ;; Space f starts at the focused project's root
+    (project.buffer_dir)   ;; Space . starts in the current file's folder
+<
+For session operations, use (workspaces.current_root) from config.worktrees.
+It follows the active worktree even when you open a file from another repo.
 
 Edit native menu labels in fnl/config/picker_ui.fnl. Key descriptions
 live with the bindings so they can explain the shortcut in more detail.

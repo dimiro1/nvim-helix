@@ -5,19 +5,10 @@ local function emit(event, data)
   return api.nvim_exec_autocmds("User", {pattern = event, data = data, modeline = false})
 end
 local function buffer_dir(handle)
-  local buf = (handle or 0)
-  local name = api.nvim_buf_get_name(buf)
-  if (name == "") then
-    return assert(vim.uv.cwd())
-  elseif (vim.bo[buf].filetype == "directory") then
-    return vim.fs.normalize(name, {plain = true})
-  else
-    return vim.fs.dirname(name)
-  end
+  return require("config.project").buffer_dir(handle)
 end
 local function workspace_root()
-  local dir = buffer_dir()
-  return (vim.fs.root(dir, ".git") or ((vim.bo.filetype == "directory") and dir) or assert(vim.uv.cwd()))
+  return require("config.project").root()
 end
 local function workspace_cwd()
   if (vim.bo.filetype == "directory") then
@@ -54,17 +45,17 @@ end
 local function relocate_paths(content, old, new)
   local paths = {{escape(old), escape(new)}, {old, new}, {home_path(old), home_path(new)}}
   local function rewrite(text, index)
-    local case_3_ = paths[index]
-    if ((_G.type(case_3_) == "table") and (nil ~= case_3_[1]) and (nil ~= case_3_[2])) then
-      local before = case_3_[1]
-      local after = case_3_[2]
+    local case_2_ = paths[index]
+    if ((_G.type(case_2_) == "table") and (nil ~= case_2_[1]) and (nil ~= case_2_[2])) then
+      local before = case_2_[1]
+      local after = case_2_[2]
       local parts = vim.split(text, before, {plain = true})
-      local function _4_(_241)
+      local function _3_(_241)
         return rewrite(_241, (index + 1))
       end
-      return table.concat(vim.tbl_map(_4_, parts), after)
+      return table.concat(vim.tbl_map(_3_, parts), after)
     else
-      local _ = case_3_
+      local _ = case_2_
       return text
     end
   end
@@ -78,12 +69,12 @@ local function move_session(old, new)
   else
     local content = table.concat(vim.fn.readfile(source), "\n")
     local lines = vim.split(relocate_paths(content, old, new), "\n", {plain = true})
-    local case_6_, case_7_ = pcall(vim.fn.writefile, lines, target)
-    if ((case_6_ == true) and (case_7_ == 0)) then
+    local case_5_, case_6_ = pcall(vim.fn.writefile, lines, target)
+    if ((case_5_ == true) and (case_6_ == 0)) then
       vim.fn.delete(source)
       return true
     else
-      local _ = case_6_
+      local _ = case_5_
       return nil, "cannot relocate workspace session"
     end
   end
@@ -111,16 +102,16 @@ local function modified_buffers()
 end
 local workspaces = {buffer_dir = buffer_dir, workspace_root = workspace_root, workspace_cwd = workspace_cwd, current_root = current_root, canonical = canonical, session_file = session_file, save_session = save_session, move_session = move_session, delete_session = delete_session, modified_buffers = modified_buffers, on_first_visit = nil}
 local function setup(opts)
-  local _13_
+  local _12_
   do
-    local t_12_ = opts
-    if (nil ~= t_12_) then
-      t_12_ = t_12_.on_first_visit
+    local t_11_ = opts
+    if (nil ~= t_11_) then
+      t_11_ = t_11_.on_first_visit
     else
     end
-    _13_ = t_12_
+    _12_ = t_11_
   end
-  if _13_ then
+  if _12_ then
     workspaces.on_first_visit = opts.on_first_visit
     return nil
   else
