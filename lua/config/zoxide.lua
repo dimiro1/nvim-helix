@@ -1,9 +1,21 @@
 -- Generated from fnl/config/zoxide.fnl by make fennel. Edit the Fennel source.
+local log = vim.log.new({name = "zoxide"})
 local function available_3f()
   return (1 == vim.fn.executable("zoxide"))
 end
 local function missing()
   return vim.notify("zoxide not found on PATH", vim.log.levels.ERROR)
+end
+local function track(dir)
+  local ok = pcall(vim.fn.system, {"zoxide", "add", dir})
+  local code = vim.v.shell_error
+  if not ok then
+    log.warn("could not start zoxide add")
+  elseif (code ~= 0) then
+    log.warn("zoxide add failed", {code = code})
+  else
+  end
+  return nil
 end
 local function cd(dir)
   local ok = pcall(vim.cmd.cd, {args = {dir}, magic = {bar = false, file = false}})
@@ -77,39 +89,39 @@ local function pick()
 end
 local Z
 do
-  local run_11_
-  local function _13_(raw_10_)
-    local words = raw_10_
+  local run_12_
+  local function _14_(raw_11_)
+    local words = raw_11_
     if (0 == #words) then
       return pick()
     else
       return jump(words)
     end
   end
-  run_11_ = _13_
-  local function _15_()
-    local function _16_(cmd_12_)
-      run_11_(cmd_12_.fargs)
+  run_12_ = _14_
+  local function _16_()
+    local function _17_(cmd_13_)
+      run_12_(cmd_13_.fargs)
       return nil
     end
-    return vim.api.nvim_create_user_command("Z", _16_, {desc = "Jump to a recent directory (zoxide)", nargs = "*"})
+    return vim.api.nvim_create_user_command("Z", _17_, {desc = "Jump to a recent directory (zoxide)", nargs = "*"})
   end
-  Z = {run = run_11_, setup = _15_}
+  Z = {run = run_12_, setup = _16_}
 end
 local function setup()
   Z.setup()
-  local group_17_ = vim.api.nvim_create_augroup("config.zoxide", {clear = true})
-  local function _18_()
+  local group_18_ = vim.api.nvim_create_augroup("config.zoxide", {clear = true})
+  local function _19_()
     start_in_top()
     return nil
   end
-  vim.api.nvim_create_autocmd("VimEnter", {callback = _18_, group = group_17_})
+  vim.api.nvim_create_autocmd("VimEnter", {callback = _19_, group = group_18_})
   if available_3f() then
-    local function _19_()
-      vim.fn.system({"zoxide", "add", vim.v.event.cwd})
+    local function _20_()
+      track(vim.v.event.cwd)
       return nil
     end
-    vim.api.nvim_create_autocmd("DirChanged", {callback = _19_, group = group_17_})
+    vim.api.nvim_create_autocmd("DirChanged", {callback = _20_, group = group_18_})
   else
   end
   return nil

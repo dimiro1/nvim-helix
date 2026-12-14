@@ -3,6 +3,7 @@ local T, child = dofile("tests/helpers/editor.lua")
 local test = require("mini.test")
 local _local_1_ = dofile("tests/helpers/expect.lua")
 local eq = _local_1_.eq
+local contains = _local_1_.contains
 local eventually = _local_1_.eventually
 local function database()
   if (1 ~= child.fn.executable("zoxide")) then
@@ -229,27 +230,56 @@ local function _32_()
 end
 T["every :cd feeds the zoxide db (shell-hook parity)"] = _32_
 local function _34_()
+  child.restart({"--cmd", "let $XDG_STATE_HOME = tempname()", "-u", "init.lua"})
+  local bin = child.fn.tempname()
+  local target = (bin .. "/private-project")
+  child.fn.mkdir(target, "p")
+  child.fn.writefile({"#!/bin/sh", "echo private-diagnostic >&2", "exit 23"}, (bin .. "/zoxide"))
+  child.fn.setfperm((bin .. "/zoxide"), "rwx------")
+  child.fn.setenv("PATH", (bin .. ":" .. child.fn.getenv("PATH")))
+  local function _35_()
+    require("config.zoxide").setup()
+    local function _36_(msg)
+      return error(msg)
+    end
+    vim.notify = _36_
+    return nil
+  end
+  child.lua_func(_35_)
+  child.cmd(("cd " .. child.fn.fnameescape(target)))
+  eq(vim.uv.fs_realpath(child.fn.getcwd()), vim.uv.fs_realpath(target))
+  local lines = child.fn.readfile((child.fn.stdpath("log") .. "/zoxide.log"))
+  eq(#lines, 2)
+  local warning = lines[2]
+  contains(warning, "[WARN]")
+  contains(warning, "zoxide add failed")
+  contains(warning, "code = 23")
+  eq(warning:find("private-", 1, true), nil)
+  return nil
+end
+T["a failed zoxide add logs only the status and lets :cd finish"] = _34_
+local function _37_()
   local target = add((database() .. "/top"))
   add(target)
   local top
-  local function _35_()
+  local function _38_()
     return require("config.zoxide").top()
   end
-  top = child.lua_func(_35_)
+  top = child.lua_func(_38_)
   eq(vim.uv.fs_realpath(top), target)
   return nil
 end
-T["top returns the highest-scored directory"] = _34_
-local function _36_()
+T["top returns the highest-scored directory"] = _37_
+local function _39_()
   database()
-  local function _37_()
+  local function _40_()
     return (nil == require("config.zoxide").top())
   end
-  eq(child.lua_func(_37_), true)
+  eq(child.lua_func(_40_), true)
   return nil
 end
-T["top is nil on an empty database"] = _36_
-local function _38_()
+T["top is nil on an empty database"] = _39_
+local function _41_()
   local target = add((database() .. "/project"))
   child.g.neovide = true
   eq(child.fn.argc(), 0)
@@ -257,21 +287,21 @@ local function _38_()
   eq(vim.uv.fs_realpath(child.fn.getcwd()), target)
   return nil
 end
-T["start_in_top lands in the top directory under Neovide with no args"] = _38_
-local function _39_()
+T["start_in_top lands in the top directory under Neovide with no args"] = _41_
+local function _42_()
   add((database() .. "/project"))
   local cwd = child.fn.getcwd()
-  local function _40_()
+  local function _43_()
     vim.g.neovide = nil
     return nil
   end
-  child.lua_func(_40_)
+  child.lua_func(_43_)
   eq(start(), false)
   eq(child.fn.getcwd(), cwd)
   return nil
 end
-T["start_in_top leaves the cwd alone outside Neovide"] = _39_
-local function _41_()
+T["start_in_top leaves the cwd alone outside Neovide"] = _42_
+local function _44_()
   child.restart({"-u", "init.lua", "README.md"})
   child.g.neovide = true
   local cwd = child.fn.getcwd()
@@ -280,5 +310,5 @@ local function _41_()
   eq(child.fn.getcwd(), cwd)
   return nil
 end
-T["start_in_top leaves the cwd alone when a file argument was given"] = _41_
+T["start_in_top leaves the cwd alone when a file argument was given"] = _44_
 return T

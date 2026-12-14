@@ -2,7 +2,7 @@
 (import-macros {: deftest} :fnl.tests.macros)
 (local (T child) (dofile "tests/helpers/editor.lua"))
 (local test (require :mini.test))
-(local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
+(local {: eq : contains : eventually} (dofile "tests/helpers/expect.lua"))
 
 (fn database []
   "Give this child an empty private Zoxide database and return its real path."
@@ -154,6 +154,28 @@
   (child.cmd (.. "cd " (child.fn.fnameescape target)))
   (local dirs (child.fn.systemlist [:zoxide :query "--list"]))
   (eq (: (vim.iter dirs) :any #(= (vim.uv.fs_realpath $1) target)) true))
+
+(deftest T "a failed zoxide add logs only the status and lets :cd finish"
+  (child.restart ["--cmd" "let $XDG_STATE_HOME = tempname()" "-u" "init.lua"])
+  (local bin (child.fn.tempname))
+  (local target (.. bin "/private-project"))
+  (child.fn.mkdir target :p)
+  (child.fn.writefile ["#!/bin/sh" "echo private-diagnostic >&2" "exit 23"] (.. bin "/zoxide"))
+  (child.fn.setfperm (.. bin "/zoxide") :rwx------)
+  (child.fn.setenv :PATH (.. bin ":" (child.fn.getenv :PATH)))
+  (child.lua_func
+    (fn []
+      ((. (require :config.zoxide) :setup))
+      (set vim.notify (fn [msg] (error msg)))))
+  (child.cmd (.. "cd " (child.fn.fnameescape target)))
+  (eq (vim.uv.fs_realpath (child.fn.getcwd)) (vim.uv.fs_realpath target))
+  (local lines (child.fn.readfile (.. (child.fn.stdpath :log) "/zoxide.log")))
+  (eq (length lines) 2)
+  (local warning (. lines 2))
+  (contains warning "[WARN]")
+  (contains warning "zoxide add failed")
+  (contains warning "code = 23")
+  (eq (warning:find "private-" 1 true) nil))
 
 (deftest T "top returns the highest-scored directory"
   (local target (add (.. (database) "/top")))

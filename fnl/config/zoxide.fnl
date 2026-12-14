@@ -1,5 +1,6 @@
 ;; Track visited directories and let :Z jump to a match or open a ranked list.
 (import-macros {: augroup : defcommand} :fnl.config.macros)
+(local log (vim.log.new {:name :zoxide}))
 
 (fn available? []
   "Check whether zoxide is executable on PATH."
@@ -8,6 +9,14 @@
 (fn missing []
   "Tell the user that zoxide is missing."
   (vim.notify "zoxide not found on PATH" vim.log.levels.ERROR))
+
+(fn track [dir]
+  "Keep directory changes working even when Zoxide fails."
+  (local ok (pcall vim.fn.system [:zoxide :add dir]))
+  (local code vim.v.shell_error)
+  (if (not ok) (log.warn "could not start zoxide add")
+      (not= code 0) (log.warn "zoxide add failed" {: code}))
+  nil)
 
 (fn cd [dir]
   "Change directory literally, preserving spaces, # and | in the name. Return whether it worked."
@@ -72,7 +81,6 @@
   (Z.setup)
   (augroup :config.zoxide
     (autocmd :VimEnter {} [] (start-in-top))
-    (autocmd :DirChanged {:when (available?)} []
-      (vim.fn.system [:zoxide :add vim.v.event.cwd]))))
+    (autocmd :DirChanged {:when (available?)} [] (track vim.v.event.cwd))))
 
 {: setup : pick : jump : top :start_in_top start-in-top}
