@@ -8,6 +8,7 @@ need the same checks or the same callback wiring.
 
     Find the right file and try a change     |config-fnl-files|
     Read a Fennel module                     |config-fnl-idioms|
+    Add or configure a plugin                |config-fnl-plugins|
     Add a command from scratch               |config-fnl-command|
     Give it a key                            |config-fnl-keys|
     Register events and filetype defaults    |config-fnl-events|
@@ -29,7 +30,8 @@ Look at the first line of a Lua file. A "Generated from" comment points
 to the source that will survive the next build.
 
     Editor options           fnl/config/options.fnl
-    Plugin setup             lua/config/plugins.lua
+    Plugin setup             fnl/config/plugins.fnl
+    Plugin declarations      fnl/config/pack.fnlm
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
@@ -126,6 +128,28 @@ A local table can still have mutable fields. Use a module-local flag for
 one editor-wide preference, vim.b[buf] for a buffer choice, and vim.wo for
 an option of the current window. See fnl/config/termbg.fnl for the first
 case and fnl/config/document_highlight.fnl for the second.
+
+==============================================================================
+Add or configure a plugin                                 *config-fnl-plugins*
+
+Edit the github-plugins list in fnl/config/plugins.fnl. Each string names
+a GitHub repository. To pass options to vim.pack, put the repository and
+its options together in brackets. Here are three existing entries. >fennel
+    (import-macros {: github-plugins} :fnl.config.pack)
+    (github-plugins
+      "ibhagwan/fzf-lua"
+      ["nvim-treesitter/nvim-treesitter" {:version :main}]
+      ["rose-pine/neovim" {:name :rose-pine}])
+<
+The compiler supplies :src and checks for duplicate installation names.
+Use :name when two repositories have the same final component. Keep the
+Tree-sitter plugins on main so their parsers and queries stay compatible.
+
+The list controls installation. If a plugin needs setup, call configure
+after setup-packages in the same file. For example, (configure :oshen)
+calls require('oshen').setup(). Pass the plugin's own options as a second
+argument. Run make fennel and make run, then review any changes Neovim
+made to nvim-pack-lock.json.
 
 ==============================================================================
 Add a command from scratch                                *config-fnl-command*

@@ -1,0 +1,23 @@
+(fn github-plugins [...]
+  "Expand owner/repo strings and [owner/repo options] pairs into ordered vim.pack specs."
+  (local specs (sequence))
+  (local names {})
+  (each [_ entry (ipairs [...])]
+    (local pair (if (sequence? entry) entry [entry {}]))
+    (assert (= 2 (length pair)) "Expected owner/repo or [owner/repo options]")
+    (local [repo opts] pair)
+    (local tail (and (= :string (type repo)) (repo:match "^[%w-]+/([%w_.-]+)$")))
+    (assert (and tail (not= tail ".") (not= tail ".."))
+            (.. "Expected GitHub owner/repo, got " (tostring repo)))
+    (assert (and (table? opts) (not (sequence? opts))) (.. "Expected vim.pack options for " repo))
+    (assert (= nil opts.src) (.. "Repository already supplies :src for " repo))
+    (local name (if (= nil opts.name) tail opts.name))
+    (assert (and (= :string (type name)) (name:match "^[%w_.-]+$") (not= name ".") (not= name ".."))
+            (.. "Invalid plugin name for " repo))
+    (assert (not (. names name)) (.. "Duplicate plugin name: " name " (use :name to disambiguate)"))
+    (tset names name true)
+    (set opts.src (.. "https://github.com/" repo))
+    (table.insert specs opts))
+  specs)
+
+{: github-plugins}

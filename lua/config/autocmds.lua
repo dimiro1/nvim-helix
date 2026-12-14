@@ -110,19 +110,4 @@ local function statusline(line, paint, update_branch, zoomed_tabs)
   vim.api.nvim_create_autocmd("User", {pattern = "WindowZoom", callback = _24_, group = group_21_})
   return nil
 end
-local function treesitter(plugins)
-  local group_25_ = vim.api.nvim_create_augroup("config.treesitter", {clear = true})
-  local function _26_(ev)
-    do
-      local lang = plugins.treesitter_lang(ev.match)
-      if lang then
-        pcall(vim.treesitter.start, ev.buf, lang)
-      else
-      end
-    end
-    return nil
-  end
-  vim.api.nvim_create_autocmd("FileType", {callback = _26_, group = group_25_})
-  return nil
-end
-return {lsp = lsp, annotate = annotate, statusline = statusline, treesitter = treesitter}
+return {lsp = lsp, annotate = annotate, statusline = statusline}

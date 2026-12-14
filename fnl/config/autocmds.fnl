@@ -59,12 +59,4 @@
       (tset zoomed-tabs ev.data.tab (or ev.data.zoomed nil))
       (vim.cmd.redrawstatus))))
 
-(fn treesitter [plugins]
-  "Start highlighting when a buffer gets a filetype with an installed parser."
-  (augroup :config.treesitter
-    (autocmd :FileType {} [ev]
-      ;; A parser may still be compiling on first boot. Keep legacy syntax.
-      (let [lang (plugins.treesitter_lang ev.match)]
-        (when lang (pcall vim.treesitter.start ev.buf lang))))))
-
-{: lsp : annotate : statusline : treesitter}
+{: lsp : annotate : statusline}

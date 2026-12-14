@@ -34,7 +34,7 @@ test: bootstrap
 
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
-FENNEL_MODULES := options keymap_actions keymap_specs keymaps autocmds async workflows redshift_highlights modus_highlights \
+FENNEL_MODULES := options plugins keymap_actions keymap_specs keymaps autocmds async workflows redshift_highlights modus_highlights \
 	terminal termbg document_highlight languages/go processes zoxide zoom claude git github \
 	worktrunk worktrunk_command worktrees explorer permalink pickers commands \
 	review/git review/state review/github review/worktree review/refresh review
@@ -63,6 +63,7 @@ fennel test-fennel:
 	if [ "$@" = test-fennel ]; then \
 		$(FENNEL) fnl/test_keymap_macros.fnl; \
 		$(FENNEL) fnl/test_commands.fnl; \
+		$(FENNEL) fnl/test_pack.fnl; \
 		$(FENNEL) fnl/test_highlight_macros.fnl; \
 		nvim --clean -l fnl/test_keymap_specs.lua; \
 		nvim --clean -l fnl/test_autocmds.lua; \
