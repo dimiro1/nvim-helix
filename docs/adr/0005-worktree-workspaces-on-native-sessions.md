@@ -1,6 +1,14 @@
 # Worktree workspaces: native sessions keyed by worktree root, no plugin
 
-The user switches git worktrees constantly and wants each worktree to own its editing state — buffers, windows, tabs saved on leave, restored on return (a *Workspace*, see CONTEXT.md). We rolled this ourselves on `:mksession` keyed by worktree root: `wt list --format=json` feeds Neovim's `vim.ui.select` (`Space W` / `:Worktrees`); switching saves the current workspace, wipes buffers, `:cd`s (which feeds zoxide and refreshes the statusline branch), then restores the target's session — or opens the file picker on first visit. Switches are blocked while modified buffers exist.
+A workspace is a Git worktree root together with its buffers, windows and
+tabs. Neovim saves that layout with `:mksession` under a key derived from
+the root.
+
+`Space W` and `:Worktrees` present the output of `wt list --format=json`
+through `vim.ui.select`. Switching saves the current layout, wipes the
+buffers, changes directory and restores the destination's session. On a
+first visit the default action opens the file picker. Unsaved changes
+block the switch.
 
 ## Considered Options
 
