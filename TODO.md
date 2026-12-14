@@ -22,6 +22,11 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Backlog
 
+- [ ] **Theme package and DSL** — group palettes, highlight declarations
+  and shared theme helpers under `fnl/config/themes/`. Build on the existing
+  [highlight macros](fnl/config/highlights.fnlm) to define themes and
+  variants. Keep native `:colorscheme` names, contrast checks, palette
+  generation and terminal exports working.
 - [ ] **Decide whether to commit generated Lua.** Compare keeping the
   compiled files in Git with building them on checkout. Consider fresh
   installs, compiler availability, CI, review diffs and stale output.
