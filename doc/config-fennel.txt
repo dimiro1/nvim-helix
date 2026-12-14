@@ -49,8 +49,8 @@ compiler when rebuilding the configuration.
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
     Directory explorer       fnl/config/explorer.fnl
-    Picker actions           fnl/config/pickers.fnl
-    Prompts and previews     fnl/config/picker_ui.fnl
+    Picker declarations      fnl/config/pickers.fnl
+    Menu labels and previews fnl/config/picker_ui.fnl
     Command palette          fnl/config/commands.fnl
     Git permalinks           fnl/config/permalink.fnl
     Commands and events      The feature's own module, e.g.
@@ -349,7 +349,18 @@ that loads the module when the key is pressed and passes along its
 arguments. Here the parser expects a string, so keep the quotes on "88".
 
 For a picker, use (pick :files) or substitute another name from
-fnl/config/pickers.fnl. Edit the prompt labels in fnl/config/picker_ui.fnl.
+fnl/config/pickers.fnl. Each fzf call there declares one action. >
+    (fzf :buffers "Buffers" :buffers)
+    (fzf :global_search "Search" :live_grep #{:cwd (workspace-root)})
+<
+The first argument is the name to use in (pick ...). The label becomes
+the prompt, e.g. "Search> ". The third argument names the fzf-lua method.
+Omit the last argument for default options. The # in #{...} makes a
+function that returns a fresh table each time. This lets Space / follow
+the current workspace when you switch projects.
+
+Edit native menu labels in fnl/config/picker_ui.fnl. Key descriptions
+live with the bindings so they can explain the shortcut in more detail.
 
 For a menu that previews text, follow fnl/config/zoxide.fnl. >
     (ui.select_with_preview dirs
@@ -426,9 +437,10 @@ Leaving a removed worktree skips WorkspaceSave. A blocked switch emits
 none of these events. See fnl/config/zoom.fnl for a save hook and
 fnl/config/claude.fnl for paired leave and enter hooks.
 
-To change what opens in a new workspace, edit setup in
-fnl/config/pickers.fnl. It sets workspaces.on_first_visit to files.
-For example, use (fn [] (vim.cmd.pwd)) to print the new directory.
+To change what opens in a new workspace, edit fnl/config/pickers.fnl.
+Move the (local first-visit ...) binding from the files declaration to
+another fzf call, leaving both declarations in place. To print the new
+directory instead, bind first-visit to (fn [] (vim.cmd.pwd)).
 A switch can supply its own callback as a second argument. For reviews,
 fnl/init.fnl chooses the changed-file picker with this call. >
     (setup :config.review {:on_first_visit pickers.changed_files})

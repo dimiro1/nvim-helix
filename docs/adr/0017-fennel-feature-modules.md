@@ -72,8 +72,14 @@ With no saved layout and no callback, the editor stays in the new directory.
 
 [Picker setup](../../fnl/config/pickers.fnl) supplies the file picker as
 the default first-visit callback. A caller can override it for one switch.
-The registry needs the workspace module for roots and switching, and
-[picker UI](../../fnl/config/picker_ui.fnl) for prompts and previews.
+Each `fzf` declaration pairs a public action with its prompt label, provider
+method and optional function for building fresh options. Registering a
+duplicate name fails on load. The first-visit binding keeps the callback
+returned by the files declaration. Key descriptions stay with the mappings.
+
+The registry imports [picker UI](../../fnl/config/picker_ui.fnl) for
+native menu labels and previews. Its `PROMPTS` table combines a copy of
+those labels with the fuzzy picker prompts.
 The command palette, explorer and Zoxide use that UI directly. It only
 needs Neovim. Each feature supplies a row formatter, preview contents
 and an action. `select_with_preview` owns the scratch buffer and releases
@@ -81,8 +87,10 @@ it on cancellation, a synchronous provider error or before invoking the
 action. This lets the explorer open a nested menu with its own preview.
 Menus without previews use `vim.ui.select` directly.
 
-The registry loads fzf-lua for fuzzy search and exposes the worktree
-menu through its existing Lua entry points. To publish it separately,
+The registry resolves fzf-lua and delegated actions on demand. Buffer
+and LSP pickers work without sessions or the worktree menu. Setup and
+project pickers load the workspace module, and project pickers resolve
+the focused buffer's root each time they open. To publish it separately,
 the host would need to supply the workspace functions and the actions
 for commands, directories, recent projects and worktrees. A standalone
 session plugin would need to document how it handles existing buffers,

@@ -67,11 +67,30 @@
 (set vim.ui.select original-select)
 (assert (and (not ok) (= err "menu failed") (not (vim.api.nvim_buf_is_valid failed-preview))))
 
-(local menu-deps {:config.worktrees workspaces :config.picker_ui ui})
-(local menu (load-feature :worktree_picker menu-deps))
-(local deps {:config.worktrees workspaces :config.picker_ui ui :config.worktree_picker menu})
+(local deps {:config.picker_ui ui})
+(local collision {:config.picker_ui {:PROMPTS {:files "Other files> "}}})
+(local (loaded message) (pcall load-feature :pickers collision))
+(assert (and (not loaded) (message:find "Duplicate picker files" 1 true)))
 (local pickers (load-feature :pickers deps))
+(assert (= ui.PROMPTS.worktrees pickers.PROMPTS.worktrees "Worktrees> "))
+(assert (not ui.PROMPTS.files))
+
+;; Local pickers work without sessions or the worktree menu. A provider can mutate its options.
+(fn capture [opts]
+  "Return the exact options passed to a stubbed fzf-lua method."
+  opts)
+(set deps.fzf-lua {:buffers capture :lsp_definitions capture :lsp_references capture})
+(assert (vim.deep_equal (pickers.buffers) {:prompt "Buffers> "}))
+(local definition (pickers.definitions))
+(assert (vim.deep_equal definition {:prompt "Definitions> " :jump1 true}))
+(set definition.jump1 false)
+(assert (. (pickers.definitions) :jump1))
+(assert (vim.deep_equal (pickers.references) {:prompt "References> " :jump1 false}))
+(set deps.fzf-lua nil)
+
+(tset deps :config.worktrees workspaces)
 (pickers.setup)
+(assert (= workspaces.on_first_visit pickers.files))
 ;; A saved session must restore without loading fzf-lua or Worktrunk.
 (assert (workspaces.switch first))
 (assert (= first (vim.uv.cwd)))
@@ -97,6 +116,10 @@
 (assert (= :editor (. (vim.api.nvim_win_get_config window) :relative)))
 (vim.api.nvim_win_close window true)
 
+(local menu-deps {:config.worktrees workspaces :config.picker_ui ui})
+(local menu (load-feature :worktree_picker menu-deps))
+(tset deps :config.worktree_picker menu)
+(assert (= "+3 uncommitted" (pickers.worktree_status {:added 3})))
 (local wt {:list (fn [cwd] [{:path cwd :branch :main}])})
 (tset menu-deps :config.worktrunk wt)
 (local commands

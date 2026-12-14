@@ -2,13 +2,7 @@
 (local api vim.api)
 
 (local prompts
-  {:files "Files> " :files_cwd "Files (cwd)> " :buffers "Buffers> " :jumps "Jumps> "
-   :changed_files "Changed files> " :document_symbols "Symbols> "
-   :workspace_symbols "Workspace symbols> " :diagnostics_buffer "Diagnostics> "
-   :diagnostics_workspace "Workspace diagnostics> " :global_search "Search> "
-   :command_palette "Commands> " :definitions "Definitions> "
-   :type_definitions "Type definitions> " :implementations "Implementations> "
-   :references "References> " :zoxide "Zoxide> " :worktrees "Worktrees> "})
+  {:command_palette "Commands> " :zoxide "Zoxide> " :worktrees "Worktrees> "})
 
 (fn path-contents [path]
   "Read directory entries or a text file up to 10 MiB. Skip missing and binary files."

@@ -37,8 +37,9 @@ using the configuration. Check an item off after its behavior and tests agree.
       once and reject duplicate declarations.
     - [x] Choose [languages and shared LSP behavior](fnl/init.fnl) at startup.
       Keep server names, native settings and hooks in each language module.
-    - [ ] Review picker declarations for repeated names, descriptions and
-      actions. Keep a single source where it makes them easier to change.
+    - [x] Declare each [fuzzy picker](fnl/config/pickers.fnl) with its
+      prompt, provider and options. Keep key descriptions with the bindings
+      and resolve workspace roots when the picker opens.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
     - [x] Map [picker and workspace dependencies](docs/adr/0017-fennel-feature-modules.md#pickers-and-workspace-sessions).
@@ -46,6 +47,10 @@ using the configuration. Check an item off after its behavior and tests agree.
       previews without loading the registry from its own actions.
     - [x] Check [sessions, previews and picker setup](fnl/test_picker_dependencies.fnl)
       in `nvim --clean` with only their declared dependencies.
+    - [x] Load picker actions on demand. Check that buffer and LSP pickers
+      work without workspace sessions or a worktree menu.
+    - [ ] Review the dependencies between GitHub operations, worktree setup
+      and session handling in [PR reviews](fnl/config/review.fnl).
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

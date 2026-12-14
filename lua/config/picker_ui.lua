@@ -1,6 +1,6 @@
 -- Generated from fnl/config/picker_ui.fnl by make fennel. Edit the Fennel source.
 local api = vim.api
-local prompts = {files = "Files> ", files_cwd = "Files (cwd)> ", buffers = "Buffers> ", jumps = "Jumps> ", changed_files = "Changed files> ", document_symbols = "Symbols> ", workspace_symbols = "Workspace symbols> ", diagnostics_buffer = "Diagnostics> ", diagnostics_workspace = "Workspace diagnostics> ", global_search = "Search> ", command_palette = "Commands> ", definitions = "Definitions> ", type_definitions = "Type definitions> ", implementations = "Implementations> ", references = "References> ", zoxide = "Zoxide> ", worktrees = "Worktrees> "}
+local prompts = {command_palette = "Commands> ", zoxide = "Zoxide> ", worktrees = "Worktrees> "}
 local function path_contents(path)
   local stat = vim.uv.fs_stat(path)
   if not stat then
