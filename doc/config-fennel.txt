@@ -24,10 +24,10 @@ are relative to the configuration directory. Find it with >
 ==============================================================================
 Find the right file                                         *config-fnl-files*
 
-Neovim starts with init.lua. It loads ordinary Lua modules. Some are
-handwritten and others are compiled from Fennel before you start Neovim.
-Look at the first line of a Lua file. A "Generated from" comment points
-to the source that will survive the next build.
+Neovim starts with init.lua and loads ordinary Lua modules. The build
+generates all files in lua/config/ and colors/. Check the first line of
+a generated file to find its source. You only need the Fennel compiler
+when rebuilding the configuration.
 
     Editor options           fnl/config/options.fnl
     Plugin setup             fnl/config/plugins.fnl
@@ -65,6 +65,9 @@ to the source that will survive the next build.
     Shared macros            fnl/config/macros.fnlm
     Theme macros             fnl/config/highlights.fnlm
     Anysphere palette        fnl/config/themes/anysphere.fnl
+    Modus and Standard       fnl/config/themes/modus.fnl
+    Redshift and Midnight    fnl/config/themes/redshift.fnl
+    Redshift exports         fnl/config/redshift.fnl
     Theme loader             fnl/config/themes/core.fnl
 
 To change the default model for :Annotate, edit models in annotate.fnl.
@@ -432,6 +435,18 @@ To change the startup theme, edit (vim.cmd.colorscheme :redshift-midnight)
 in fnl/config/plugins.fnl. Run make fennel and restart Neovim. Try the
 name with :colorscheme first to make sure it loads.
 
+For Redshift, edit fnl/config/themes/redshift.fnl. Change :keyword in
+palette to recolor keywords in both variants. Change :canvas in midnight
+to adjust only the darker background. Both share the highlight groups
+and terminal color order under deftheme. Run make fennel and try both
+:colorscheme redshift and :colorscheme redshift-midnight in a fresh editor.
+
+Run make extras after make fennel to refresh the files in extras/. Ghostty
+and Zed get both variants. Sublime Text gets the original Redshift palette.
+Edit fnl/config/redshift.fnl for the Ghostty format or the list of exports.
+Zed and Sublime mappings live in fnl/config/themes/redshift/ in zed.fnl
+and sublime.fnl. Run make install-extras to copy the files to those apps.
+
 To adjust Anysphere, edit fnl/config/themes/anysphere.fnl. Change :peach
 to recolor function declarations or :gold to recolor calls. A palette
 role can appear in several places. To change only one highlight, set a
@@ -469,8 +484,8 @@ Set :background in each palette or once in deftheme for the whole family.
 Add only the family name to FENNEL_THEMES. Run make fennel to check every
 palette and generate colors/dawn.lua and colors/dusk.lua.
 
-Redshift uses a standalone builder in fnl/config/redshift_highlights.fnl.
-The same group syntax works inside deftheme. >fennel
+To try a group mapping without installing a colorscheme, use defhighlights.
+It accepts the same group syntax as deftheme. >fennel
     (import-macros {: defhighlights} :fnl.config.highlights)
 
     (defhighlights example

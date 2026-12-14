@@ -37,21 +37,16 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Handwritten Lua
 
-The remaining configuration modules live in `lua/config/`. Keep public
-module names stable and move one feature at a time.
+All files under `lua/config/`, `colors/` and `after/ftplugin/` are generated.
+Edit the Fennel sources or the Modus palette generator for changes there.
 
-- [ ] **Redshift** — migrate both variants to the [theme package](fnl/config/themes/)
-  and generate the last two native `colors/*.lua` entry points. Preserve
-  contrast checks and the terminal and editor exports.
-
-Review `init.lua` separately as the bootstrap entry point. Audit the two
-`scripts/*.lua` tools, the test suite and the three Lua checks under `fnl/`
-separately from the runtime modules. Preserve the checks that load compiled
-Lua in a clean Neovim. Keep the Lua annotation fixture because it exercises
-Lua source analysis.
-
-Compiler output and `modus_palettes.lua` are generated. Edit the Fennel
-sources or palette generator instead of migrating these outputs.
+- [ ] Review [init.lua](init.lua). Keep the bootstrap small and check that
+  Neovim still starts from an arbitrary directory with `-u init.lua`.
+- [ ] Review the two tools in `scripts/` and their build dependencies.
+- [ ] Review the three Lua checks under `fnl/`. Preserve the ability to
+  load compiled modules in a clean Neovim.
+- [ ] Audit the test suite separately. Keep the Lua annotation fixture
+  because it exercises Lua source analysis.
 
 ## Backlog
 
@@ -89,6 +84,10 @@ sources or palette generator instead of migrating these outputs.
   across 14 palettes. Preserve the upstream generator, variant order,
   backgrounds, highlights and ANSI colors. [Validate and generate](fnl/build_themes.fnl)
   each native colorscheme before installing the compiled files.
+- [x] Define [Redshift and Midnight](fnl/config/themes/redshift.fnl) with
+  `deftheme`. Keep contrast checks in the build. Verify both variants can
+  load without the [export code](fnl/config/redshift.fnl) and reproduce
+  the five Ghostty, Zed and Sublime Text files.
 - [x] Use `async-fn` for named tasks and move [async process helpers](fnl/config/async.fnl)
   to Fennel. Verify cancellation and main-loop callbacks.
 - [x] Migrate the [directory explorer](fnl/config/explorer.fnl). Ignore

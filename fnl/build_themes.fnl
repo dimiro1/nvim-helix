@@ -56,8 +56,3 @@
   (when theme.themes
     (assert (= (vim.tbl_count theme.palettes) (length theme.themes))
             (.. family " has unlisted palettes"))))
-
-(local redshift (require :config.redshift))
-(assert (= redshift.highlights (require :config.redshift_highlights)) "Redshift must use its generated highlights")
-(each [name variant (pairs redshift.variants)]
-  (check :redshift name variant.palette redshift))

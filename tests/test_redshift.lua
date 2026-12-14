@@ -114,6 +114,38 @@ T['the committed Ghostty theme matches the palette'] = function()
     table.concat(vim.fn.readfile('extras/ghostty/redshift'), '\n'))
 end
 
+T['the original API shares the native palettes, builders and default variant'] = function()
+  child.cmd('colorscheme redshift-midnight')
+  local result = child.lua([[
+    local r = require('config.redshift')
+    local theme = require('config.themes.redshift')
+    local same = r.highlights == require('config.redshift_highlights')
+      and r.highlights == theme.highlights and r.terminal == theme.terminal
+      and r.palette == theme.palettes.redshift and r.midnight == theme.palettes['redshift-midnight']
+    for _, name in ipairs(theme.themes) do
+      same = same and r.variants[name].palette == theme.palettes[name]
+    end
+    r.apply()
+    return { same, theme.themes, vim.g.colors_name, vim.g.terminal_color_0 }
+  ]])
+  eq(result, { true, { 'redshift', 'redshift-midnight' }, 'redshift', palette().panel })
+end
+
+T['custom export names and palettes leave the active theme unchanged'] = function()
+  local result = child.lua([[
+    local r = require('config.redshift')
+    local p = vim.tbl_extend('force', r.midnight, { canvas = '#112233' })
+    local ghostty = r.ghostty(p, 'Preview')
+    local zed = vim.json.decode(table.concat(r.zed(p, 'Preview'), '\n'))
+    local sublime = vim.json.decode(table.concat(r.sublime(p), '\n'))
+    return { ghostty[1]:match('^# ([^:]+):'), ghostty[2], zed.name, zed.themes[1].name,
+      zed.themes[1].style['editor.background'], sublime.variables.canvas,
+      vim.g.colors_name, vim.api.nvim_get_hl(0, { name = 'Normal' }).bg }
+  ]])
+  eq(result, { 'Preview', 'background = #112233', 'Preview', 'Preview', '#112233', '#112233',
+    'redshift', 0x1e202e })
+end
+
 T['the Ghostty Midnight theme is named and drawn on the midnight canvas'] = function()
   local m = variants()['redshift-midnight']
   local lines = vim.fn.readfile('extras/ghostty/redshift-midnight')
@@ -603,6 +635,9 @@ T['loads on its own without plugin setup'] = function()
   child.cmd('colorscheme redshift-midnight')
   eq(child.lua_get([[{ vim.g.colors_name, vim.api.nvim_get_hl(0, { name = 'Normal' }).bg }]]),
     { 'redshift-midnight', 0x13141f })
+  eq(child.lua_get([[package.loaded['config.redshift'] == nil
+    and package.loaded['config.themes.redshift.zed'] == nil
+    and package.loaded['config.themes.redshift.sublime'] == nil]]), true)
 end
 
 return T
