@@ -1,4 +1,4 @@
-local R = require('config.annotate_render')
+local R = require('config.annotate.render')
 
 local eq = MiniTest.expect.equality
 
@@ -9,7 +9,7 @@ local T = MiniTest.new_set({
     pre_case = function()
       child.restart({ '-u', 'init.lua' })
       child.lua([[
-        R = require('config.annotate_render')
+        R = require('config.annotate.render')
         _G.buf = vim.api.nvim_create_buf(false, true)
         local lines = {}
         for i = 1, 10 do lines[i] = 'line ' .. i end
@@ -22,6 +22,44 @@ local T = MiniTest.new_set({
 
 local function marks()
   return child.lua_get([[vim.api.nvim_buf_get_extmarks(_G.buf, R.ns, 0, -1, { details = true })]])
+end
+
+T['both module paths share the renderer'] = function()
+  eq(require('config.annotate_render') == R, true)
+end
+
+T['standalone renderer resolves buffer zero before switching buffers'] = function()
+  child.restart({ '-u', 'NONE', '-n' })
+  child.lua([[
+    local render = dofile('lua/config/annotate/render.lua')
+    local api = vim.api
+    local first = api.nvim_get_current_buf()
+    local range = { start_row = 0, end_row = 0 }
+    render.place(0, { line = 1, summary = 'first', detail = 'a' }, range)
+    render.attach(0)
+    assert(render.attached[first] and #render.notes(first) == 1)
+    api.nvim_set_current_buf(api.nvim_create_buf(false, true))
+    assert(#render.notes(0) == 0)
+    render.place(0, { line = 1, summary = 'second', detail = 'b' }, range)
+    render.clear(0)
+    assert(render.notes(first)[1].summary == 'first')
+    api.nvim_buf_delete(first, { force = true })
+    assert(render.attached[first] == nil and render.state[first] == nil)
+  ]])
+end
+
+T['standalone renderer clears both marks and state on reload'] = function()
+  child.restart({ '-u', 'NONE', '-n' })
+  child.lua([[
+    local render = dofile('lua/config/annotate/render.lua')
+    vim.cmd.edit('tests/test_annotate_render.lua')
+    local file = vim.api.nvim_get_current_buf()
+    render.place(file, { line = 1, summary = 'note', detail = 'detail' }, { start_row = 0, end_row = 1 })
+    render.attach(file)
+    vim.cmd('edit!')
+    assert(render.state[file] == nil and render.attached[file] == nil)
+    assert(#vim.api.nvim_buf_get_extmarks(file, render.ns, 0, -1, {}) == 0)
+  ]])
 end
 
 T['virt_lines'] = MiniTest.new_set()
@@ -80,6 +118,11 @@ end
 T['anchor']['prefers the closest row'] = function()
   local lines = { 'foo', 'x', 'x', 'x', 'foo', 'x' }
   eq(R.anchor(lines, { line = 4, symbol = 'foo', summary = '', detail = '' }), 4)
+end
+
+T['anchor']['matches punctuation literally and breaks ties toward the earlier row'] = function()
+  local lines = { '(async-fn one [])', '(asyncfn two [])', '(async-fn three [])' }
+  eq(R.anchor(lines, { line = 2, symbol = 'async-fn' }), 0)
 end
 
 T['anchor']['ignores matches more than 3 rows away'] = function()
@@ -182,6 +225,47 @@ T['virt_lines']['expanded falls back to the summary when the detail is blank'] =
   local out = R.virt_lines({ line = 3, symbol = 'f', summary = 'Sum', detail = '  \n ' }, { expanded = true, indent = 0 })
   eq(#out, 1)
   eq(out[1][1][1], '┊ Sum')
+end
+
+T['finish'] = MiniTest.new_set()
+
+T['finish']['rolls back successive replacements to the original mark after an edit'] = function()
+  child.lua([[
+    local range = { start_row = 2, end_row = 4 }
+    local function place(text, provisional)
+      return R.place(buf, { line = 3, summary = text, detail = 'd', scope = 'file' }, range, provisional)
+    end
+    original = place('saved')
+    R.attach(buf)
+    place('draft', true)
+    place('later', true)
+    assert(#R.notes(buf) == 1 and R.notes(buf)[1].summary == 'later')
+    vim.api.nvim_buf_set_lines(buf, 0, 0, false, { 'inserted' })
+    R.finish(buf, false)
+  ]])
+  local m = marks()
+  eq(#m, 1)
+  eq(m[1][1], child.lua_get('original'))
+  eq(m[1][4].virt_lines[1][1][1], '┊ saved')
+  local note = child.lua_get('R.notes(buf)[1]')
+  eq({ note.line, note.end_line }, { 4, 6 })
+end
+
+T['finish']['a complete file run drops omitted file notes and keeps deep notes'] = function()
+  child.lua([[
+    local function place(row, scope, text, provisional)
+      R.place(buf, { line = row + 1, scope = scope, summary = text, detail = 'd' },
+        { start_row = row, end_row = row }, provisional)
+    end
+    place(1, 'file', 'omitted')
+    place(2, 'file', 'old')
+    place(3, 'deep', 'deep')
+    place(2, 'file', 'new', true)
+    R.finish(buf, true, true)
+    R.finish(buf, false)
+  ]])
+  eq(#marks(), 2)
+  eq(child.lua_get([[vim.tbl_map(function(n) return n.summary end, R.notes(buf))]]), { 'new', 'deep' })
 end
 
 T['refresh'] = MiniTest.new_set()

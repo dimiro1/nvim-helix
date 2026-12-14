@@ -1,6 +1,6 @@
 local cache = require('config.annotate.cache')
 local context = require('config.annotate.context')
-local render = require('config.annotate_render')
+local render = require('config.annotate.render')
 local stream = require('config.annotate.stream')
 
 local M = {}
@@ -124,6 +124,15 @@ local function persist(bufnr)
   end
   st.key, st.dirty = key, nil
 end
+
+---@class AnnotateNote
+---@field line integer
+---@field symbol string
+---@field summary string
+---@field detail string
+---@field scope? 'file'|'deep'
+---@field stale? boolean
+---@field end_line? integer
 
 ---@class AnnotateCacheEntry
 ---@field version 1

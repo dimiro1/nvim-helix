@@ -33,8 +33,8 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Annotations** — `annotate_render` and `annotate`. Preserve
-  cancellation and recovery.
+- [ ] **Annotations** — `annotate`. Keep commands and event hooks with
+  the controller. Preserve cancellation and recovery.
 - [ ] **Statusline** — `breadcrumbs` and `statusline`. Separate rendering
   from state updates and keep file and process access out of redraws.
 - [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
@@ -114,6 +114,10 @@ sources or palette generator instead of migrating these outputs.
   requests, timeouts, cancellation and source line numbering. A lookup
   under `nvim --clean` needs only those modules and the shared annotation
   [path resolver](fnl/config/annotate/path.fnl).
+- [x] Migrate [annotation rendering](fnl/config/annotate/render.fnl).
+  Check buffer switching without loading the rest of the configuration,
+  restore notes at their edited positions after a failed run and preserve
+  deep notes when refreshing a file.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and

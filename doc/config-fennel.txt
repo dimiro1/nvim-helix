@@ -37,6 +37,7 @@ to the source that will survive the next build.
     Annotation cache         fnl/config/annotate/cache.fnl
     Annotation backends      fnl/config/annotate/stream.fnl
     Annotation prompts       fnl/config/annotate/prompt.fnl
+    Annotation display       fnl/config/annotate/render.fnl
     Callers and references   fnl/config/annotate/context.fnl
     Temporary LSP documents  fnl/config/annotate/documents.fnl
     Global keymaps           fnl/config/keymap_specs.fnl
@@ -62,6 +63,11 @@ To change the instructions for :Annotate, edit prompt.fnl. Increase its
 version when existing notes should be regenerated. The cache uses that
 number in its keys. To adjust how many callers to include or how long to
 wait for the language server, edit limits in context.fnl.
+
+To change the prefix or spacing above annotated lines, edit virt-lines
+in render.fnl. The highlights function sets default colorscheme links for
+AnnotateNote, AnnotateOverview and AnnotateStale. A theme can override
+any of these groups.
 
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. If you want it everywhere, set
