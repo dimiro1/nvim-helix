@@ -138,7 +138,10 @@ for changes there.
   - [x] Compile the [picker tests](fnl/tests/test_pickers.fnl). Keep the
     expected fzf-lua methods together and exercise grep and mode switching
     through the real keyboard shortcuts.
-  - [ ] For the 22 remaining suites that send Lua to child editors, use
+  - [x] Compile the [explorer](fnl/tests/test_explorer.fnl), [zoom](fnl/tests/test_zoom.fnl)
+    and [Zoxide](fnl/tests/test_zoxide.fnl) suites. Exercise delayed scans,
+    session restores and isolated directory rankings.
+  - [ ] For the 19 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
