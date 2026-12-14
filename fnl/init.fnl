@@ -19,6 +19,7 @@
    :config.lsp
    :config.annotate
    :config.keymaps
+   :config.pickers
    :config.zoxide
    :config.worktrunk_command
    :config.review

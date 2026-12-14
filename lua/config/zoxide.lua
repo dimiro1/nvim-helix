@@ -60,8 +60,8 @@ local function label(dir)
   end
 end
 local function select_directory(dirs)
-  local pickers = require("config.pickers")
-  local preview, close_preview = pickers.path_preview()
+  local ui = require("config.picker_ui")
+  local preview, close_preview = ui.path_preview()
   local function _8_(dir)
     close_preview()
     if dir then
@@ -70,7 +70,7 @@ local function select_directory(dirs)
       return nil
     end
   end
-  return vim.ui.select(dirs, {kind = "zoxide", prompt = pickers.PROMPTS.zoxide, format_item = label, preview_item = preview}, _8_)
+  return vim.ui.select(dirs, {kind = "zoxide", prompt = ui.PROMPTS.zoxide, format_item = label, preview_item = preview}, _8_)
 end
 local function pick()
   if not available_3f() then

@@ -1,4 +1,4 @@
-(local pickers (require :config.pickers))
+(local ui (require :config.picker_ui))
 (local api vim.api)
 (local help-cache {})
 (var index nil)
@@ -84,9 +84,9 @@
   (local items (palette.list))
   (table.sort items #(< $1.name $2.name))
   (local (preview close-preview)
-    (pickers.preview_buffer (fn [{: name : definition}] (values (docs name definition) :help))))
+    (ui.preview_buffer (fn [{: name : definition}] (values (docs name definition) :help))))
   (vim.ui.select items
-    {:kind :command :prompt pickers.PROMPTS.command_palette
+    {:kind :command :prompt ui.PROMPTS.command_palette
      :format_item #(. $1 :name) :preview_item preview}
     (fn [item]
       (close-preview)

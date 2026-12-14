@@ -48,7 +48,8 @@ local function edit(path)
 end
 local function browse(path)
   local dir = vim.fs.normalize(path, {plain = true})
-  local preview, close_preview = require("config.pickers").path_preview()
+  local ui = require("config.picker_ui")
+  local preview, close_preview = ui.path_preview()
   local function _5_(_241)
     return preview(vim.fs.joinpath(dir, _241))
   end

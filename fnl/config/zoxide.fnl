@@ -49,9 +49,9 @@
 
 (fn select-directory [dirs]
   "Preview candidates and release the preview on selection or cancellation."
-  (local pickers (require :config.pickers))
-  (local (preview close-preview) (pickers.path_preview))
-  (vim.ui.select dirs {:kind :zoxide :prompt pickers.PROMPTS.zoxide
+  (local ui (require :config.picker_ui))
+  (local (preview close-preview) (ui.path_preview))
+  (vim.ui.select dirs {:kind :zoxide :prompt ui.PROMPTS.zoxide
                        :format_item label :preview_item preview}
     (fn [dir]
       (close-preview)

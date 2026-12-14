@@ -1,78 +1,13 @@
 -- Generated from fnl/config/pickers.fnl by make fennel. Edit the Fennel source.
 local workspaces = require("config.worktrees")
-local wt = require("config.worktrunk")
-local api = vim.api
-local prompts = {files = "Files> ", files_cwd = "Files (cwd)> ", buffers = "Buffers> ", jumps = "Jumps> ", changed_files = "Changed files> ", document_symbols = "Symbols> ", workspace_symbols = "Workspace symbols> ", diagnostics_buffer = "Diagnostics> ", diagnostics_workspace = "Workspace diagnostics> ", global_search = "Search> ", command_palette = "Commands> ", definitions = "Definitions> ", type_definitions = "Type definitions> ", implementations = "Implementations> ", references = "References> ", zoxide = "Zoxide> ", worktrees = "Worktrees> "}
-local function path_contents(path)
-  local stat = vim.uv.fs_stat(path)
-  if not stat then
-    return nil
-  elseif (stat.type == "directory") then
-    local case_1_, case_2_ = pcall(vim.fn.readdir, path)
-    if ((case_1_ == true) and (nil ~= case_2_)) then
-      local names = case_2_
-      return vim.tbl_map(vim.fn.strtrans, names)
-    else
-      return nil
-    end
-  elseif ((stat.type == "file") and (stat.size <= (10 * 1024 * 1024))) then
-    local case_4_, case_5_ = pcall(vim.fn.readfile, path)
-    if ((case_4_ == true) and (nil ~= case_5_)) then
-      local lines = case_5_
-      local function _6_(_241)
-        return string.find(_241, "\n", 1, true)
-      end
-      if not vim.iter(lines):any(_6_) then
-        return lines, vim.filetype.match({filename = path})
-      else
-        return nil
-      end
-    else
-      return nil
-    end
-  else
-    return nil
-  end
-end
-local function preview_buffer(contents)
-  local buf = nil
-  local function preview(item)
-    local lines, ft = contents(item)
-    if not lines then
-      return {}
-    else
-      local filetype = (ft or "")
-      if not (buf and api.nvim_buf_is_loaded(buf)) then
-        buf = api.nvim_create_buf(false, true)
-        vim.bo[buf]["bufhidden"] = "wipe"
-      else
-      end
-      api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-      if (vim.bo[buf].filetype ~= filetype) then
-        vim.treesitter.stop(buf)
-        vim.bo[buf]["syntax"] = ""
-        vim.bo[buf]["filetype"] = filetype
-      else
-      end
-      return {buf = buf}
-    end
-  end
-  local function close()
-    if (buf and api.nvim_buf_is_valid(buf)) then
-      api.nvim_buf_delete(buf, {force = true})
-    else
-    end
-    buf = nil
-    return nil
-  end
-  return preview, close
-end
-local function worktree_status(_14_)
-  local added = _14_.added
-  local deleted = _14_.deleted
-  local ahead = _14_.ahead
-  local behind = _14_.behind
-  local base = _14_.base
+local ui = require("config.picker_ui")
+local prompts = ui.PROMPTS
+local function worktree_status(_1_)
+  local added = _1_.added
+  local deleted = _1_.deleted
+  local ahead = _1_.ahead
+  local behind = _1_.behind
+  local base = _1_.base
   local parts = {}
   local diff = {}
   if ((added or 0) > 0) then
@@ -106,10 +41,10 @@ local function worktree_labels(entries, current)
   do
     local tbl_26_ = {}
     local i_27_ = 0
-    for _, _19_ in ipairs(entries) do
-      local branch = _19_.branch
-      local head = _19_.head
-      local path = _19_.path
+    for _, _6_ in ipairs(entries) do
+      local branch = _6_.branch
+      local head = _6_.head
+      local path = _6_.path
       local val_28_
       do
         local row = {(branch or head or "detached"), vim.fn.fnamemodify(path, ":~")}
@@ -155,12 +90,13 @@ local function worktree_labels(entries, current)
   return tbl_26_
 end
 local function worktrees()
+  local wt = require("config.worktrunk")
   local listed, err = wt.list(workspaces.workspace_cwd())
   local entries
-  local function _24_(_241)
+  local function _11_(_241)
     return not _241.bare
   end
-  entries = vim.tbl_filter(_24_, (listed or {}))
+  entries = vim.tbl_filter(_11_, (listed or {}))
   if not listed then
     return vim.notify((err or "cannot list worktrees"), vim.log.levels.ERROR)
   elseif (0 == #entries) then
@@ -182,17 +118,17 @@ local function worktrees()
       end
       items = tbl_26_
     end
-    local function _26_(_241)
+    local function _13_(_241)
       return _241.label
     end
-    local function _27_(item)
+    local function _14_(item)
       if item then
         return workspaces.switch(item.path)
       else
         return nil
       end
     end
-    return vim.ui.select(items, {kind = "worktree", prompt = prompts.worktrees, format_item = _26_}, _27_)
+    return vim.ui.select(items, {kind = "worktree", prompt = prompts.worktrees, format_item = _13_}, _14_)
   end
 end
 local function pick(name, method, options)
@@ -200,64 +136,69 @@ local function pick(name, method, options)
   opts.prompt = prompts[name]
   return require("fzf-lua")[method](opts)
 end
-local function _30_()
-  return preview_buffer(path_contents)
-end
-local function _31_()
+local function files()
   return pick("files", "files", {cwd = workspaces.workspace_root(), hidden = true})
 end
-local function _32_()
+local function setup()
+  if (nil == workspaces.on_first_visit) then
+    workspaces.on_first_visit = files
+    return nil
+  else
+    return nil
+  end
+end
+local function _18_()
   return pick("files_cwd", "files", {cwd = vim.uv.cwd(), hidden = true})
 end
-local function _33_()
+local function _19_()
   return pick("buffers", "buffers")
 end
-local function _34_()
+local function _20_()
   return pick("jumps", "jumps")
 end
-local function _35_()
+local function _21_()
   return pick("changed_files", "git_status", {cwd = workspaces.workspace_root()})
 end
-local function _36_()
+local function _22_()
   return pick("document_symbols", "lsp_document_symbols")
 end
-local function _37_()
+local function _23_()
   return pick("workspace_symbols", "lsp_live_workspace_symbols")
 end
-local function _38_()
+local function _24_()
   return pick("diagnostics_buffer", "diagnostics_document")
 end
-local function _39_()
+local function _25_()
   return pick("diagnostics_workspace", "diagnostics_workspace")
 end
-local function _40_()
+local function _26_()
   return pick("global_search", "live_grep", {cwd = workspaces.workspace_root()})
 end
-local function _41_()
+local function _27_()
   return pick("definitions", "lsp_definitions", {jump1 = true})
 end
-local function _42_()
+local function _28_()
   return pick("type_definitions", "lsp_typedefs", {jump1 = true})
 end
-local function _43_()
+local function _29_()
   return pick("implementations", "lsp_implementations", {jump1 = true})
 end
-local function _44_()
+local function _30_()
   return pick("references", "lsp_references", {jump1 = false})
 end
-local function _45_()
+local function _31_()
   return require("fzf-lua").resume()
 end
-local function _46_()
+local function _32_()
   return require("config.commands").pick()
 end
-local function _47_()
+local function _33_()
   return require("config.explorer").directories()
 end
-local function _48_()
+local function _34_()
   return require("config.explorer").explorer_buffer_dir()
 end
-local function _49_()
+local function _35_()
   return require("config.zoxide").pick()
 end
-return {PROMPTS = prompts, preview_buffer = preview_buffer, path_preview = _30_, worktree_status = worktree_status, worktree_labels = worktree_labels, worktrees = worktrees, files = _31_, files_cwd = _32_, buffers = _33_, jumps = _34_, changed_files = _35_, document_symbols = _36_, workspace_symbols = _37_, diagnostics_buffer = _38_, diagnostics_workspace = _39_, global_search = _40_, definitions = _41_, type_definitions = _42_, implementations = _43_, references = _44_, resume = _45_, command_palette = _46_, directories = _47_, explorer_buffer_dir = _48_, zoxide = _49_}
+return {setup = setup, files = files, PROMPTS = prompts, preview_buffer = ui.preview_buffer, path_preview = ui.path_preview, worktree_status = worktree_status, worktree_labels = worktree_labels, worktrees = worktrees, files_cwd = _18_, buffers = _19_, jumps = _20_, changed_files = _21_, document_symbols = _22_, workspace_symbols = _23_, diagnostics_buffer = _24_, diagnostics_workspace = _25_, global_search = _26_, definitions = _27_, type_definitions = _28_, implementations = _29_, references = _30_, resume = _31_, command_palette = _32_, directories = _33_, explorer_buffer_dir = _34_, zoxide = _35_}

@@ -1,5 +1,5 @@
 -- Generated from fnl/config/commands.fnl by make fennel. Edit the Fennel source.
-local pickers = require("config.pickers")
+local ui = require("config.picker_ui")
 local api = vim.api
 local help_cache = {}
 local index = nil
@@ -132,7 +132,7 @@ local function pick()
     local definition = _17_.definition
     return docs(name, definition), "help"
   end
-  preview, close_preview = pickers.preview_buffer(_18_)
+  preview, close_preview = ui.preview_buffer(_18_)
   local function _19_(_241)
     return _241.name
   end
@@ -144,7 +144,7 @@ local function pick()
       return nil
     end
   end
-  return vim.ui.select(items, {kind = "command", prompt = pickers.PROMPTS.command_palette, format_item = _19_, preview_item = preview}, _20_)
+  return vim.ui.select(items, {kind = "command", prompt = ui.PROMPTS.command_palette, format_item = _19_, preview_item = preview}, _20_)
 end
 palette["pick"] = pick
 return palette

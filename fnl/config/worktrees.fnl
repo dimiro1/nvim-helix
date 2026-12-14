@@ -84,15 +84,11 @@
     (let [opts (. vim.bo buf)]
       (when (and opts.buflisted opts.modified) buf))))
 
-(fn first-visit []
-  "Open the file picker in a workspace with no saved session."
-  ((. (require :config.pickers) :files)))
-
 (local workspaces
   {:buffer_dir buffer-dir :workspace_root workspace-root :workspace_cwd workspace-cwd
    :current_root current-root : canonical :session_file session-file
    :save_session save-session :move_session move-session :delete_session delete-session
-   :modified_buffers modified-buffers :on_first_visit first-visit})
+   :modified_buffers modified-buffers :on_first_visit nil})
 
 (fn refuse [message]
   "Report why a switch cannot start and return false to the caller."
@@ -112,9 +108,10 @@
         ;; :cd also updates Zoxide and the statusline through DirChanged.
         (vim.cmd.cd (escape target))
         (local session (session-file target))
+        (local first-visit (or visit workspaces.on_first_visit))
         (if (= 1 (vim.fn.filereadable session))
             (vim.cmd (.. "silent! source " (escape session)))
-            ((or visit workspaces.on_first_visit)))
+            first-visit (first-visit))
         (emit :WorkspaceEnter data)
         true)))
 

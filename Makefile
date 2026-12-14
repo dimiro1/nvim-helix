@@ -41,7 +41,7 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async 
 	redshift_highlights modus_highlights breadcrumbs statusline/style statusline/layout statusline \
 	terminal termbg document_highlight processes zoxide zoom claude git github \
 	languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
-	worktrunk worktrunk_command worktrees explorer permalink pickers commands \
+	worktrunk worktrunk_command worktrees explorer permalink picker_ui pickers commands \
 	annotate/path annotate/prompt annotate/cache annotate/stream annotate/documents annotate/context \
 	annotate/render annotate/ranges annotate/process annotate \
 	annotate_cache annotate_stream annotate_context annotate_render \
@@ -84,7 +84,7 @@ fennel test-fennel:
 		$(FENNEL) fnl/test_commands.fnl; \
 		$(FENNEL) fnl/test_pack.fnl; \
 		$(FENNEL) fnl/test_highlight_macros.fnl; \
-		for check in test_keymap_specs test_autocmds test_workflows; do \
+		for check in test_keymap_specs test_autocmds test_workflows test_picker_dependencies; do \
 			compile "fnl/$$check.fnl" "$$check.lua"; \
 			nvim --clean -l "$$tmp/$$check.lua"; \
 		done; \

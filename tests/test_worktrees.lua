@@ -901,6 +901,22 @@ T['in a live instance']['the picker reads its prompt from the shared standard'] 
   eq(got, child.lua_get([[require('config.pickers').PROMPTS.worktrees]]))
 end
 
+T['in a live instance']['startup opens the file picker only on a first workspace visit'] = function()
+  local dirs = child.lua([[
+    local workspaces = require('config.worktrees')
+    local from, to = vim.fn.tempname(), vim.fn.tempname()
+    vim.fn.mkdir(from, 'p')
+    vim.fn.mkdir(to, 'p')
+    vim.cmd.cd(from)
+    local calls = {}
+    require('fzf-lua').files = function(opts) table.insert(calls, opts.cwd) end
+    assert(workspaces.switch(to))
+    assert(workspaces.switch(from))
+    return { calls, workspaces.canonical(to) }
+  ]])
+  eq(dirs[1], { dirs[2] })
+end
+
 T['in a live instance']['switching round-trips workspaces'] = function()
   local result = child.lua_get([[(function()
     local worktrees = require('config.worktrees')

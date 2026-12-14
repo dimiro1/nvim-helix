@@ -109,10 +109,7 @@ local function modified_buffers()
   end
   return tbl_26_
 end
-local function first_visit()
-  return require("config.pickers").files()
-end
-local workspaces = {buffer_dir = buffer_dir, workspace_root = workspace_root, workspace_cwd = workspace_cwd, current_root = current_root, canonical = canonical, session_file = session_file, save_session = save_session, move_session = move_session, delete_session = delete_session, modified_buffers = modified_buffers, on_first_visit = first_visit}
+local workspaces = {buffer_dir = buffer_dir, workspace_root = workspace_root, workspace_cwd = workspace_cwd, current_root = current_root, canonical = canonical, session_file = session_file, save_session = save_session, move_session = move_session, delete_session = delete_session, modified_buffers = modified_buffers, on_first_visit = nil}
 local function refuse(message)
   vim.notify(message, vim.log.levels.ERROR)
   return false
@@ -129,10 +126,12 @@ local function enter(from, target, leave, visit)
     vim.cmd("silent! %bdelete")
     vim.cmd.cd(escape(target))
     local session = session_file(target)
+    local first_visit = (visit or workspaces.on_first_visit)
     if (1 == vim.fn.filereadable(session)) then
       vim.cmd(("silent! source " .. escape(session)))
+    elseif first_visit then
+      first_visit()
     else
-      do end (visit or workspaces.on_first_visit)()
     end
     emit("WorkspaceEnter", data)
     return true

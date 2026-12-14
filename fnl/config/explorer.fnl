@@ -25,7 +25,8 @@
 (fn browse [path]
   "Preview one directory level and release the preview before opening the selection."
   (local dir (vim.fs.normalize path {:plain true}))
-  (local (preview close-preview) ((. (require :config.pickers) :path_preview)))
+  (local ui (require :config.picker_ui))
+  (local (preview close-preview) (ui.path_preview))
   (vim.ui.select (dir-entries dir)
     {:kind :explorer :prompt (.. (vim.fn.fnamemodify dir ":~") "/")
      :format_item vim.fn.strtrans :preview_item #(preview (vim.fs.joinpath dir $1))}

@@ -9,7 +9,7 @@ vim.opt.packpath:prepend(site)
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 require("config.options")
-local features = {"config.plugins", "config.lsp", "config.annotate", "config.keymaps", "config.zoxide", "config.worktrunk_command", "config.review", "config.permalink", "config.processes", "config.statusline", "config.terminal", "config.zoom", "config.claude", "config.termbg"}
+local features = {"config.plugins", "config.lsp", "config.annotate", "config.keymaps", "config.pickers", "config.zoxide", "config.worktrunk_command", "config.review", "config.permalink", "config.processes", "config.statusline", "config.terminal", "config.zoom", "config.claude", "config.termbg"}
 for _, name in ipairs(features) do
   local feature = require(name)
   feature.setup()
