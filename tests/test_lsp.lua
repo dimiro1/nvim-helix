@@ -379,6 +379,24 @@ T['fennel-ls attaches to the keymap source and offers completion'] = function()
   eq(attached, true)
 end
 
+T['fennel-ls shows a shared module docstring at the calling site'] = function()
+  if child.lua_get([[vim.fn.executable('fennel-ls')]]) ~= 1 then
+    MiniTest.skip('fennel-ls not on PATH')
+  end
+  child.cmd('edit fnl/config/review/github.fnl')
+  eq(child.lua([[
+    local client
+    assert(vim.wait(10000, function()
+      client = vim.lsp.get_clients({ bufnr = 0, name = 'fennel_ls' })[1]
+      return client and client:supports_method('textDocument/hover')
+    end))
+    assert(vim.fn.search('github[.]\\zsgraphql', 'w') > 0)
+    local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+    local reply = assert(client:request_sync('textDocument/hover', params, 5000, 0))
+    return vim.inspect(reply.result):find('Send a GraphQL query', 1, true) ~= nil
+  ]]), true)
+end
+
 T['gopls actually attaches to a go buffer'] = function()
   if child.lua_get([[vim.fn.executable('gopls')]]) ~= 1 then
     MiniTest.skip('gopls not on PATH')

@@ -85,7 +85,10 @@ caller uses module.file_name(0). Only export what other code needs.
 Give each named function, macro and defasync task a docstring right after
 its parameter vector. Describe what a caller gets back or what changes.
 With fennel-ls attached, put the cursor on file-name and press Space k to
-read its documentation. The build leaves docstrings out of the Lua output.
+read its documentation. This works across modules too. Try Space k on
+graphql in the github.graphql call in fnl/config/review/github.fnl.
+flsproject.fnl tells the server where to find the imported Fennel source.
+The build leaves docstrings out of the Lua output.
 Use inline comments to explain a decision inside the implementation.
 
     :name                  A string, equivalent to "name".
