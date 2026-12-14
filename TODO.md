@@ -159,7 +159,10 @@ for changes there.
   - [x] Compile the [Modus](fnl/tests/test_modus.fnl), [Redshift](fnl/tests/test_redshift.fnl)
     and [statusline](fnl/tests/test_statusline.fnl) suites. Compare rendered
     colors, exported themes and statusline segments with their expected values.
-  - [ ] For the 8 remaining suites that send Lua to child editors, use
+  - [x] Compile the [plugin](fnl/tests/test_plugins.fnl), [keymap](fnl/tests/test_keymaps.fnl)
+    and [LSP](fnl/tests/test_lsp.fnl) suites. Exercise live mappings, plugin
+    behavior and language server attachment in isolated editors.
+  - [ ] For the 5 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
