@@ -65,6 +65,8 @@ sources or palette generator instead of migrating these outputs.
 
 ## Ideas to evaluate
 
+- [ ] Evaluate `vim.log` for diagnostics, especially background task failures.
+  Keep actionable messages in `vim.notify` and avoid duplicate reports.
 - [ ] Use [source-aware macro errors](docs/fennel-idioms.md) to pinpoint
   invalid event and highlight declarations.
 - [ ] Preview generated Lua in a scratch split when editing Fennel.
