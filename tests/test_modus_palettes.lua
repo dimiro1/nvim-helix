@@ -18,6 +18,20 @@ T['reader']['skips comments and character literals without derailing'] = functio
   })
 end
 
+T['reader']['keeps splices as data and preserves punctuation inside strings'] = function()
+  eq(gen.read_all([[(,@names "a; (b) \\ c" foo\ bar) ; tail]]), {
+    { { { sym = 'quote' }, { sym = 'names' } }, { str = 'a; (b) \\ c' }, { sym = 'foo\\ bar' } },
+  })
+end
+
+T['reader']['rejects incomplete or unmatched forms instead of returning partial palettes'] = function()
+  for _, text in ipairs({ '(a) (b', '(a))', '(a) "unfinished', "'" }) do
+    local ok, err = pcall(gen.read_all, text)
+    eq(ok, false, text)
+    eq(tostring(err):find('invalid or incomplete Elisp form', 1, true) ~= nil, true, text)
+  end
+end
+
 T['reader']['finds defconst values among code it cannot evaluate'] = function()
   local consts = gen.defconsts([[
     (defun f () (mapc #'disable-theme [a b]) ,@x)

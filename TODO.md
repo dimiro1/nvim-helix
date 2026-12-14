@@ -41,7 +41,10 @@ The build generates `init.lua` and all files under `lua/config/`, `colors/`
 and `after/ftplugin/`. Edit the Fennel sources or the Modus palette generator
 for changes there.
 
-- [ ] Review the two tools in `scripts/` and their build dependencies.
+- [x] Keep [the palette generator](scripts/modus_palettes.lua) in Lua.
+  Neovim's built-in LPeg reads the upstream Emacs Lisp as data, including
+  syntax Fennel cannot read. Refreshing palettes needs only Git and Neovim.
+- [ ] Review the optional GitHub stack check in `scripts/test_review_live.lua`.
 - [ ] Review the three Lua checks under `fnl/`. Preserve the ability to
   load compiled modules in a clean Neovim.
 - [ ] Audit the test suite separately. Keep the Lua annotation fixture
