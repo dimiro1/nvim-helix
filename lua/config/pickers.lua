@@ -1,215 +1,263 @@
--- Picker entry points and shared fzf-lua configuration. The keymap `pick`
--- helper reaches both the pickers defined here and those re-exported below.
-local M = {}
-
-local function fzf()
-  return require('fzf-lua')
-end
-
-local function root()
-  return require('config.worktrees').workspace_root()
-end
-
-local function preview_contents(path)
+-- Generated from fnl/config/pickers.fnl by make fennel. Edit the Fennel source.
+local workspaces = require("config.worktrees")
+local wt = require("config.worktrunk")
+local api = vim.api
+local prompts = {files = "Files> ", files_cwd = "Files (cwd)> ", buffers = "Buffers> ", jumps = "Jumps> ", changed_files = "Changed files> ", document_symbols = "Symbols> ", workspace_symbols = "Workspace symbols> ", diagnostics_buffer = "Diagnostics> ", diagnostics_workspace = "Workspace diagnostics> ", global_search = "Search> ", command_palette = "Commands> ", definitions = "Definitions> ", type_definitions = "Type definitions> ", implementations = "Implementations> ", references = "References> ", zoxide = "Zoxide> ", worktrees = "Worktrees> "}
+local function path_contents(path)
   local stat = vim.uv.fs_stat(path)
-  if not stat then return end
-  if stat.type == 'directory' then
-    local ok, names = pcall(vim.fn.readdir, path)
-    if ok then return vim.tbl_map(vim.fn.strtrans, names) end
-    return
+  if not stat then
+    return nil
+  elseif (stat.type == "directory") then
+    local case_1_, case_2_ = pcall(vim.fn.readdir, path)
+    if ((case_1_ == true) and (nil ~= case_2_)) then
+      local names = case_2_
+      return vim.tbl_map(vim.fn.strtrans, names)
+    else
+      return nil
+    end
+  elseif ((stat.type == "file") and (stat.size <= (10 * 1024 * 1024))) then
+    local case_4_, case_5_ = pcall(vim.fn.readfile, path)
+    if ((case_4_ == true) and (nil ~= case_5_)) then
+      local lines = case_5_
+      local function _6_(_241)
+        return string.find(_241, "\n", 1, true)
+      end
+      if not vim.iter(lines):any(_6_) then
+        return lines, vim.filetype.match({filename = path})
+      else
+        return nil
+      end
+    else
+      return nil
+    end
+  else
+    return nil
   end
-  if stat.type ~= 'file' or stat.size > 10 * 1024 * 1024 then return end
-  local ok, lines = pcall(vim.fn.readfile, path)
-  if not ok then return end
-  for _, line in ipairs(lines) do
-    if line:find('\n', 1, true) then return end
-  end
-  return lines, vim.filetype.match({ filename = path })
 end
-
--- Keep one scratch buffer per picker. Terminal previews copy its contents,
--- so their picker callbacks also dispose of it explicitly.
-function M.path_preview()
-  local buf
-  local function preview(path)
-    local lines, filetype = preview_contents(path)
-    if not lines then return {} end
-    if not buf or not vim.api.nvim_buf_is_loaded(buf) then
-      buf = vim.api.nvim_create_buf(false, true)
-      vim.bo[buf].bufhidden = 'wipe'
+local function preview_buffer(contents)
+  local buf = nil
+  local function preview(item)
+    local lines, ft = contents(item)
+    if not lines then
+      return {}
+    else
+      local filetype = (ft or "")
+      if not (buf and api.nvim_buf_is_loaded(buf)) then
+        buf = api.nvim_create_buf(false, true)
+        vim.bo[buf]["bufhidden"] = "wipe"
+      else
+      end
+      api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+      if (vim.bo[buf].filetype ~= filetype) then
+        vim.treesitter.stop(buf)
+        vim.bo[buf]["syntax"] = ""
+        vim.bo[buf]["filetype"] = filetype
+      else
+      end
+      return {buf = buf}
     end
-
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    filetype = filetype or ''
-    if vim.bo[buf].filetype ~= filetype then
-      vim.treesitter.stop(buf)
-      vim.bo[buf].syntax = ''
-      vim.bo[buf].filetype = filetype
-    end
-    return { buf = buf }
   end
-
   local function close()
-    if buf and vim.api.nvim_buf_is_valid(buf) then
-      vim.api.nvim_buf_delete(buf, { force = true })
+    if (buf and api.nvim_buf_is_valid(buf)) then
+      api.nvim_buf_delete(buf, {force = true})
+    else
     end
     buf = nil
+    return nil
   end
-
   return preview, close
 end
-
--- Prompt labels: every name-driven picker announces itself with a `Name> `
--- prompt so the surface reads the same everywhere. The modules that build their
--- own picker calls (commands, zoxide) read their label from
--- here too, so this table is the one place the standard lives. Contextual
--- pickers opt out — the explorer shows its directory and the port picker its
--- port — and `resume` inherits the prompt of whatever it reopens.
-M.PROMPTS = {
-  files = 'Files> ',
-  files_cwd = 'Files (cwd)> ',
-  buffers = 'Buffers> ',
-  jumps = 'Jumps> ',
-  changed_files = 'Changed files> ',
-  document_symbols = 'Symbols> ',
-  workspace_symbols = 'Workspace symbols> ',
-  diagnostics_buffer = 'Diagnostics> ',
-  diagnostics_workspace = 'Workspace diagnostics> ',
-  global_search = 'Search> ',
-  command_palette = 'Commands> ',
-  definitions = 'Definitions> ',
-  type_definitions = 'Type definitions> ',
-  implementations = 'Implementations> ',
-  references = 'References> ',
-  zoxide = 'Zoxide> ',
-  worktrees = 'Worktrees> ',
-}
-
--- Space mode pickers; hidden = true shows dotfiles while .gitignore is still
--- respected.
-function M.files() fzf().files({ cwd = root(), hidden = true, prompt = M.PROMPTS.files }) end
-function M.files_cwd() fzf().files({ cwd = vim.uv.cwd(), hidden = true, prompt = M.PROMPTS.files_cwd }) end
-function M.buffers() fzf().buffers({ prompt = M.PROMPTS.buffers }) end
-function M.jumps() fzf().jumps({ prompt = M.PROMPTS.jumps }) end
-function M.changed_files() fzf().git_status({ cwd = root(), prompt = M.PROMPTS.changed_files }) end
-function M.document_symbols() fzf().lsp_document_symbols({ prompt = M.PROMPTS.document_symbols }) end
-function M.workspace_symbols() fzf().lsp_live_workspace_symbols({ prompt = M.PROMPTS.workspace_symbols }) end
-function M.diagnostics_buffer() fzf().diagnostics_document({ prompt = M.PROMPTS.diagnostics_buffer }) end
-function M.diagnostics_workspace() fzf().diagnostics_workspace({ prompt = M.PROMPTS.diagnostics_workspace }) end
-function M.global_search() fzf().live_grep({ cwd = root(), prompt = M.PROMPTS.global_search }) end
-function M.command_palette() require('config.commands').pick() end
-function M.resume() fzf().resume() end
-
--- Goto-mode LSP jumps: jump straight to a single result and open the picker
--- only when there are several.
-function M.definitions() fzf().lsp_definitions({ jump1 = true, prompt = M.PROMPTS.definitions }) end
-function M.type_definitions() fzf().lsp_typedefs({ jump1 = true, prompt = M.PROMPTS.type_definitions }) end
-function M.implementations() fzf().lsp_implementations({ jump1 = true, prompt = M.PROMPTS.implementations }) end
-function M.references() fzf().lsp_references({ jump1 = false, prompt = M.PROMPTS.references }) end
-
----@class WorktrunkStatus
----@field added? integer Uncommitted lines added.
----@field deleted? integer Uncommitted lines deleted.
----@field ahead? integer Commits ahead of the default branch.
----@field behind? integer Commits behind the default branch.
----@field base? string Default branch used for the comparison.
-
----@class WorktrunkEntry : WorktrunkStatus
----@field path string Worktree directory.
----@field branch? string Checked-out branch.
----@field head? string Abbreviated HEAD commit.
----@field detached? boolean Whether HEAD is detached.
----@field bare? boolean Whether the entry represents a bare repository.
----@field main? boolean Whether Worktrunk treats this as the main worktree.
-
----Format uncommitted line counts and divergence from the default branch.
----@param wt WorktrunkStatus
----@return string status Empty when there are no nonzero counts.
-function M.worktree_status(wt)
+local function worktree_status(_14_)
+  local added = _14_.added
+  local deleted = _14_.deleted
+  local ahead = _14_.ahead
+  local behind = _14_.behind
+  local base = _14_.base
   local parts = {}
   local diff = {}
-  if (wt.added or 0) > 0 then
-    diff[#diff + 1] = '+' .. wt.added
+  if ((added or 0) > 0) then
+    table.insert(diff, ("+" .. added))
+  else
   end
-  if (wt.deleted or 0) > 0 then
-    diff[#diff + 1] = '-' .. wt.deleted
+  if ((deleted or 0) > 0) then
+    table.insert(diff, ("-" .. deleted))
+  else
   end
-  if #diff > 0 then
-    parts[#parts + 1] = table.concat(diff, ' ') .. ' uncommitted'
+  if (#diff > 0) then
+    table.insert(parts, (table.concat(diff, " ") .. " uncommitted"))
+  else
   end
-  local ahead, behind = wt.ahead or 0, wt.behind or 0
-  local base = wt.base or 'the default branch'
-  if ahead > 0 and behind > 0 then
-    parts[#parts + 1] = ('%d ahead, %d behind %s'):format(ahead, behind, base)
-  elseif ahead > 0 then
-    parts[#parts + 1] = ('%d ahead of %s'):format(ahead, base)
-  elseif behind > 0 then
-    parts[#parts + 1] = ('%d behind %s'):format(behind, base)
+  local branch = (base or "the default branch")
+  local ahead_3f = ((ahead or 0) > 0)
+  local behind_3f = ((behind or 0) > 0)
+  if (ahead_3f and behind_3f) then
+    table.insert(parts, (ahead .. " ahead, " .. behind .. " behind " .. branch))
+  elseif ahead_3f then
+    table.insert(parts, (ahead .. " ahead of " .. branch))
+  elseif behind_3f then
+    table.insert(parts, (behind .. " behind " .. branch))
+  else
   end
-  return table.concat(parts, ' · ')
+  return table.concat(parts, " \194\183 ")
 end
-
----Format one picker row per entry, preserving order and aligning the columns.
----@param entries WorktrunkEntry[]
----@param current? string Canonical root to mark as the current workspace.
----@return string[] labels
-function M.worktree_labels(entries, current)
-  local workspaces = require('config.worktrees')
-  local rows, widths = {}, { 0, 0 }
-  for i, wt in ipairs(entries) do
-    rows[i] = { wt.branch or wt.head or 'detached', vim.fn.fnamemodify(wt.path, ':~') }
-    for col = 1, 2 do
-      widths[col] = math.max(widths[col], vim.fn.strdisplaywidth(rows[i][col]))
+local function worktree_labels(entries, current)
+  local widths = {0, 0}
+  local rows
+  do
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for _, _19_ in ipairs(entries) do
+      local branch = _19_.branch
+      local head = _19_.head
+      local path = _19_.path
+      local val_28_
+      do
+        local row = {(branch or head or "detached"), vim.fn.fnamemodify(path, ":~")}
+        for col, cell in ipairs(row) do
+          widths[col] = math.max(widths[col], vim.fn.strdisplaywidth(cell))
+        end
+        val_28_ = row
+      end
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
+    end
+    rows = tbl_26_
+  end
+  local tbl_26_ = {}
+  local i_27_ = 0
+  for i, entry in ipairs(entries) do
+    local val_28_
+    do
+      local row = rows[i]
+      local status = worktree_status(entry)
+      for col, cell in ipairs(row) do
+        row[col] = (cell .. string.rep(" ", (widths[col] - vim.fn.strdisplaywidth(cell))))
+      end
+      if (current and (workspaces.canonical(entry.path) == current)) then
+        table.insert(row, "(current)")
+      else
+      end
+      if (status ~= "") then
+        table.insert(row, status)
+      else
+      end
+      val_28_ = vim.trim(table.concat(row, "  "))
+    end
+    if (nil ~= val_28_) then
+      i_27_ = (i_27_ + 1)
+      tbl_26_[i_27_] = val_28_
+    else
     end
   end
-  local out = {}
-  for i, wt in ipairs(entries) do
-    local cells = {}
-    for col = 1, 2 do
-      cells[col] = rows[i][col] .. (' '):rep(widths[col] - vim.fn.strdisplaywidth(rows[i][col]))
-    end
-    if current and workspaces.canonical(wt.path) == current then
-      cells[#cells + 1] = '(current)'
-    end
-    local status = M.worktree_status(wt)
-    if status ~= '' then
-      cells[#cells + 1] = status
-    end
-    out[i] = vim.trim(table.concat(cells, '  '))
-  end
-  return out
+  return tbl_26_
 end
-
----Open the worktree picker and switch workspaces when an entry is selected.
-function M.worktrees()
-  local workspaces = require('config.worktrees')
-  local listed, err = require('config.worktrunk').list(workspaces.workspace_cwd())
-  if not listed then return vim.notify(err or 'cannot list worktrees', vim.log.levels.ERROR) end
-  local entries = vim.tbl_filter(function(wt)
-    return not wt.bare
-  end, listed)
-  if #entries == 0 then
-    return vim.notify('no git worktrees here', vim.log.levels.WARN)
+local function worktrees()
+  local listed, err = wt.list(workspaces.workspace_cwd())
+  local entries
+  local function _24_(_241)
+    return not _241.bare
   end
-  local current = workspaces.canonical(workspaces.current_root())
-  local labels = M.worktree_labels(entries, current)
-  local items = {}
-  for i, wt in ipairs(entries) do
-    items[i] = { path = wt.path, label = labels[i] }
+  entries = vim.tbl_filter(_24_, (listed or {}))
+  if not listed then
+    return vim.notify((err or "cannot list worktrees"), vim.log.levels.ERROR)
+  elseif (0 == #entries) then
+    return vim.notify("no git worktrees here", vim.log.levels.WARN)
+  else
+    local current = workspaces.canonical(workspaces.current_root())
+    local labels = worktree_labels(entries, current)
+    local items
+    do
+      local tbl_26_ = {}
+      local i_27_ = 0
+      for i, entry in ipairs(entries) do
+        local val_28_ = {path = entry.path, label = labels[i]}
+        if (nil ~= val_28_) then
+          i_27_ = (i_27_ + 1)
+          tbl_26_[i_27_] = val_28_
+        else
+        end
+      end
+      items = tbl_26_
+    end
+    local function _26_(_241)
+      return _241.label
+    end
+    local function _27_(item)
+      if item then
+        return workspaces.switch(item.path)
+      else
+        return nil
+      end
+    end
+    return vim.ui.select(items, {kind = "worktree", prompt = prompts.worktrees, format_item = _26_}, _27_)
   end
-  vim.ui.select(items, {
-    kind = 'worktree',
-    prompt = M.PROMPTS.worktrees,
-    format_item = function(item) return item.label end,
-  }, function(item)
-    if item then workspaces.switch(item.path) end
-  end)
 end
-
--- Pickers implemented in their own modules, re-exported under their picker name
--- so the keymap `pick` helper reaches them the same way it reaches the core set.
-function M.directories() require('config.explorer').directories() end
-function M.explorer_buffer_dir() require('config.explorer').explorer_buffer_dir() end
-function M.zoxide() require('config.zoxide').pick() end
-
-return M
+local function pick(name, method, options)
+  local opts = (options or {})
+  opts.prompt = prompts[name]
+  return require("fzf-lua")[method](opts)
+end
+local function _30_()
+  return preview_buffer(path_contents)
+end
+local function _31_()
+  return pick("files", "files", {cwd = workspaces.workspace_root(), hidden = true})
+end
+local function _32_()
+  return pick("files_cwd", "files", {cwd = vim.uv.cwd(), hidden = true})
+end
+local function _33_()
+  return pick("buffers", "buffers")
+end
+local function _34_()
+  return pick("jumps", "jumps")
+end
+local function _35_()
+  return pick("changed_files", "git_status", {cwd = workspaces.workspace_root()})
+end
+local function _36_()
+  return pick("document_symbols", "lsp_document_symbols")
+end
+local function _37_()
+  return pick("workspace_symbols", "lsp_live_workspace_symbols")
+end
+local function _38_()
+  return pick("diagnostics_buffer", "diagnostics_document")
+end
+local function _39_()
+  return pick("diagnostics_workspace", "diagnostics_workspace")
+end
+local function _40_()
+  return pick("global_search", "live_grep", {cwd = workspaces.workspace_root()})
+end
+local function _41_()
+  return pick("definitions", "lsp_definitions", {jump1 = true})
+end
+local function _42_()
+  return pick("type_definitions", "lsp_typedefs", {jump1 = true})
+end
+local function _43_()
+  return pick("implementations", "lsp_implementations", {jump1 = true})
+end
+local function _44_()
+  return pick("references", "lsp_references", {jump1 = false})
+end
+local function _45_()
+  return require("fzf-lua").resume()
+end
+local function _46_()
+  return require("config.commands").pick()
+end
+local function _47_()
+  return require("config.explorer").directories()
+end
+local function _48_()
+  return require("config.explorer").explorer_buffer_dir()
+end
+local function _49_()
+  return require("config.zoxide").pick()
+end
+return {PROMPTS = prompts, preview_buffer = preview_buffer, path_preview = _30_, worktree_status = worktree_status, worktree_labels = worktree_labels, worktrees = worktrees, files = _31_, files_cwd = _32_, buffers = _33_, jumps = _34_, changed_files = _35_, document_symbols = _36_, workspace_symbols = _37_, diagnostics_buffer = _38_, diagnostics_workspace = _39_, global_search = _40_, definitions = _41_, type_definitions = _42_, implementations = _43_, references = _44_, resume = _45_, command_palette = _46_, directories = _47_, explorer_buffer_dir = _48_, zoxide = _49_}

@@ -34,6 +34,7 @@ to the source that will survive the next build.
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
     Directory explorer       fnl/config/explorer.fnl
+    Pickers and previews     fnl/config/pickers.fnl
     Git permalinks           fnl/config/permalink.fnl
     Commands and events      The feature's own module, e.g.
                              fnl/config/review.fnl

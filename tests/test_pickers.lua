@@ -34,6 +34,46 @@ T['path_preview reuses its scratch buffer and disposes of it on close'] = functi
   eq(got, { { 'return true' }, 'lua', true, { 'entry.lua' }, '', true, false })
 end
 
+T['path_preview skips binary files and recovers after the scratch buffer is wiped'] = function()
+  child.lua([[
+    local file = vim.fn.tempname()
+    local preview, close = require('config.pickers').path_preview()
+    vim.fn.writefile({ 'a\nb' }, file, 'b')
+    assert(preview(file).buf == nil)
+    vim.fn.writefile({ 'plain text' }, file)
+    local first = preview(file).buf
+    vim.api.nvim_buf_delete(first, { force = true })
+    local second = preview(file).buf
+    assert(first ~= second and vim.api.nvim_buf_is_loaded(second))
+    close()
+    close()
+    assert(not vim.api.nvim_buf_is_valid(second))
+  ]])
+end
+
+T['project pickers resolve roots on each call and files_cwd follows the editor'] = function()
+  child.lua([[
+    local pickers = require('config.pickers')
+    local workspace = require('config.worktrees')
+    local fzf = require('fzf-lua')
+    local root = '/first'
+    workspace.workspace_root = function() return root end
+    local calls = {}
+    local function record(opts) table.insert(calls, opts) end
+    fzf.files, fzf.live_grep, fzf.git_status = record, record, record
+    pickers.files()
+    root = '/second'
+    pickers.files()
+    pickers.global_search()
+    pickers.changed_files()
+    pickers.files_cwd()
+    assert(calls[1].cwd == '/first' and calls[1].hidden)
+    assert(calls[2].cwd == root and calls[2].hidden)
+    assert(calls[3].cwd == root and calls[4].cwd == root)
+    assert(calls[5].cwd == vim.uv.cwd() and calls[5].hidden)
+  ]])
+end
+
 T['the core picker set is wired'] = function()
   local missing = child.lua_get([[(function()
     local names = {
