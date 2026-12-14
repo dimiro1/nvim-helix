@@ -1,10 +1,30 @@
 -- Generated from fnl/config/options.fnl by make fennel. Edit the Fennel source.
-local defaults = {number = true, relativenumber = true, signcolumn = "yes", updatetime = 250, ignorecase = true, smartcase = true, splitright = true, splitbelow = true, showtabline = 0, winborder = "single", tabstop = 4, shiftwidth = 4, wrap = true, linebreak = true, breakindent = true, sessionoptions = {"blank", "buffers", "curdir", "folds", "help", "tabpages", "winsize"}, autocomplete = true, complete = {"o^10", ".^5", "w^5", "b^5"}, completeopt = {"menuone", "noselect", "fuzzy", "popup"}, wildmode = {"noselect:lastused", "full"}, wildcharm = 26, showmode = false}
-for name, value in vim.spairs(defaults) do
-  vim.o[name] = value
+do
+  vim.o["number"] = true
+  vim.o["relativenumber"] = true
+  vim.o["signcolumn"] = "yes"
+  vim.o["updatetime"] = 250
+  vim.o["ignorecase"] = true
+  vim.o["smartcase"] = true
+  vim.o["splitright"] = true
+  vim.o["splitbelow"] = true
+  vim.o["showmode"] = false
+  vim.o["showtabline"] = 0
+  vim.o["winborder"] = "single"
+  vim.o["tabstop"] = 4
+  vim.o["shiftwidth"] = 4
+  vim.o["wrap"] = true
+  vim.o["linebreak"] = true
+  vim.o["breakindent"] = true
+  vim.o["sessionoptions"] = {"blank", "buffers", "curdir", "folds", "help", "tabpages", "winsize"}
+  vim.o["autocomplete"] = true
+  vim.o["complete"] = {"o^10", ".^5", "w^5", "b^5"}
+  vim.o["completeopt"] = {"menuone", "noselect", "fuzzy", "popup"}
+  vim.o["wildmode"] = {"noselect:lastused", "full"}
+  vim.o["wildcharm"] = 26
+  vim.opt.shortmess:append("cS")
+  vim.opt.wildoptions:append("fuzzy")
 end
-vim.opt.shortmess:append("cS")
-vim.opt.wildoptions:append("fuzzy")
 for _, side in ipairs({"top", "bottom", "left", "right"}) do
   vim.g[("neovide_padding_" .. side)] = 15
 end
