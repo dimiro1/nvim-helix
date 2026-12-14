@@ -15,7 +15,8 @@ local T = MiniTest.new_set({
             return orig(what)
           end
         end)(vim.fn.stdpath)
-        _G.C = require('config.annotate_cache')
+        _G.C = require('config.annotate.cache')
+        assert(C == require('config.annotate_cache'))
         local b = vim.api.nvim_create_buf(false, true)
         vim.api.nvim_buf_set_name(b, cache_root .. '/source.lua')
         _G.key_for = function(model, content, backend)
@@ -108,6 +109,19 @@ T['read of an unwritten key is nil'] = function()
   eq(child.lua_get([[C.read(key_for('m', 'never')) == nil]]), true)
 end
 
+T['reads an existing version 1 entry without rewriting it'] = function()
+  child.lua([[
+    local key = key_for('m', 'x')
+    local path = C.dir() .. '/' .. key .. '.json'
+    vim.fn.mkdir(C.dir(), 'p')
+    local data = '{"version":1,"file_done":false,"notes":[{"line":3,"symbol":"x","summary":"a","detail":"b"}]}'
+    vim.fn.writefile({ data }, path)
+    local entry = C.read(key)
+    assert(entry.file_done == false and entry.notes[1].symbol == 'x')
+    assert(vim.fn.readfile(path)[1] == data)
+  ]])
+end
+
 T['read of corrupt JSON is nil'] = function()
   child.lua([[
     local key = key_for('m', 'x')
@@ -143,6 +157,41 @@ T['delete removes the entry and is idempotent'] = function()
   child.lua([[C.delete(key_for('m', 'x'))]])
   eq(child.lua_get([[C.read(key_for('m', 'x')) == nil]]), true)
   eq(child.lua_get([[pcall(C.delete, key_for('m', 'x'))]]), true)
+end
+
+T['notes must be an array, even when empty'] = function()
+  child.lua([[
+    local key = key_for('m', 'x')
+    vim.fn.mkdir(C.dir(), 'p')
+    local path = C.dir() .. '/' .. key .. '.json'
+    for _, notes in ipairs({ '{}', '{"line":1}', 'null' }) do
+      vim.fn.writefile({ '{"version":1,"file_done":true,"notes":' .. notes .. '}' }, path)
+      assert(C.read(key) == nil)
+    end
+    vim.fn.writefile({ '{"version":1,"file_done":true,"notes":[]}' }, path)
+    assert(#C.read(key).notes == 0)
+  ]])
+end
+
+T['failed replacement leaves the previous entry intact and cleans up the temporary file'] = function()
+  child.lua([[
+    local key = key_for('m', 'x')
+    local original = { version = 1, file_done = true, notes = {} }
+    assert(C.write(key, original))
+    local rename = vim.uv.fs_rename
+    vim.uv.fs_rename = function() return nil, 'simulated failure' end
+    local saved = C.write(key, { version = 1, file_done = false, notes = {} })
+    vim.uv.fs_rename = rename
+    assert(saved == false and vim.deep_equal(C.read(key), original))
+    assert(#vim.fn.readdir(C.dir()) == 1)
+  ]])
+end
+
+T['an unavailable cache directory returns failure without raising'] = function()
+  child.lua([[
+    vim.fn.writefile({ 'not a directory' }, cache_root)
+    assert(C.write(key_for('m', 'x'), { version = 1, file_done = true, notes = {} }) == false)
+  ]])
 end
 
 T['write leaves no tmp file behind'] = function()

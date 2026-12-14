@@ -1,4 +1,4 @@
-local cache = require('config.annotate_cache')
+local cache = require('config.annotate.cache')
 
 local M = {}
 

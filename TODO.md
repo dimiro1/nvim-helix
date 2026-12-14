@@ -24,8 +24,8 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Annotations** — `annotate_cache`, `annotate_context`, `annotate_stream`,
-  `annotate_render` and `annotate`. Preserve cancellation and recovery.
+- [ ] **Annotations** — `annotate_stream`, `annotate_context`, `annotate_render`
+  and `annotate`. Preserve cancellation and recovery.
 - [ ] **Statusline** — `breadcrumbs` and `statusline`. Separate rendering
   from state updates and keep file and process access out of redraws.
 - [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
@@ -95,6 +95,8 @@ sources or palette generator instead of migrating these outputs.
 - [x] Split server settings and language-specific helpers into
   [language modules](fnl/config/languages/). Use the same Lua settings
   for the editor and `make check`.
+- [x] Migrate the [annotation cache](fnl/config/annotate/cache.fnl).
+  Preserve cache keys and saved notes. Keep the old entry if a write fails.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and

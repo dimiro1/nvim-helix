@@ -34,6 +34,7 @@ to the source that will survive the next build.
     Plugin declarations      fnl/config/pack.fnlm
     Shared LSP behavior      fnl/config/lsp.fnl
     Language servers         fnl/config/languages/
+    Annotation cache         fnl/config/annotate/cache.fnl
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
