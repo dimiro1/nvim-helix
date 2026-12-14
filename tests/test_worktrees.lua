@@ -58,6 +58,25 @@ T['Worktrunk results']['rejects output it cannot read'] = function()
   eq(worktrunk.parse_list(''), nil)
   eq(worktrunk.parse_list('not json'), nil)
   eq(worktrunk.parse_list('{"schema": 2}'), nil)
+  eq(worktrunk.parse_list('{"items": {}}'), nil)
+  eq(worktrunk.parse_list('{"items": [null]}'), nil)
+  eq(worktrunk.parse_list('{"items": [{"worktree": {"path": ""}}]}'), nil)
+  eq(worktrunk.parse_list('{"items": []}'), {})
+end
+
+T['Worktrunk results']['a failed switch preserves its diagnostic even without a path'] = function()
+  local result, err = worktrunk.switch_result(nil, 'launch failed')
+  eq(result, nil)
+  eq(err, 'launch failed')
+  result, err = worktrunk.switch_result({ code = 2, stdout = 'bad json' })
+  eq(result, nil)
+  eq(err, 'Worktrunk failed: exit status 2')
+  result, err = worktrunk.switch_result({ code = 0, stdout = '{"path":""}' })
+  eq(result, nil)
+  eq(vim.startswith(assert(err), 'invalid Worktrunk JSON'), true)
+  result, err = worktrunk.switch_result({ code = 0, signal = 15, stdout = '{"path":"/partial"}' })
+  eq(result, { path = '/partial' })
+  eq(err, 'Worktrunk failed: signal 15')
 end
 
 T['Worktrunk results']['preserves both a created path and its failure'] = function()
@@ -321,6 +340,52 @@ T['in a live instance']['list uses Worktrunk when wt is installed'] = function()
     { branch = 'feature/login', ahead = 2 },
     { ahead = 0 },
   })
+end
+
+T['in a live instance']['async creation returns the checkout alongside a failed hook'] = function()
+  setup_repo_with_fake_wt('{"path":"/partial","branch":"topic","created_branch":true}', 7)
+  eq(child.lua([[
+    local wt = require('config.worktrunk')
+    local result, err = vim.async.run(wt.create, _G.repo, { branch = 'topic' }):wait(5000)
+    return { result, err }
+  ]]), { { path = '/partial', branch = 'topic', created_branch = true }, 'Worktrunk failed: exit status 7' })
+end
+
+T['in a live instance']['completion bounds both waits and falls back to paths for ambiguous branches'] = function()
+  eq(child.lua([[
+    local wt = require('config.worktrunk')
+    local root = vim.fn.tempname()
+    local paths = { 'bare', 'one', 'two', 'pruned', 'main' }
+    for i, path in ipairs(paths) do
+      paths[i] = root .. '/' .. path
+      vim.fn.mkdir(paths[i], 'p')
+    end
+    local records = {}
+    for i, field in ipairs({ 'bare', 'branch refs/heads/topic', 'branch refs/heads/topic',
+                             'prunable missing', 'branch refs/heads/main' }) do
+      records[i] = 'worktree ' .. paths[i] .. '\0' .. field .. '\0\0'
+    end
+    local calls, timed_out = {}, false
+    local system = vim.system
+    vim.system = function(argv, opts)
+      return { wait = function(_, timeout)
+        table.insert(calls, { argv[1], timeout, opts.cwd == root, opts.env and opts.env.COMPLETE })
+        if timed_out then return { code = 124, stdout = 'ignored' } end
+        local text = argv[1] == 'git' and table.concat(records) or 'base\tDescription\n'
+        return { code = 0, stdout = text }
+      end }
+    end
+    local targets = wt.complete(root, { 'switch', '--no-hooks', '' })
+    local values = wt.complete(root, { 'switch', '--base', '' })
+    timed_out = true
+    local git_timeout = wt.complete(root, { 'switch', '' })
+    local wt_timeout = wt.complete(root, { 'switch', '--branches', '' })
+    vim.system = system
+    return { vim.deep_equal(targets, { paths[2], paths[3], 'main' }), values, git_timeout, wt_timeout, calls }
+  ]]), { true, { 'base' }, {}, {}, {
+    { 'git', 150, true }, { 'wt', 150, true, 'fish' },
+    { 'git', 150, true }, { 'wt', 150, true, 'fish' },
+  } })
 end
 
 T['in a live instance']['list reports a Worktrunk failure'] = function()

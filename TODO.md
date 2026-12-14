@@ -5,12 +5,6 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Next
 
-- [ ] **Worktrunk integration** — revisit the [CLI adapter](lua/config/worktrunk.lua)
-  and structured results. Preserve the checkout path on partial creation
-  errors and keep completion responsive.
-
-## Backlog
-
 - [ ] **Configuration cleanup** — review the whole config one feature at
   a time, including handwritten Lua and Fennel. Remove dead code, simplify
   repeated logic, and add or update docstrings where needed. Keep comments
@@ -18,8 +12,12 @@ using the configuration. Check an item off after its behavior and tests agree.
   and verify behavior after each change.
   - [ ] **Shared modules** — inventory Git, GitHub and Worktrunk calls
     across reviews, workspaces, pickers, permalinks and the statusline.
-    Move common operations into shared modules, reusing the Worktrunk
-    adapter. Keep workflow decisions and UI behavior with each feature.
+    Move common operations into shared modules, reusing the
+    [Worktrunk adapter](fnl/config/worktrunk.fnl). Keep workflow decisions
+    and UI behavior with each feature.
+
+## Backlog
+
 - [ ] **Feature ownership** — move the remaining groups out of the shared
   [autocommands module](fnl/config/autocmds.fnl) as their features move.
   Track LSP, annotations, statusline, command-line completion, and Tree-sitter.
@@ -64,6 +62,9 @@ using the configuration. Check an item off after its behavior and tests agree.
 - [x] Move [workspace switching and sessions](fnl/config/worktrees.fnl)
   to Fennel. Verify existing layouts, unsaved edits, missing destinations,
   session relocation and the order of workspace events.
+- [x] Migrate the [Worktrunk adapter](fnl/config/worktrunk.fnl) to Fennel.
+  Keep the checkout path alongside a failed hook's error and limit Git
+  and Worktrunk completion waits to 150 ms.
 
 ## For each change
 

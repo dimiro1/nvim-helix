@@ -8,7 +8,7 @@ The examples below work with the existing Fennel 1.6.1 build.
 
 The [Fennel reference](https://github.com/bakpakin/Fennel/blob/main/reference.md#case-pattern-matching)
 shows how `case` can match multiple Lua results with parentheses. This
-fits [Worktrunk](../lua/config/worktrunk.lua), where a failed setup hook
+fits [Worktrunk](../fnl/config/worktrunk.fnl), where a failed setup hook
 can leave a valid new worktree behind.
 
 ```fennel
@@ -28,6 +28,12 @@ error, and keep the original workspace open. In the
 returns the path and error directly. That lets `finish-switch` match
 `(path nil)`, `(path err)` and `(nil err)` without allocating a status table.
 It handles an empty successful picker exit separately as cancellation.
+
+The adapter passes both results of `await` to `switch-result` in
+`(switch-result (await root (switch-args args)))`. The inner call is the
+last argument, so Lua passes through a launch error alongside a nil result.
+For operations that require a successful exit, `checked` handles both
+launch and process failures before the caller reads stdout.
 
 ## Use small functions for completion
 

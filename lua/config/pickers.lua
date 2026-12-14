@@ -107,6 +107,21 @@ function M.type_definitions() fzf().lsp_typedefs({ jump1 = true, prompt = M.PROM
 function M.implementations() fzf().lsp_implementations({ jump1 = true, prompt = M.PROMPTS.implementations }) end
 function M.references() fzf().lsp_references({ jump1 = false, prompt = M.PROMPTS.references }) end
 
+---@class WorktrunkStatus
+---@field added? integer Uncommitted lines added.
+---@field deleted? integer Uncommitted lines deleted.
+---@field ahead? integer Commits ahead of the default branch.
+---@field behind? integer Commits behind the default branch.
+---@field base? string Default branch used for the comparison.
+
+---@class WorktrunkEntry : WorktrunkStatus
+---@field path string Worktree directory.
+---@field branch? string Checked-out branch.
+---@field head? string Abbreviated HEAD commit.
+---@field detached? boolean Whether HEAD is detached.
+---@field bare? boolean Whether the entry represents a bare repository.
+---@field main? boolean Whether Worktrunk treats this as the main worktree.
+
 ---Format uncommitted line counts and divergence from the default branch.
 ---@param wt WorktrunkStatus
 ---@return string status Empty when there are no nonzero counts.
