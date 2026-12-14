@@ -222,6 +222,51 @@ T['a workspace save also ends a zoom on a tab not in view'] = function()
   eq(child.lua_get([[#vim.api.nvim_tabpage_list_wins(0)]]), 1)
 end
 
+T['repeating setup while zoomed preserves the view and one save hook'] = function()
+  three_splits()
+  local before = layout()
+  child.cmd('Zoom')
+  child.lua([[
+    local zoom = require('config.zoom')
+    zoom.setup()
+    zoom.setup()
+    assert(zoom.is_zoom())
+    local hooks = vim.api.nvim_get_autocmds({ group = 'config.zoom', event = 'User', pattern = 'WorkspaceSave' })
+    assert(#hooks == 1)
+    vim.api.nvim_exec_autocmds('User', { pattern = 'WorkspaceSave' })
+  ]])
+  eq(tabs(), 1)
+  eq(layout(), before)
+end
+
+T['switching away while zoomed restores the split and latest file on return'] = function()
+  eq(child.lua([[
+    local workspaces = require('config.worktrees')
+    local base = vim.fn.tempname()
+    local home, away = base .. '/home', base .. '/away'
+    vim.fn.mkdir(home, 'p')
+    vim.fn.mkdir(away, 'p')
+    for _, name in ipairs({ 'left.txt', 'right.txt', 'latest.txt' }) do
+      vim.fn.writefile({ name, 'second line' }, home .. '/' .. name)
+    end
+    vim.cmd.cd(vim.fn.fnameescape(home))
+    vim.cmd('edit left.txt | vsplit right.txt')
+    vim.cmd.Zoom()
+    assert(require('config.zoom').is_zoom())
+    vim.cmd.edit('latest.txt')
+    vim.api.nvim_win_set_cursor(0, { 2, 1 })
+    assert(workspaces.switch(away, function() end))
+    assert(workspaces.switch(home))
+    local files = vim.tbl_map(function(win)
+      return vim.fs.basename(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win)))
+    end, vim.api.nvim_tabpage_list_wins(0))
+    workspaces.delete_session(workspaces.canonical(home))
+    workspaces.delete_session(workspaces.canonical(away))
+    return { #vim.api.nvim_list_tabpages(), vim.fn.winlayout()[1], files,
+      vim.fn.expand('%:t'), vim.fn.line('.'), require('config.zoom').is_zoom() }
+  ]]), { 1, 'row', { 'left.txt', 'latest.txt' }, 'latest.txt', 2, false })
+end
+
 -- Records every User WindowZoom as { zoomed, tab is the zoom tab }.
 local function record_events()
   child.lua([[

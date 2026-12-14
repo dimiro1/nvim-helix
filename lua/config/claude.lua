@@ -1,42 +1,36 @@
--- Claude Code follows workspace switches. Its working directory is fixed
--- when it starts and conversations are stored per directory, so a running
--- Claude stops with the workspace it belongs to and restarts in the next
--- one, continuing that directory's latest conversation.
-local M = {}
-
----Return claudecode.nvim's terminal module if a Claude terminal is running.
----@return table? terminal
-function M.running()
-  local ok, terminal = pcall(require, 'claudecode.terminal')
-  if ok and terminal.get_active_terminal_bufnr() then return terminal end
+-- Generated from fnl/config/claude.fnl by make fennel. Edit the Fennel source.
+local function running()
+  local ok, terminal = pcall(require, "claudecode.terminal")
+  if (ok and terminal.get_active_terminal_bufnr()) then
+    return terminal
+  else
+    return nil
+  end
 end
-
-function M.setup()
-  local group = vim.api.nvim_create_augroup('config.claude', {})
-  local resume = false
-  -- Stopping before the session is saved also keeps the terminal out of it.
-  vim.api.nvim_create_autocmd('User', {
-    group = group,
-    pattern = 'WorkspaceLeave',
-    callback = function()
-      local terminal = M.running()
-      resume = terminal ~= nil
-      if terminal then terminal.close() end
-    end,
-  })
-  vim.api.nvim_create_autocmd('User', {
-    group = group,
-    pattern = 'WorkspaceEnter',
-    callback = function()
-      if not resume then return end
+local resume = false
+local function setup()
+  local group_2_ = vim.api.nvim_create_augroup("config.claude", {clear = true})
+  local function _3_()
+    local terminal = running()
+    resume = (terminal ~= nil)
+    if terminal then
+      terminal.close()
+    else
+    end
+    return nil
+  end
+  vim.api.nvim_create_autocmd("User", {pattern = "WorkspaceLeave", callback = _3_, group = group_2_})
+  local function _5_()
+    if resume then
       resume = false
-      local terminal = require('claudecode.terminal')
-      -- Starts hidden: the toggle closes the window and keeps Claude running
-      -- for :ClaudeCode to show.
-      terminal.ensure_visible(nil, '--continue')
+      local terminal = require("claudecode.terminal")
+      terminal.ensure_visible(nil, "--continue")
       terminal.simple_toggle()
-    end,
-  })
+    else
+    end
+    return nil
+  end
+  vim.api.nvim_create_autocmd("User", {pattern = "WorkspaceEnter", callback = _5_, group = group_2_})
+  return nil
 end
-
-return M
+return {setup = setup, running = running}

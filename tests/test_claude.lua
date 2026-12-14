@@ -94,6 +94,35 @@ T['a switch starts no Claude when none was running'] = function()
   ]]), { true, 0 })
 end
 
+T['repeating setup during a switch keeps exactly one pending restart'] = function()
+  eq(child.lua([[
+    local claude = require('config.claude')
+    local terminal = require('claudecode.terminal')
+    terminal.open()
+    _G.claude_starts(1)
+    vim.api.nvim_create_autocmd('User', {
+      pattern = 'WorkspaceSave',
+      once = true,
+      callback = function()
+        assert(not claude.running())
+        claude.setup()
+        claude.setup()
+      end,
+    })
+    assert(require('config.worktrees').switch(_G.feat))
+    local starts = _G.claude_starts(2)
+    local buf = terminal.get_active_terminal_bufnr()
+    vim.api.nvim_exec_autocmds('User', { pattern = 'WorkspaceEnter' })
+    return {
+      #vim.api.nvim_get_autocmds({ group = 'config.claude' }),
+      #starts,
+      starts[2] == vim.uv.fs_realpath(_G.feat) .. ' --continue',
+      buf == terminal.get_active_terminal_bufnr(),
+      vim.fn.bufwinid(buf) == -1,
+    }
+  ]]), { 2, 2, true, true, true })
+end
+
 T['the integration listens only to workspace leave and enter'] = function()
   eq(child.lua_get([[(function()
     local patterns = vim.tbl_map(function(autocmd) return autocmd.pattern end,

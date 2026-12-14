@@ -1,85 +1,72 @@
--- Window zoom on a hidden tab page: zooming is a :tab split of the current
--- window, so the original layout is never touched and returns exactly on
--- unzoom. 'showtabline' is 0 (ADR 0011), so the extra tab never shows.
---
--- Integrations follow zooms through a User autocmd, with `data`:
---   WindowZoom { tab, zoomed }  after a zoom tab opens (zoomed = true) or
---                               ends (false; `tab` may no longer exist)
-local M = {}
-
-local function emit(tab, zoomed)
-  vim.api.nvim_exec_autocmds('User', { pattern = 'WindowZoom', data = { tab = tab, zoomed = zoomed }, modeline = false })
+-- Generated from fnl/config/zoom.fnl by make fennel. Edit the Fennel source.
+local api = vim.api
+local function announce(tab, zoomed)
+  return api.nvim_exec_autocmds("User", {pattern = "WindowZoom", data = {tab = tab, zoomed = zoomed}, modeline = false})
 end
-
-local function floating(win)
-  return vim.api.nvim_win_get_config(win).relative ~= ''
+local function tiled_3f(win)
+  return ("" == api.nvim_win_get_config(win).relative)
 end
-
----Whether a tab page is a zoom.
----@param tab? integer Tab page handle. Defaults to the current one.
----@return boolean
-function M.is_zoom(tab)
-  return vim.t[tab or 0].zoom_origin ~= nil
+local function zoom_3f(tab)
+  return (nil ~= vim.t[(tab or 0)].zoom_origin)
 end
-
----Close a zoom tab page, carrying its window's buffer and view back to the window it zoomed.
----@param tab integer Zoom tab page handle.
+local function restore_view(win, origin)
+  local view = api.nvim_win_call(win, vim.fn.winsaveview)
+  api.nvim_win_set_buf(origin, api.nvim_win_get_buf(win))
+  local function _1_()
+    return vim.fn.winrestview(view)
+  end
+  return api.nvim_win_call(origin, _1_)
+end
 local function unzoom(tab)
   local origin = vim.t[tab].zoom_origin
-  local win = vim.api.nvim_tabpage_get_win(tab)
-  local alive = vim.api.nvim_win_is_valid(origin)
-  if alive and not floating(win) then
-    local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
-    vim.api.nvim_win_set_buf(origin, vim.api.nvim_win_get_buf(win))
-    vim.api.nvim_win_call(origin, function() vim.fn.winrestview(view) end)
+  local win = api.nvim_tabpage_get_win(tab)
+  local alive = api.nvim_win_is_valid(origin)
+  if (alive and tiled_3f(win)) then
+    restore_view(win, origin)
+  else
   end
-  if #vim.api.nvim_list_tabpages() == 1 then
-    -- the zoomed layout's tab is gone; this tab is all that is left
-    vim.t[tab].zoom_origin = nil
-    emit(tab, false)
-    return
+  if (1 == #api.nvim_list_tabpages()) then
+    vim.t[tab]["zoom_origin"] = nil
+  else
+    if (alive and (tab == api.nvim_get_current_tabpage())) then
+      api.nvim_set_current_win(origin)
+    else
+    end
+    vim.cmd.tabclose(api.nvim_tabpage_get_number(tab))
   end
-  if alive and vim.api.nvim_get_current_tabpage() == tab then
-    vim.api.nvim_set_current_win(origin)
-  end
-  vim.cmd.tabclose(vim.api.nvim_tabpage_get_number(tab))
-  emit(tab, false)
+  return announce(tab, false)
 end
-
----Zoom the current window to fill the screen, or restore the layout it came from.
-function M.toggle()
-  if M.is_zoom() then
-    unzoom(vim.api.nvim_get_current_tabpage())
-    return
-  end
-  local win = vim.api.nvim_get_current_win()
-  local tiled = vim.tbl_filter(function(w) return not floating(w) end, vim.api.nvim_tabpage_list_wins(0))
-  if floating(win) or #tiled < 2 then
-    return
-  end
-  vim.cmd('tab split')
-  vim.t.zoom_origin = win
-  emit(vim.api.nvim_get_current_tabpage(), true)
-end
-
----Restore every zoomed layout.
-function M.unzoom_all()
-  for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
-    if vim.api.nvim_tabpage_is_valid(tab) and M.is_zoom(tab) then
-      unzoom(tab)
+local function toggle()
+  if zoom_3f() then
+    return unzoom(api.nvim_get_current_tabpage())
+  else
+    local win = api.nvim_get_current_win()
+    if (tiled_3f(win) and (#vim.tbl_filter(tiled_3f, api.nvim_tabpage_list_wins(0)) > 1)) then
+      vim.cmd("tab split")
+      vim.t.zoom_origin = win
+      return announce(api.nvim_get_current_tabpage(), true)
+    else
+      return nil
     end
   end
 end
-
--- A session would save the zoom as an ordinary tab page and lose the link
--- back to its layout, so zooms end before a workspace is saved.
-function M.setup()
-  vim.api.nvim_create_autocmd('User', {
-    group = vim.api.nvim_create_augroup('config.zoom', {}),
-    pattern = 'WorkspaceSave',
-    callback = M.unzoom_all,
-  })
-  vim.api.nvim_create_user_command('Zoom', M.toggle, { desc = 'Zoom window (toggle)' })
+local function unzoom_all()
+  for _, tab in ipairs(api.nvim_list_tabpages()) do
+    if (api.nvim_tabpage_is_valid(tab) and zoom_3f(tab)) then
+      unzoom(tab)
+    else
+    end
+  end
+  return nil
 end
-
-return M
+local function setup()
+  api.nvim_create_user_command("Zoom", toggle, {desc = "Zoom window (toggle)"})
+  local group_8_ = vim.api.nvim_create_augroup("config.zoom", {clear = true})
+  local function _9_()
+    unzoom_all()
+    return nil
+  end
+  vim.api.nvim_create_autocmd("User", {pattern = "WorkspaceSave", callback = _9_, group = group_8_})
+  return nil
+end
+return {setup = setup, toggle = toggle, is_zoom = zoom_3f, unzoom_all = unzoom_all}

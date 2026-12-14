@@ -35,7 +35,7 @@ test: bootstrap
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
 FENNEL_MODULES := keymap_actions keymap_specs keymaps autocmds workflows redshift_highlights modus_highlights \
-	terminal termbg document_highlight languages/go processes zoxide \
+	terminal termbg document_highlight languages/go processes zoxide zoom claude \
 	review/git review/state review/github review/worktree review/refresh review
 FENNEL_FTPLUGINS := go
 fennel test-fennel:
