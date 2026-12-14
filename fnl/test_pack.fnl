@@ -24,6 +24,7 @@
 (reject "[:owner/repo :main]" "Expected vim.pack options")
 (reject "[:owner/repo {:src :other}]" "already supplies :src")
 (reject ":a/project :b/project" "Duplicate plugin name: project")
+(reject ":a/project.git :b/project" "Duplicate plugin name: project")
 (reject "[:a/one {:name :two}] :b/two" "Duplicate plugin name: two")
 (reject "[:owner/repo {:name :bad/path}]" "Invalid plugin name")
 (reject "[:owner/repo {:name false}]" "Invalid plugin name")

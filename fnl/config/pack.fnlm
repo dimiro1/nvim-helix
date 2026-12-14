@@ -11,7 +11,8 @@
             (.. "Expected GitHub owner/repo, got " (tostring repo)))
     (assert (and (table? opts) (not (sequence? opts))) (.. "Expected vim.pack options for " repo))
     (assert (= nil opts.src) (.. "Repository already supplies :src for " repo))
-    (local name (if (= nil opts.name) tail opts.name))
+    ;; vim.pack removes a .git suffix only when inferring the installation name.
+    (local name (if (= nil opts.name) (tail:gsub "%.git$" "") opts.name))
     (assert (and (= :string (type name)) (name:match "^[%w_.-]+$") (not= name ".") (not= name ".."))
             (.. "Invalid plugin name for " repo))
     (assert (not (. names name)) (.. "Duplicate plugin name: " name " (use :name to disambiguate)"))
