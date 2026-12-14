@@ -13,6 +13,13 @@ using the configuration. Check an item off after its behavior and tests agree.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.
+  - [ ] **Investigate more declarative configuration.** Look for repeated
+    setup steps that could become data, starting with plugin options,
+    language servers and buffer-local settings. Compare a small rewrite
+    with the original for readability, validation and ease of debugging.
+    Prefer native Neovim tables where they fit. Consider a Fennel macro
+    when it can catch mistakes at compile time, as `deftheme` does.
+    Keep ordering and side effects visible where they matter.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
     - [ ] Map required dependencies, optional integrations and assumptions
