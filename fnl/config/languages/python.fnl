@@ -1,8 +1,3 @@
-(local server
-  {:cmd [:pyright-langserver "--stdio"]
-   :filetypes [:python]
-   :root_markers ["pyproject.toml" "pyrightconfig.json" "setup.py" "requirements.txt" ".git"]})
-
 (fn venv-python [root]
   "Find the project's executable .venv interpreter, if present."
   (when root
@@ -18,8 +13,9 @@
     (client:notify :workspace/didChangeConfiguration {:settings client.settings}))
   nil)
 
-(fn setup [name]
-  "Configure Pyright on init because Neovim copies client settings before before_init runs."
-  (vim.lsp.config name {:on_init use-project-venv}))
-
-{: server : setup :venv_python venv-python :use_project_venv use-project-venv}
+{:server {:cmd [:pyright-langserver "--stdio"]
+          :filetypes [:python]
+          :root_markers ["pyproject.toml" "pyrightconfig.json" "setup.py" "requirements.txt" ".git"]
+          ;; Neovim copies client settings before before_init runs.
+          :on_init use-project-venv}
+ :venv_python venv-python :use_project_venv use-project-venv}

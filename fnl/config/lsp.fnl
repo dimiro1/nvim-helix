@@ -11,6 +11,7 @@
    :lua_ls (require :config.languages.lua)})
 
 (local servers (collect [name language (pairs languages)] (values name language.server)))
+(local names (icollect [name (vim.spairs languages)] name))
 
 (fn dismiss-float [buf]
   "Close the source buffer's documentation preview and report whether it was open."
@@ -45,10 +46,11 @@
 
 (fn setup []
   "Enable servers from PATH and install the editor's LSP integration hooks."
-  (each [name language (pairs languages)]
+  (each [_ name (ipairs names)]
+    (local language (. languages name))
     (vim.lsp.config name language.server)
     (when language.setup (language.setup name)))
-  (vim.lsp.enable (vim.tbl_keys servers))
+  (vim.lsp.enable names)
   (augroup :config.lsp
     (autocmd :WinEnter {} []
       (when (not= vim.w.lsp_floating_bufnr nil)

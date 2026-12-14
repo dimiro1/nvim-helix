@@ -1,5 +1,4 @@
 -- Generated from fnl/config/languages/python.fnl by make fennel. Edit the Fennel source.
-local server = {cmd = {"pyright-langserver", "--stdio"}, filetypes = {"python"}, root_markers = {"pyproject.toml", "pyrightconfig.json", "setup.py", "requirements.txt", ".git"}}
 local function venv_python(root)
   if root then
     local python = vim.fs.joinpath(root, ".venv", "bin", "python")
@@ -21,7 +20,4 @@ local function use_project_venv(client)
   end
   return nil
 end
-local function setup(name)
-  return vim.lsp.config(name, {on_init = use_project_venv})
-end
-return {server = server, setup = setup, venv_python = venv_python, use_project_venv = use_project_venv}
+return {server = {cmd = {"pyright-langserver", "--stdio"}, filetypes = {"python"}, root_markers = {"pyproject.toml", "pyrightconfig.json", "setup.py", "requirements.txt", ".git"}, on_init = use_project_venv}, venv_python = venv_python, use_project_venv = use_project_venv}

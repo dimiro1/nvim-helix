@@ -390,10 +390,11 @@ also drive make check.
 
 For a new server, follow fennel.fnl. Add its module to the languages
 table in fnl/config/lsp.fnl under the server name and add languages/<name>
-to FENNEL_MODULES in the Makefile. A module can export setup for extra
-work before servers are enabled. Python uses it to register the project
-interpreter callback. Java registers the jdt:// class reader. Completion,
-reference highlights and hover stay in the shared LSP setup.
+to FENNEL_MODULES in the Makefile. Put native callbacks in the server
+table, as Python does with :on_init for the project interpreter. Use
+setup for extra work such as registering Java's jdt:// class reader.
+The core registers servers alphabetically, then enables them together.
+Completion, reference highlights and hover stay in the shared LSP setup.
 
 ==============================================================================
 Run a task without blocking the editor                      *config-fnl-async*

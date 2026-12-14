@@ -29,6 +29,25 @@ T['servers are enabled'] = function()
   end
 end
 
+T['setup registers each complete server once in a stable order before enabling them'] = function()
+  local observed = child.lua([[
+    local lsp = require('config.lsp')
+    local config, enable = vim.lsp.config, vim.lsp.enable
+    local calls = {}
+    vim.lsp.config = function(name, server)
+      assert(server == lsp.servers[name])
+      if name == 'pyright' then assert(server.on_init == lsp.use_project_venv) end
+      table.insert(calls, name)
+    end
+    vim.lsp.enable = function(names) table.insert(calls, names) end
+    lsp.setup()
+    vim.lsp.config, vim.lsp.enable = config, enable
+    return calls
+  ]])
+  local names = { 'fennel_ls', 'gopls', 'jdtls', 'lua_ls', 'pyright', 'ts_ls' }
+  eq(observed, vim.list_extend(vim.deepcopy(names), { names }))
+end
+
 T['the core registers each language module and keeps the original helper entry points'] = function()
   child.lua([[
     local lsp = require('config.lsp')
@@ -64,7 +83,10 @@ T['lua_ls knows the neovim runtime'] = function()
 end
 
 T['every server roots on project markers plus .git'] = function()
-  local servers = child.lua_get([[require('config.lsp').servers]])
+  -- Only send data across RPC. Native callbacks stay in the child.
+  local servers = child.lua_get([[vim.tbl_map(function(server)
+    return { filetypes = server.filetypes, root_markers = server.root_markers }
+  end, require('config.lsp').servers)]])
   for name, cfg in pairs(servers) do
     eq(cfg.root_markers[#cfg.root_markers], '.git')
     eq(#cfg.filetypes > 0, true, name)
