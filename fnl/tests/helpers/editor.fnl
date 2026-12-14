@@ -1,4 +1,4 @@
-;; Each dofile call owns its child. A cached module would share it across suites.
+;; Give each test suite its own child editor through a fresh dofile call.
 (local test (require :mini.test))
 (local child (test.new_child_neovim))
 

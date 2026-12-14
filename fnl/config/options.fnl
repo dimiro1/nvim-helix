@@ -1,3 +1,4 @@
+;; Set editor defaults before plugins and filetype settings take effect.
 (import-macros {: augroup} :fnl.config.macros)
 
 (set vim.o.number true)

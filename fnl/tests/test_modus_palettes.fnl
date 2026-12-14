@@ -1,3 +1,4 @@
+;; Verify palette generation from Elisp input through loadable Lua output.
 (local test (require :mini.test))
 (local gen (dofile "scripts/modus_palettes.lua"))
 (local T (test.new_set))

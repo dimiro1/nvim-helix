@@ -1,3 +1,4 @@
+;; Load packages and configure them before applying the startup colorscheme.
 (import-macros {: github-plugins} :fnl.config.pack
                {: augroup} :fnl.config.macros)
 

@@ -1,3 +1,4 @@
+;; Apply a theme's highlights and terminal colors when its variant is selected.
 (fn apply [name background groups terminal]
   "Install prepared highlights and the zero-based ANSI palette in the current editor."
   (set vim.o.termguicolors true)

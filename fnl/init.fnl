@@ -1,3 +1,5 @@
+;; Set up the runtime paths and leaders, then start each feature in order.
+
 ;; Resolve the checkout from this file, even under nvim --clean -u /path/to/init.lua.
 (local source (. (debug.getinfo 1 "S") :source))
 (local root (vim.fn.fnamemodify (source:sub 2) ":p:h"))

@@ -1,3 +1,4 @@
+;; Highlight symbol references while an LSP provider is attached.
 (import-macros {: augroup : command!} :fnl.config.macros)
 
 (fn group-name [buf]

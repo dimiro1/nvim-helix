@@ -1,3 +1,4 @@
+;; Resume an active Claude terminal in the workspace the user enters.
 (import-macros {: augroup} :fnl.config.macros)
 
 (fn running []

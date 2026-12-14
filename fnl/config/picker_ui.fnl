@@ -1,3 +1,4 @@
+;; Share prompts and scratch previews without loading the picker registry.
 (local api vim.api)
 
 (local prompts

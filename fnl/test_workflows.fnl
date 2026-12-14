@@ -1,3 +1,4 @@
+;; Check process arguments, cancellation and errors using scripted replies.
 (var calls [])
 (var replies [])
 (var closed false)

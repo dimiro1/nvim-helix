@@ -1,3 +1,4 @@
+;; Use Tree-sitter to show the cursor's enclosing scopes in the statusline.
 (local api vim.api)
 (local ts vim.treesitter)
 (local crumbs {:separator " › "})

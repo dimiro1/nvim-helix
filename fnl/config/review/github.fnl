@@ -1,3 +1,4 @@
+;; Look up pull requests and stack order and approve the reviewed commit.
 (local github (require :config.github))
 (local {: check : current :check_worktree check-worktree} (require :config.review.state))
 

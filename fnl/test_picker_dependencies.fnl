@@ -1,4 +1,4 @@
-;; Run in clean Neovim without putting the checkout on the runtime path.
+;; Exercise sessions, previews and first visits with only declared imports.
 (local root (assert (vim.uv.cwd)))
 (local base (vim.fn.tempname))
 (set vim.env.XDG_STATE_HOME (.. base "/state"))

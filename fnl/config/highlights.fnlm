@@ -1,3 +1,4 @@
+;; Check theme declarations and compile them into Neovim highlight builders.
 (local colors {:fg true :bg true :sp true})
 (local styles {:bold true :italic true :underline true :undercurl true
                :underdotted true :strikethrough true})

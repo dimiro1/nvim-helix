@@ -1,3 +1,4 @@
+;; Verify command arguments, prompts and async callbacks in a mock editor.
 (import-macros {: command! : defcommand} :fnl.config.macros)
 (local fennel (require :fennel))
 

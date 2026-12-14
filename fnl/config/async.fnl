@@ -1,3 +1,4 @@
+;; Run cancellable subprocesses from Neovim tasks without blocking the editor.
 (fn system [argv opts]
   "Yield until the process exits, preserving both output streams. Launch errors return nil and a message."
   (var result nil)

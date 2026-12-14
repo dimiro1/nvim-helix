@@ -1,3 +1,4 @@
+;; Resolve the origin repository and run REST and GraphQL requests through gh.
 (import-macros {: async-fn} :fnl.config.macros)
 (local git (require :config.git))
 (local async (require :config.async))

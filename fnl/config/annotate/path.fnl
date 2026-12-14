@@ -1,3 +1,4 @@
+;; Give the cache and LSP lookups a common path for files behind symlinks.
 (fn canonical [path]
   "Resolve symlinks in existing parents even before a new file's first save."
   (local real (vim.uv.fs_realpath path))

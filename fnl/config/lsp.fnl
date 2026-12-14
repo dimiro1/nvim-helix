@@ -1,3 +1,4 @@
+;; Start servers and connect hover, completion and reference highlights.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
 (local references (require :config.document_highlight))

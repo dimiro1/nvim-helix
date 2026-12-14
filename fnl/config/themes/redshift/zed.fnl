@@ -1,3 +1,4 @@
+;; Map Redshift colors to Zed's interface, syntax and terminal settings.
 (local ansi [:black :red :green :yellow :blue :magenta :cyan :white])
 
 ;; Zed matches the longest sequence of dot-separated capture parts.

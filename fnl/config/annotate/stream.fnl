@@ -1,3 +1,4 @@
+;; Translate Claude and Codex streams into a common format for notes.
 (local summary-max 80)
 
 (fn splitter []

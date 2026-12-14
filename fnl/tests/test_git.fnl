@@ -1,3 +1,4 @@
+;; Check Git queries against temporary repositories and unusual filenames.
 (local test (require :mini.test))
 (local git (require :config.git))
 (local T (test.new_set))

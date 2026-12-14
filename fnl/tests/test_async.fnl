@@ -1,3 +1,4 @@
+;; Exercise real subprocess output, failure and cancellation on the main loop.
 (local test (require :mini.test))
 (local async (require :config.async))
 (local T (test.new_set))

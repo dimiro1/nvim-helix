@@ -1,3 +1,4 @@
+;; Coordinate review commands and keep only one review operation active.
 (import-macros {: augroup : defcommand} :fnl.config.macros)
 (local state (require :config.review.state))
 (local github (require :config.review.github))

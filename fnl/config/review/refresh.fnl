@@ -1,3 +1,4 @@
+;; Update a review to a new snapshot while protecting local files.
 (local git (require :config.git))
 (local {:fetch_snapshot fetch-snapshot : release} (require :config.review.git))
 (local github (require :config.review.github))

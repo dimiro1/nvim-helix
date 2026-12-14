@@ -1,3 +1,4 @@
+;; Exercise mapping callbacks without invoking plugins or changing editor state.
 (var calls [])
 (var actions nil)
 

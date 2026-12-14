@@ -1,3 +1,4 @@
+;; Share temporary LSP documents across overlapping annotation requests.
 (local api vim.api)
 (local {: canonical} (require :config.annotate.path))
 (local borrowed {})

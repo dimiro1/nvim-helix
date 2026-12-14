@@ -1,3 +1,4 @@
+;; Turn numbered source and symbol context into a prompt for either backend.
 (local version 3)
 
 (fn location [ref]

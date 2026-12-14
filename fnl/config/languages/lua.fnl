@@ -1,3 +1,4 @@
+;; Teach LuaLS about Neovim's LuaJIT runtime, APIs and MiniTest globals.
 {:server
  {:cmd [:lua-language-server]
   :filetypes [:lua]

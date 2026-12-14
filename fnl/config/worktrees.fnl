@@ -1,3 +1,4 @@
+;; Save and restore one Neovim session per workspace when switching roots.
 (local api vim.api)
 (local escape vim.fn.fnameescape)
 

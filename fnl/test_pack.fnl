@@ -1,3 +1,4 @@
+;; Check plugin declarations before Neovim loads any packages.
 (import-macros {: github-plugins} :fnl.config.pack)
 (local fennel (require :fennel))
 

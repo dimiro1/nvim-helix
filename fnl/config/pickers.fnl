@@ -1,3 +1,4 @@
+;; Connect picker actions to workspace roots, shortcuts and first visits.
 (import-macros {: lazy-call} :fnl.config.macros)
 (local workspaces (require :config.worktrees))
 (local ui (require :config.picker_ui))

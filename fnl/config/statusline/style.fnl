@@ -1,3 +1,4 @@
+;; Match mode badges and statusline highlights to the active colorscheme.
 (local api vim.api)
 
 ;; Each row links a badge label, its highlight group, a theme color and the matching Vim modes.

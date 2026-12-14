@@ -1,3 +1,4 @@
+;; Check effective editor defaults and completion behavior after startup.
 (local (T child) (dofile "tests/helpers/editor.lua"))
 (local eq (. (require :mini.test) :expect :equality))
 

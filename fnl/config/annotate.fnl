@@ -1,3 +1,4 @@
+;; Coordinate annotation requests, cached notes and edits for each buffer.
 (import-macros {: augroup : command!} :fnl.config.macros)
 (local cache (require :config.annotate.cache))
 (local context (require :config.annotate.context))

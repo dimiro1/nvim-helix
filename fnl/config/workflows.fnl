@@ -1,3 +1,4 @@
+;; Run directory scans and port lookups separately from their interactive UIs.
 (import-macros {: async-fn} :fnl.config.macros)
 (local await-system (. (require :config.async) :checked))
 

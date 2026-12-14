@@ -1,3 +1,4 @@
+;; Choose which statusline details fit in the available display columns.
 (local {: mode_groups} (require :config.statusline.style))
 (local right-min-width {:encoding 80 :line_ending 90 :filetype 60})
 (local metadata [:encoding :line_ending :filetype])

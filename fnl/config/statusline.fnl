@@ -1,3 +1,4 @@
+;; Collect window, Git and LSP state and refresh the statusline as it changes.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
 (local git (require :config.git))

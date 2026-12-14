@@ -1,4 +1,4 @@
-;; Neovim's Go ftplugin already sets real tabs and follows 'tabstop'.
+;; Attach Go features after Neovim's defaults and extend its filetype cleanup.
 (local go (require :config.languages.go))
 
 (go.attach (vim.api.nvim_get_current_buf))

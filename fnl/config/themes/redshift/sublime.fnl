@@ -1,3 +1,4 @@
+;; Map Redshift colors to Sublime Text's interface and syntax scopes.
 (local globals
   {:background "var(canvas)"
    :foreground "var(text)"

@@ -1,3 +1,4 @@
+;; Check how partial CLI output becomes notes, errors and completion events.
 (local test (require :mini.test))
 (local stream (require :config.annotate.stream))
 (local T (test.new_set))

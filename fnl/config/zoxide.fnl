@@ -1,3 +1,4 @@
+;; Track visited directories and let :Z jump to a match or open a ranked list.
 (import-macros {: augroup : defcommand} :fnl.config.macros)
 
 (fn available? []

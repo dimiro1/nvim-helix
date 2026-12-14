@@ -1,3 +1,4 @@
+;; Validate each palette before generating its Neovim colorscheme.
 (local argv _G.arg)
 (local tmp (. argv 1))
 (local ratio (. (dofile "tests/helpers/contrast.lua") :ratio))

@@ -1,3 +1,4 @@
+;; Browse directories and search the workspace while respecting Git ignores.
 (local git (require :config.git))
 (local workspaces (require :config.worktrees))
 (local explorer {:directory_entries (. (require :config.workflows) :directory_entries)})

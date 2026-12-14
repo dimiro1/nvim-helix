@@ -1,3 +1,4 @@
+;; Display notes as virtual lines and flag those affected by edits.
 (local api vim.api)
 (local ns (api.nvim_create_namespace :annotate))
 (local state {})

@@ -1,3 +1,4 @@
+;; Gather nearby symbols and call relationships within an LSP time budget.
 (local documents (require :config.annotate.documents))
 (local {: canonical} (require :config.annotate.path))
 (local prompts (require :config.annotate.prompt))

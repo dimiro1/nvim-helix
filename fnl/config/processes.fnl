@@ -1,3 +1,4 @@
+;; Let :KillPort identify listeners and ask before stopping a process.
 (import-macros {: defcommand} :fnl.config.macros)
 
 (fn parse-pids [lines]

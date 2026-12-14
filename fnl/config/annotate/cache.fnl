@@ -1,3 +1,4 @@
+;; Reuse notes only when the file, worktree, text and model inputs match.
 (local uv vim.uv)
 (local {: canonical} (require :config.annotate.path))
 (local prompt-version (. (require :config.annotate.prompt) :version))

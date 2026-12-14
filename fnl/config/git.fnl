@@ -1,3 +1,4 @@
+;; Share Git queries and worktree discovery across editor features.
 (local async (require :config.async))
 
 (fn run [root ...]

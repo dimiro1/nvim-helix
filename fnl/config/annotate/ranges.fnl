@@ -1,3 +1,4 @@
+;; Track source ranges so incoming notes follow edits made during a request.
 (local api vim.api)
 (local ns (api.nvim_create_namespace :annotate_track))
 

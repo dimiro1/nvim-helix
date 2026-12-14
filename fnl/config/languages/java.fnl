@@ -1,3 +1,4 @@
+;; Configure jdtls so definitions inside JARs open as readable source.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
 (local server

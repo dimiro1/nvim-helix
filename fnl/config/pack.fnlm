@@ -1,3 +1,4 @@
+;; Validate GitHub plugin names and turn them into ordered vim.pack specs.
 (fn github-plugins [...]
   "Expand owner/repo strings and [owner/repo options] pairs into ordered vim.pack specs."
   (local specs (sequence))

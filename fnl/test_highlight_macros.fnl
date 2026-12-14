@@ -1,3 +1,4 @@
+;; Check generated highlight groups and reject invalid theme declarations.
 (local fennel (require :fennel))
 (import-macros {: defhighlights} :fnl.config.highlights)
 

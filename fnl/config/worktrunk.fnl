@@ -1,3 +1,4 @@
+;; Translate Worktrunk CLI output into checkout paths, status and completions.
 (local {: checkouts} (require :config.git))
 (local async (require :config.async))
 (local missing "Worktrunk (wt) is required; install worktrunk and add wt to PATH")

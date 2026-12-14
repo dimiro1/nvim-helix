@@ -1,3 +1,4 @@
+;; Check mapping expansion and diagnose conflicting keys before startup.
 (import-macros {: defkeys} :fnl.config.macros)
 (local fennel (require :fennel))
 

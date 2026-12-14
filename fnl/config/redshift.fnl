@@ -1,3 +1,4 @@
+;; Export Neovim's Redshift palettes to terminal and editor theme files.
 (local theme (require :config.themes.redshift))
 (local palette theme.palettes.redshift)
 (local midnight (. theme.palettes :redshift-midnight))

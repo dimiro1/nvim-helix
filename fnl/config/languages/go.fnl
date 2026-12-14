@@ -1,3 +1,4 @@
+;; Configure gopls and manage formatting and source/test navigation per buffer.
 (import-macros {: augroup : command!} :fnl.config.macros)
 (local api vim.api)
 

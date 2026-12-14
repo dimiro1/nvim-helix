@@ -1,3 +1,4 @@
+;; Give one split a temporary tab and restore its view in the original layout.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
 

@@ -1,3 +1,4 @@
+;; Create, revisit and retire isolated worktrees for pull request reviews.
 (local workspaces (require :config.worktrees))
 (local worktrunk (require :config.worktrunk))
 (local git (require :config.git))

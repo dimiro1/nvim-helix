@@ -1,3 +1,4 @@
+;; Copy or open a link to the current file and lines at a specific commit.
 (import-macros {: command!} :fnl.config.macros)
 (local git (require :config.git))
 (local levels vim.log.levels)

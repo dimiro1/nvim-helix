@@ -1,3 +1,4 @@
+;; Fetch the exact commits needed to build a pull request's review diff.
 (import-macros {: async-fn} :fnl.config.macros)
 (local git (require :config.git))
 (local github (require :config.github))

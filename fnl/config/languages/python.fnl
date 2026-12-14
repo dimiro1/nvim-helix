@@ -1,3 +1,4 @@
+;; Point Pyright at the project's virtual environment when one exists.
 (fn venv-python [root]
   "Find the project's executable .venv interpreter, if present."
   (when root

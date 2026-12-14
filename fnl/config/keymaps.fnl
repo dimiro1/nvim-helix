@@ -1,3 +1,4 @@
+;; Install global mappings and resolve conflicts with Neovim's defaults.
 (local specs (require :config.keymap_specs))
 
 (fn remove-default-gr-family []

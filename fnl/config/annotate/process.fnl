@@ -1,3 +1,4 @@
+;; Run the selected CLI and deliver streamed notes as they arrive.
 (local stream (require :config.annotate.stream))
 
 (fn exit-error [name out]

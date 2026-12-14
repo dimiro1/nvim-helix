@@ -1,3 +1,4 @@
+;; Preview command help and put the selection on the command line for editing.
 (local ui (require :config.picker_ui))
 (local api vim.api)
 (local help-cache {})

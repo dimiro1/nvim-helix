@@ -1,3 +1,4 @@
+;; Share highlights and terminal colors across Redshift and Midnight.
 (import-macros {: deftheme} :fnl.config.highlights)
 
 ;; Red light on a space-indigo night. Coral text clears 4.5:1 on every

@@ -1,3 +1,4 @@
+;; Check that repeated setup leaves one working handler for each editor event.
 (vim.opt.runtimepath:prepend ".")
 (local api vim.api)
 
