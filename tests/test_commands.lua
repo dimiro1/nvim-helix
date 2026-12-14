@@ -63,15 +63,15 @@ T['cancelling the command palette cleans up its preview and preserves the cmdlin
   ]]), false)
 end
 
-T['the registered picker displays a command preview and accepts the choice'] = function()
+T['Space ? displays a command preview and accepts the choice'] = function()
   child.o.columns = 120
   child.o.lines = 35
   child.lua([[
     local commands = require('config.commands')
     commands.list = function() return { { name = 'TestPalettePreview', definition = 'Preview integration fixture' } } end
     commands.prefill = function(name) _G.choice = name end
-    commands.pick()
   ]])
+  child.type_keys('<Space>?')
   eq(child.lua_get([[vim.wait(5000, function()
     for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
       local buf = vim.api.nvim_win_get_buf(win)

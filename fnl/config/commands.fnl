@@ -1,5 +1,4 @@
-;; Preview command help and put the selection on the command line for editing.
-(local ui (require :config.picker_ui))
+;; Discover commands and their help, then offer a palette for editing the command line.
 (local api vim.api)
 (local help-cache {})
 (var index nil)
@@ -68,8 +67,8 @@
   items)
 
 (fn list []
-  "Collect user commands, buffer-local commands and built-in command names."
-  (normalize [(api.nvim_get_commands {}) (api.nvim_buf_get_commands 0 {})]
+  "Match Neovim's command lookup by giving buffer-local definitions precedence."
+  (normalize [(api.nvim_buf_get_commands 0 {}) (api.nvim_get_commands {})]
              (vim.fn.getcompletion "" :command)))
 
 (fn prefill [name]
@@ -82,6 +81,7 @@
 
 (fn pick []
   "Preview sorted commands and prefill the command line only when one is selected."
+  (local ui (require :config.picker_ui))
   (local items (palette.list))
   (table.sort items #(< $1.name $2.name))
   (ui.select_with_preview items

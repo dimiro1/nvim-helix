@@ -27,6 +27,20 @@
 (assert (= second (vim.uv.cwd)))
 (assert (= 1 (vim.fn.filereadable (workspaces.session_file first))))
 
+;; Reading command descriptions and native help needs no picker or preview buffer.
+(local palette (load-feature :commands {}))
+(fn probe-docs []
+  "Look up the visible command again after a buffer-local override changes."
+  (local probe (assert (: (vim.iter (palette.list)) :find #(= $1.name :PaletteProbe))))
+  (palette.docs probe.name probe.definition))
+(vim.api.nvim_create_user_command :PaletteProbe "" {:desc "Describe all buffers"})
+(vim.api.nvim_buf_create_user_command 0 :PaletteProbe "" {:desc "Describe this buffer"})
+(assert (vim.deep_equal (probe-docs) ["Describe this buffer"]))
+(vim.api.nvim_buf_del_user_command 0 :PaletteProbe)
+(assert (vim.deep_equal (probe-docs) ["Describe all buffers"]))
+(vim.api.nvim_del_user_command :PaletteProbe)
+(assert (> (length (palette.docs :split)) 0))
+
 (local ui (load-feature :picker_ui {}))
 (local (preview close) (ui.path_preview))
 (local buf (. (preview first) :buf))

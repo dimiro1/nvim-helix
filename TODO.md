@@ -67,8 +67,12 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Register and [format permalinks](fnl/config/permalink.fnl) with
       Neovim alone. [Verify](fnl/test_workflows.fnl) that unnamed buffers
       and files outside a repository need no Git module.
-    - [ ] Keep [command discovery and help](fnl/config/commands.fnl)
-      usable without picker UI. Load previews when opening the palette.
+    - [x] Keep [command discovery and help](fnl/config/commands.fnl)
+      usable without picker UI. Respect buffer-local overrides and
+      [check the preview through Space ?](tests/test_commands.lua).
+    - [ ] Review [worktree labels and status](fnl/config/worktree_picker.fnl).
+      Check which formatting functions can run without sessions, Worktrunk
+      or picker UI. Preserve how the menu identifies the current checkout.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

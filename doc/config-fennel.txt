@@ -314,6 +314,14 @@ returns a value on success or (values nil message) on failure. Only the
 interactive path opens a prompt. Call the exported function from Lua with >
     :lua require('config.guide_column').set_column('88')
 <
+To check a command's preview without opening the picker, use >
+    (local commands (require :config.commands))
+    (local item (: (vim.iter (commands.list)) :find #(= $1.name :GuideColumn)))
+    (when item (vim.print (commands.docs item.name item.definition)))
+<
+Run this in the buffer where you use the command. A buffer-local command
+takes precedence over a global command with the same name.
+
 Choose the argument form that matches the command. ~
     []                          No input.
     [path {:complete :file}]    One string with filename completion.

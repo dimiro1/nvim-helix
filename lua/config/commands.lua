@@ -1,5 +1,4 @@
 -- Generated from fnl/config/commands.fnl by make fennel. Edit the Fennel source.
-local ui = require("config.picker_ui")
 local api = vim.api
 local help_cache = {}
 local index = nil
@@ -113,7 +112,7 @@ local function normalize(dicts, names)
   return items
 end
 local function list()
-  return normalize({api.nvim_get_commands({}), api.nvim_buf_get_commands(0, {})}, vim.fn.getcompletion("", "command"))
+  return normalize({api.nvim_buf_get_commands(0, {}), api.nvim_get_commands({})}, vim.fn.getcompletion("", "command"))
 end
 local function prefill(name)
   vim.cmd("stopinsert")
@@ -121,6 +120,7 @@ local function prefill(name)
 end
 local palette = {list = list, prefill = prefill, docs = docs, normalize = normalize, extract_help = extract_help, help_text = help_text}
 local function pick()
+  local ui = require("config.picker_ui")
   local items = palette.list()
   local function _16_(_241, _242)
     return (_241.name < _242.name)

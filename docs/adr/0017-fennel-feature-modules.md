@@ -279,7 +279,12 @@ entry point prompts.
   directly to Zoxide otherwise. Use `"+"` to require at least one term.
   Lua callers pass a list to `run` directly.
 
-The command palette reads Neovim's command descriptions directly.
+The [command palette](../../fnl/config/commands.fnl) uses Neovim alone
+to list commands and read help. Each lookup checks buffer-local commands
+before global ones so the description matches the command Neovim runs.
+Help entries are cached by name. When there is no entry, `docs` uses
+the current description or definition. Only `pick` loads the preview UI.
+
 `config.review` uses `defcommand` for the two commands that parse numbers.
 Its six argument-free commands pass their functions straight to
 `nvim_create_user_command`.
