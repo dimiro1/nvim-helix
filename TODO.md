@@ -37,11 +37,10 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Handwritten Lua
 
-All files under `lua/config/`, `colors/` and `after/ftplugin/` are generated.
-Edit the Fennel sources or the Modus palette generator for changes there.
+The build generates `init.lua` and all files under `lua/config/`, `colors/`
+and `after/ftplugin/`. Edit the Fennel sources or the Modus palette generator
+for changes there.
 
-- [ ] Review [init.lua](init.lua). Keep the bootstrap small and check that
-  Neovim still starts from an arbitrary directory with `-u init.lua`.
 - [ ] Review the two tools in `scripts/` and their build dependencies.
 - [ ] Review the three Lua checks under `fnl/`. Preserve the ability to
   load compiled modules in a clean Neovim.
@@ -72,6 +71,10 @@ Edit the Fennel sources or the Modus palette generator for changes there.
 ## Completed
 
 - [x] Compile Fennel to Lua ahead of time and check generated files in CI.
+- [x] Generate `init.lua` from [the startup configuration](fnl/init.fnl).
+  Declare feature setup order in one list. Verify Neovim can start from
+  another directory with `-u /path/to/init.lua` and find plugins, parsers
+  and filetype defaults.
 - [x] Enable Fennel editing, highlighting, indentation, and language support.
 - [x] Add macros for keymaps, events, commands, async tasks, and highlights.
 - [x] Define [Anysphere](fnl/config/themes/anysphere.fnl) with

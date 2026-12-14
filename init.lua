@@ -1,31 +1,17 @@
--- Personal Neovim configuration. See CONTEXT.md and docs/adr/.
-
--- Location independence: tests boot children as `nvim --clean -u init.lua`,
--- where neither this directory nor the vim.pack dir is on the default paths.
--- data/site must be on BOTH paths: packpath for vim.pack plugins,
--- runtimepath for loose runtime files like the tree-sitter parsers that
--- nvim-treesitter installs under site/parser/.
-local root = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h')
+-- Generated from fnl/init.fnl by make fennel. Edit the Fennel source.
+local source = debug.getinfo(1, "S").source
+local root = vim.fn.fnamemodify(source:sub(2), ":p:h")
+local site = (vim.fn.stdpath("data") .. "/site")
 vim.opt.runtimepath:prepend(root)
-vim.opt.runtimepath:append(root .. '/after')
-vim.opt.runtimepath:prepend(vim.fn.stdpath('data') .. '/site')
-vim.opt.packpath:prepend(vim.fn.stdpath('data') .. '/site')
-
-vim.g.mapleader = ' '
-vim.g.maplocalleader = ' '
-
-require('config.options')
-require('config.plugins').setup()
-require('config.lsp').setup()
-require('config.annotate').setup()
-require('config.keymaps').setup()
-require('config.zoxide').setup()
-require('config.worktrunk_command').setup()
-require('config.review').setup()
-require('config.permalink').setup()
-require('config.processes').setup()
-require('config.statusline').setup()
-require('config.terminal').setup()
-require('config.zoom').setup()
-require('config.claude').setup()
-require('config.termbg').setup()
+vim.opt.runtimepath:append((root .. "/after"))
+vim.opt.runtimepath:prepend(site)
+vim.opt.packpath:prepend(site)
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
+require("config.options")
+local features = {"config.plugins", "config.lsp", "config.annotate", "config.keymaps", "config.zoxide", "config.worktrunk_command", "config.review", "config.permalink", "config.processes", "config.statusline", "config.terminal", "config.zoom", "config.claude", "config.termbg"}
+for _, name in ipairs(features) do
+  local feature = require(name)
+  feature.setup()
+end
+return nil

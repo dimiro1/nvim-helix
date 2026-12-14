@@ -56,6 +56,7 @@ fennel test-fennel:
 		echo "-- Generated from $$src by make fennel. Edit the Fennel source." > "$$tmp/$$out"; \
 		$(FENNEL) --globals vim --compile "$$src" >> "$$tmp/$$out"; \
 	}; \
+	compile fnl/init.fnl init.lua; \
 	for name in $(FENNEL_MODULES); do \
 		compile "fnl/config/$$name.fnl" "lua/config/$$name.lua"; \
 	done; \
@@ -65,7 +66,7 @@ fennel test-fennel:
 	compile fnl/build_themes.fnl build_themes.lua; \
 	mkdir -p "$$tmp/colors"; \
 	nvim --clean -l "$$tmp/build_themes.lua" "$$tmp" $(FENNEL_THEMES); \
-	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) $$(cd "$$tmp" && echo colors/*.lua); do \
+	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) $$(cd "$$tmp" && echo colors/*.lua) init.lua; do \
 		if [ "$@" = fennel ]; then \
 			mkdir -p "$$(dirname "$$out")"; mv "$$tmp/$$out" "$$out"; \
 		else diff -u "$$out" "$$tmp/$$out"; fi; \

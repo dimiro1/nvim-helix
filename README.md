@@ -542,6 +542,7 @@ For a specific task, jump to a section in Neovim or open a working example.
 
 | I want to… | Help | Example |
 |---|---|---|
+| Change startup order or the leader keys | `:help config-fnl-files` | [Startup](fnl/init.fnl) |
 | Understand the syntax and exports | `:help config-fnl-idioms` | [Floating terminal](fnl/config/terminal.fnl) |
 | Match incoming events by shape | `:help config-fnl-idioms` | [Annotation streams](fnl/config/annotate/stream.fnl) |
 | Add or configure a plugin | `:help config-fnl-plugins` | [Plugin declarations](fnl/config/plugins.fnl) |
@@ -554,9 +555,12 @@ For a specific task, jump to a section in Neovim or open a working example.
 | Export Redshift colors | `:help config-fnl-colors` | [Theme exports](fnl/config/redshift.fnl) |
 | Write or debug a macro | `:help config-fnl-macros` | [Shared macros](fnl/config/macros.fnlm) |
 
-After editing a Fennel source file or [the macros](fnl/config/macros.fnlm),
-run `make fennel` with Fennel 1.6.1 and restart Neovim. Commit the generated
-files in `lua/config/`, `colors/` and `after/ftplugin/` alongside the source.
+Neovim starts with `init.lua`, generated from [fnl/init.fnl](fnl/init.fnl).
+The `features` list there sets the order for loading modules and calling
+their `setup()` functions. After editing a Fennel source file or
+[the macros](fnl/config/macros.fnlm), run `make fennel` with Fennel 1.6.1
+and restart Neovim. Commit changes to `init.lua` and generated files in
+`lua/config/`, `colors/` and `after/ftplugin/` alongside the source.
 For Redshift changes, run `make extras` after rebuilding and include any
 updated files under `extras/`. Startup needs only Lua.
 

@@ -24,11 +24,12 @@ are relative to the configuration directory. Find it with >
 ==============================================================================
 Find the right file                                         *config-fnl-files*
 
-Neovim starts with init.lua and loads ordinary Lua modules. The build
-generates all files in lua/config/ and colors/. Check the first line of
-a generated file to find its source. You only need the Fennel compiler
-when rebuilding the configuration.
+Neovim starts with init.lua, generated from fnl/init.fnl. The build also
+generates the files in lua/config/, colors/ and after/ftplugin/. Check the
+first line of a generated file to find its source. You only need the Fennel
+compiler when rebuilding the configuration.
 
+    Startup and leader keys  fnl/init.fnl
     Editor options           fnl/config/options.fnl
     Plugin setup             fnl/config/plugins.fnl
     Plugin declarations      fnl/config/pack.fnlm
@@ -70,6 +71,18 @@ when rebuilding the configuration.
     Redshift exports         fnl/config/redshift.fnl
     Theme loader             fnl/config/themes/core.fnl
 
+Startup order ~
+Edit fnl/init.fnl to change the leader keys or start a feature. Both
+leaders default to Space. Set them before any plugins define mappings.
+Editor options load first. The features list then runs from top to bottom.
+Neovim loads each module and calls its setup function before moving on.
+Keep :config.plugins first so later features can use installed packages.
+
+The Makefile lists everything that needs compiling. Only add a module to
+features if it needs setup at startup. Helpers load when another module
+requires them. Neovim runs filetype plugins when a buffer gets its type.
+
+Annotation settings ~
 To change the default model for :Annotate, edit models in annotate.fnl.
 You can also set vim.g.annotate_models before the module loads. Each key
 is a backend name (claude or codex) and its value is a model name.
@@ -84,6 +97,7 @@ in render.fnl. The highlights function sets default colorscheme links for
 AnnotateNote, AnnotateOverview and AnnotateStale. A theme can override
 any of these groups.
 
+Statusline settings ~
 To change the separator between the file and its enclosing scopes, edit
 crumbs.separator in breadcrumbs.fnl. The same separator joins nested
 names. Tree-sitter treats async-fn, defcommand and command! as ordinary
@@ -97,6 +111,7 @@ edit its row in statusline/style.fnl. Each row gives the label, the
 badge highlight, the theme group supplying its color and the Vim modes
 that share it. The badge follows changes to the colorscheme.
 
+Try a change ~
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. If you want it everywhere, set
 (set vim.o.colorcolumn "88") with the settings in fnl/config/options.fnl.
@@ -230,9 +245,10 @@ window. :GuideColumn off clears it. The example is optional.
    to fnl/config/ without the extension. For a nested file, use a slash
    as in review/git. The build writes lua/config/guide_column.lua.
 
-3. Add this line alongside the other setup calls in init.lua. >lua
-    require('config.guide_column').setup()
-<
+3. Add :config.guide_column to the features list in fnl/init.fnl, for
+   example after :config.processes. This calls GuideColumn.setup when
+   Neovim starts.
+
 4. Run make fennel and make run. In a file window, try :GuideColumn 88
    and check :setlocal colorcolumn? for the value. Try :GuideColumn bad
    and check that 88 is still set. Run :GuideColumn with no argument to
@@ -357,7 +373,7 @@ fnl/config/claude.fnl for paired leave and enter hooks.
 
 For language defaults add fnl/ftplugin/<filetype>.fnl and list the filetype
 in FENNEL_FTPLUGINS. Neovim loads after/ftplugin/<filetype>.lua after its
-own defaults. No init.lua call is needed. Follow fnl/ftplugin/go.fnl and
+own defaults. Leave it out of the features list. Follow fnl/ftplugin/go.fnl and
 fnl/config/languages/go.fnl for buffer-local commands, maps and cleanup.
 Append to b:undo_ftplugin so changing filetype undoes just your additions.
 Go also cleans up on BufUnload.
@@ -545,7 +561,8 @@ alongside the Fennel sources. For changes to this guide's help tags, run
 
 My edit disappeared. ~
 Check the generated file's first line for its source. For a new module,
-check the Makefile list and the setup call. Rebuild and restart Neovim.
+check FENNEL_MODULES and, if it needs setup, the features list in
+fnl/init.fnl. Rebuild and restart Neovim.
 
 The compiler reports invalid whitespace after a quoting prefix. ~
 Check the extension first. Files like fnl/test_keymap_specs.lua contain
