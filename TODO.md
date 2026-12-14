@@ -12,7 +12,7 @@ using the configuration. Check an item off after its behavior and tests agree.
   and verify behavior after each change.
   - [x] Retire the old glossary and assistant instructions. Keep the workspace
     definition in the worktree ADR and link annotation tests to the CI workflow.
-  - [ ] **Review declarative configuration for readability.** Compare a
+  - [x] **Review declarative configuration for readability.** Compare a
     real edit using direct calls, a table or a small DSL. What gets easier
     to read or change? Which mistakes does it prevent? Weigh those gains
     against the syntax and implementation we would need to maintain.
@@ -40,10 +40,12 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Declare each [fuzzy picker](fnl/config/pickers.fnl) with its
       prompt, provider and options. Keep key descriptions with the bindings
       and resolve workspace roots when the picker opens.
+    - [x] Keep startup as ordered setup calls and apply the colorscheme
+      directly. Use `lazy-call` for actions that can wait for a first visit.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
     - [x] Map [picker and workspace dependencies](docs/adr/0017-fennel-feature-modules.md#pickers-and-workspace-sessions).
-      Let picker setup supply the first-visit callback. Share prompts and
+      Let startup supply the first-visit callbacks. Share prompts and
       previews without loading the registry from its own actions.
     - [x] Check [sessions, previews and picker setup](fnl/test_picker_dependencies.fnl)
       in `nvim --clean` with only their declared dependencies.
@@ -55,8 +57,14 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Keep [global mappings](fnl/config/keymap_specs.fnl) together
       and buffer-local keys with their features. Verify [split actions](fnl/config/windows.fnl)
       independently and preserve custom `gr` shortcuts on reload.
-    - [ ] Review [startup composition](fnl/init.fnl) for implicit ordering
-      and dependencies that can be supplied explicitly at setup.
+    - [x] Make [startup choices](fnl/init.fnl) explicit. Select the theme
+      after plugin setup and pass lazy first-visit callbacks to workspaces
+      and reviews. [Check](fnl/tests/test_startup.fnl) that startup leaves
+      the picker registry, worktree menu and preview helpers unloaded.
+    - [ ] Check whether [project pickers](fnl/config/pickers.fnl) and the
+      [explorer](fnl/config/explorer.fnl) can resolve paths independently
+      of workspace sessions. Preserve the difference between the focused
+      buffer's project and the active worktree.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

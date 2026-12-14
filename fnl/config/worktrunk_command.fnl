@@ -1,8 +1,8 @@
 ;; Ex commands use Neovim's parser. Worktrunk owns its flags and prompts.
-(import-macros {: command!} :fnl.config.macros)
+(import-macros {: command! : lazy-call} :fnl.config.macros)
 (local wt (require :config.worktrunk))
 (local workspaces (require :config.worktrees))
-(local picker (require :config.worktree_picker))
+(local pick-worktree (lazy-call :config.worktree_picker :pick))
 (local float (require :config.float))
 (local api vim.api)
 (local levels vim.log.levels)
@@ -214,7 +214,7 @@
 (fn run [args]
   "Dispatch the picker, a managed switch, or a terminal command after checking workspace state."
   (if (or (= 0 (length args)) (and (= 1 (length args)) (= :switch (. args 1))))
-      (picker.pick)
+      (pick-worktree)
       (not (wt.available)) (vim.notify wt.missing levels.ERROR)
       (let [cwd (workspaces.workspace_cwd)
             root (workspaces.canonical (workspaces.current_root))
@@ -231,7 +231,7 @@
 
 (fn setup []
   "Register the four workspace commands with native argument handling and completion."
-  (command! :Worktrees "Switch git worktree (swaps workspaces)" picker.pick)
+  (command! :Worktrees "Switch git worktree (swaps workspaces)" pick-worktree)
   (command! :Wt "Run Worktrunk and open the workspace after a switch"
             (fn [{: fargs}] (run fargs))
             {:nargs "*" :complete (complete nil)})

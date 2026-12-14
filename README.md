@@ -560,8 +560,10 @@ For a specific task, jump to a section in Neovim or open a working example.
 | Write or debug a macro | `:help config-fnl-macros` | [Shared macros](fnl/config/macros.fnlm) |
 
 Neovim starts with `init.lua`, generated from [fnl/init.fnl](fnl/init.fnl).
-The `setup` calls there run in order and pass options between modules.
-For example, review workspaces open the changed-file picker on first visit.
+The `setup` calls run in order. Change the startup colorscheme, language
+selection and first-visit actions in that file. New workspaces open the
+file picker and PR reviews open the changed-file picker. Saved layouts
+skip both.
 After editing a Fennel source file or
 [the macros](fnl/config/macros.fnlm), run `make fennel` with Fennel 1.6.1
 and restart Neovim. Commit changes to `init.lua` and generated files in

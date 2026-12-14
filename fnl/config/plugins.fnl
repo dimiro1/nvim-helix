@@ -1,4 +1,4 @@
-;; Load packages and configure them before applying the startup colorscheme.
+;; Declare packages and configure each plugin in startup order.
 (import-macros {: github-plugins} :fnl.config.pack
                {: augroup} :fnl.config.macros)
 
@@ -106,14 +106,13 @@
             {1 "<Leader>om" :group "move text" :mode [:n :x]}]}))
 
 (fn setup []
-  "Load packages before configuring them and apply the theme after plugin defaults."
+  "Load the packages before configuring parsers, pickers, editing and key hints."
   (vim.pack.add specs)
   (setup-treesitter)
   (setup-fzf)
   (setup-editing)
   (configure :claudecode {:terminal {:provider :native}})
   (setup-which-key)
-  (configure :oshen)
-  (vim.cmd.colorscheme :redshift-midnight))
+  (configure :oshen))
 
 {: specs : parsers :treesitter_lang treesitter-lang : setup}

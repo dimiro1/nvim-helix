@@ -29,7 +29,7 @@ generates the files in lua/config/, colors/ and after/ftplugin/. Check the
 first line of a generated file to find its source. You only need the Fennel
 compiler when rebuilding the configuration.
 
-    Startup and leader keys  fnl/init.fnl
+    Leaders and theme        fnl/init.fnl
     Editor options           fnl/config/options.fnl
     Plugin setup             fnl/config/plugins.fnl
     Plugin declarations      fnl/config/pack.fnlm
@@ -85,9 +85,14 @@ compiler when rebuilding the configuration.
 Startup order ~
 Edit fnl/init.fnl to change the leader keys or start a feature. Both
 leaders default to Space. Set them before any plugins define mappings.
-Editor options load first. Each setup call loads a module, runs its setup
-function and returns the module. Keep (setup :config.plugins) first so
-later features can use installed packages.
+Editor options load first. Each setup call loads a module and passes the
+remaining arguments to its setup function. Keep (setup :config.plugins)
+before the colorscheme so plugin themes are available and the chosen
+theme can override plugin defaults.
+
+Use lazy-call to pass an action that can wait until an event or keypress.
+For example, the workspace and review setup calls choose their pickers
+without loading the picker registry. See |config-fnl-events|.
 
 The Makefile lists everything that needs compiling. Add a setup call
 only for features that start with Neovim. Helpers load when a module
@@ -456,16 +461,21 @@ Leaving a removed worktree skips WorkspaceSave. A blocked switch emits
 none of these events. See fnl/config/zoom.fnl for a save hook and
 fnl/config/claude.fnl for paired leave and enter hooks.
 
-To change what opens in a new workspace, edit fnl/config/pickers.fnl.
-Move the (local first-visit ...) binding from the files declaration to
-another fzf call, leaving both declarations in place. To print the new
-directory instead, bind first-visit to (fn [] (vim.cmd.pwd)).
-A switch can supply its own callback as a second argument. For reviews,
-fnl/init.fnl chooses the changed-file picker with this call. >
-    (setup :config.review {:on_first_visit pickers.changed_files})
+Choose what opens in a new workspace in fnl/init.fnl. >
+    (setup :config.worktrees
+      {:on_first_visit (lazy-call :config.pickers :files)})
+    (setup :config.review
+      {:on_first_visit (lazy-call :config.pickers :changed_files)})
 <
-Use (setup :config.review) on startup to follow the ordinary workspace
-preference. A saved session takes priority over both callbacks.
+To print the new directory, replace the first lazy-call with
+(fn [] (vim.cmd.pwd)). A review can keep its own picker or follow the
+workspace preference if you use (setup :config.review) at startup.
+Rebuild with make fennel and restart. Calling setup without options in
+a running editor keeps the previous callback.
+
+An individual switch can supply a callback as its second argument. It
+takes priority over the workspace default. A saved session restores the
+layout and skips both callbacks.
 
 For language defaults add fnl/ftplugin/<filetype>.fnl and list the filetype
 in FENNEL_FTPLUGINS. Neovim loads after/ftplugin/<filetype>.lua after its
@@ -567,7 +577,7 @@ and timeouts, edit fnl/config/worktrunk.fnl.
 Change a theme                                             *config-fnl-colors*
 
 To change the startup theme, edit (vim.cmd.colorscheme :redshift-midnight)
-in fnl/config/plugins.fnl. Run make fennel and restart Neovim. Try the
+in fnl/init.fnl. Run make fennel and restart Neovim. Try the
 name with :colorscheme first to make sure it loads.
 
 For Redshift, edit fnl/config/themes/redshift.fnl. Change :keyword in

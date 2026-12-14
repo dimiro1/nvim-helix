@@ -10,18 +10,23 @@ vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 require("config.options")
 local function setup(name, ...)
-  local feature = require(name)
-  feature.setup(...)
-  return feature
+  return require(name).setup(...)
 end
 setup("config.plugins")
+vim.cmd.colorscheme("redshift-midnight")
 setup("config.lsp", {languages = {"go", "typescript", "python", "java", "fennel", "lua"}, completion = true, document_highlight = true, hover = true})
 setup("config.annotate")
 setup("config.keymaps")
-local pickers = setup("config.pickers")
 setup("config.zoxide")
+local function _1_()
+  return require("config.pickers").files()
+end
+setup("config.worktrees", {on_first_visit = _1_})
+local function _2_()
+  return require("config.pickers").changed_files()
+end
+setup("config.review", {on_first_visit = _2_})
 setup("config.worktrunk_command")
-setup("config.review", {on_first_visit = pickers.changed_files})
 setup("config.permalink")
 setup("config.processes")
 setup("config.statusline")

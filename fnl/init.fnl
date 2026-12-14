@@ -1,4 +1,5 @@
 ;; Set up the runtime paths and leaders, then start each feature in order.
+(import-macros {: lazy-call} :fnl.config.macros)
 
 ;; Resolve the checkout from this file, even under nvim --clean -u /path/to/init.lua.
 (local source (. (debug.getinfo 1 "S") :source))
@@ -15,12 +16,12 @@
 (require :config.options)
 
 (fn setup [name ...]
-  "Start one feature before loading the next and return its public functions."
-  (local feature (require name))
-  (feature.setup ...)
-  feature)
+  "Load and configure one feature before starting the next."
+  ((. (require name) :setup) ...))
 
 (setup :config.plugins)
+(vim.cmd.colorscheme :redshift-midnight)
+
 (setup :config.lsp
   {:languages [:go :typescript :python :java :fennel :lua]
    :completion true
@@ -28,12 +29,14 @@
    :hover true})
 (setup :config.annotate)
 (setup :config.keymaps)
-(local pickers (setup :config.pickers))
+
 (setup :config.zoxide)
+(setup :config.worktrees {:on_first_visit (lazy-call :config.pickers :files)})
+(setup :config.review {:on_first_visit (lazy-call :config.pickers :changed_files)})
 (setup :config.worktrunk_command)
-(setup :config.review {:on_first_visit pickers.changed_files})
 (setup :config.permalink)
 (setup :config.processes)
+
 (setup :config.statusline)
 (setup :config.terminal)
 (setup :config.zoom)

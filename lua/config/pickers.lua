@@ -26,11 +26,11 @@ local function fzf(name, label, method, options)
   pickers[name] = open
   return open
 end
-local first_visit
+local files
 local function _3_()
   return {cwd = workspace_root(), hidden = true}
 end
-first_visit = fzf("files", "Files", "files", _3_)
+files = fzf("files", "Files", "files", _3_)
 local function _4_()
   return {cwd = vim.uv.cwd(), hidden = true}
 end
@@ -68,8 +68,7 @@ fzf("references", "References", "lsp_references", _10_)
 pickers.setup = function()
   local workspaces = require("config.worktrees")
   if (nil == workspaces.on_first_visit) then
-    workspaces.on_first_visit = first_visit
-    return nil
+    return workspaces.setup({on_first_visit = files})
   else
     return nil
   end

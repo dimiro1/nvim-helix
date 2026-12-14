@@ -1,4 +1,4 @@
-;; Declare fuzzy pickers and connect native menus and workspace first visits.
+;; Declare fuzzy pickers and forward native menu actions to their owners.
 (local ui (require :config.picker_ui))
 (local prompts (vim.deepcopy ui.PROMPTS))
 
@@ -33,7 +33,7 @@
   (tset pickers name open)
   open)
 
-(local first-visit (fzf :files "Files" :files #{:cwd (workspace-root) :hidden true}))
+(local files (fzf :files "Files" :files #{:cwd (workspace-root) :hidden true}))
 (fzf :files_cwd "Files (cwd)" :files #{:cwd (vim.uv.cwd) :hidden true})
 (fzf :buffers "Buffers" :buffers)
 (fzf :jumps "Jumps" :jumps)
@@ -50,9 +50,9 @@
 (fzf :references "References" :lsp_references #{:jump1 false})
 
 (fn pickers.setup []
-  "Offer files in new workspaces unless the user already chose a first-visit action."
+  "Keep the original Lua entry point for installing the file picker as a workspace default."
   (local workspaces (require :config.worktrees))
   (when (= nil workspaces.on_first_visit)
-    (set workspaces.on_first_visit first-visit)))
+    (workspaces.setup {:on_first_visit files})))
 
 pickers

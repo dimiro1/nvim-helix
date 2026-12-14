@@ -1,6 +1,6 @@
 ;; Compile shared key, event, command and async forms into Neovim calls.
 (fn lazy-call [module method ...]
-  "Build a callback that requires the module only when the mapping runs."
+  "Build a callback that requires the module only when the action runs."
   `(fn [] ((. (require ,module) ,method) ,...)))
 
 (fn defkeys [{: bindings : textobjects : motions}]

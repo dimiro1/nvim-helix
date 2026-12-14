@@ -84,7 +84,6 @@ local function setup()
   setup_editing()
   configure("claudecode", {terminal = {provider = "native"}})
   setup_which_key()
-  configure("oshen")
-  return vim.cmd.colorscheme("redshift-midnight")
+  return configure("oshen")
 end
 return {specs = specs, parsers = parsers, treesitter_lang = treesitter_lang, setup = setup}

@@ -91,6 +91,11 @@
    :save_session save-session :move_session move-session :delete_session delete-session
    :modified_buffers modified-buffers :on_first_visit nil})
 
+(fn setup [opts]
+  "Choose the action for new workspaces and keep it when setup is called without options."
+  (when (?. opts :on_first_visit)
+    (set workspaces.on_first_visit opts.on_first_visit)))
+
 (fn refuse [message]
   "Report why a switch cannot start and return false to the caller."
   (vim.notify message vim.log.levels.ERROR)
@@ -127,5 +132,6 @@
   (enter (canonical gone) (canonical target) delete-session nil))
 
 (doto workspaces
+  (tset :setup setup)
   (tset :switch switch)
   (tset :evacuate evacuate))

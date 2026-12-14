@@ -22,6 +22,7 @@
 (local second (directory :second))
 (vim.cmd.cd (vim.fn.fnameescape first))
 (local workspaces (load-feature :worktrees {}))
+(workspaces.setup)
 (assert (workspaces.switch second))
 (assert (= second (vim.uv.cwd)))
 (assert (= 1 (vim.fn.filereadable (workspaces.session_file first))))
@@ -104,7 +105,8 @@
 (fn custom-visit []
   "Record an explicit first-visit preference across repeated setup calls."
   (table.insert calls :custom))
-(set workspaces.on_first_visit custom-visit)
+(workspaces.setup {:on_first_visit custom-visit})
+(workspaces.setup)
 (pickers.setup)
 (assert (workspaces.switch (directory :fourth)))
 (assert (workspaces.switch (directory :fifth) #(table.insert calls :override)))
@@ -122,10 +124,10 @@
 (assert (= "+3 uncommitted" (pickers.worktree_status {:added 3})))
 (local wt {:list (fn [cwd] [{:path cwd :branch :main}])})
 (tset menu-deps :config.worktrunk wt)
-(local commands
-  (load-feature :worktrunk_command
-    {:config.worktrunk wt :config.worktrees workspaces :config.worktree_picker menu :config.float float}))
+(local command-deps {:config.worktrunk wt :config.worktrees workspaces :config.float float})
+(local commands (load-feature :worktrunk_command command-deps))
 (commands.setup)
+(tset command-deps :config.worktree_picker menu)
 (local select vim.ui.select)
 (local menus [])
 (set vim.ui.select

@@ -1,7 +1,11 @@
 -- Generated from fnl/config/worktrunk_command.fnl by make fennel. Edit the Fennel source.
 local wt = require("config.worktrunk")
 local workspaces = require("config.worktrees")
-local picker = require("config.worktree_picker")
+local pick_worktree
+local function _1_()
+  return require("config.worktree_picker").pick()
+end
+pick_worktree = _1_
 local float = require("config.float")
 local api = vim.api
 local levels = vim.log.levels
@@ -13,13 +17,13 @@ local function create_args(args)
   return vim.list_extend({"switch", "--create"}, args)
 end
 local function remove_args(args, force)
-  local _1_
+  local _2_
   if force then
-    _1_ = {"remove", "--force"}
+    _2_ = {"remove", "--force"}
   else
-    _1_ = {"remove"}
+    _2_ = {"remove"}
   end
-  return vim.list_extend(_1_, args)
+  return vim.list_extend(_2_, args)
 end
 local function candidates(lead, args)
   local names = wt.complete(workspaces.workspace_cwd(), args)
@@ -29,17 +33,17 @@ local function candidates(lead, args)
   elseif vim.tbl_contains(vim.split(vim.o.wildoptions, ",", {plain = true}), "fuzzy") then
     return vim.fn.matchfuzzy(names, query)
   else
-    local function _3_(_241)
+    local function _4_(_241)
       return vim.startswith(_241, query)
     end
-    return vim.tbl_filter(_3_, names)
+    return vim.tbl_filter(_4_, names)
   end
 end
 local function complete(expand)
-  local function _5_(lead, line, cursor)
-    local case_6_, case_7_ = pcall(api.nvim_parse_cmd, line:sub(1, cursor), {})
-    if ((case_6_ == true) and (nil ~= case_7_)) then
-      local command = case_7_
+  local function _6_(lead, line, cursor)
+    local case_7_, case_8_ = pcall(api.nvim_parse_cmd, line:sub(1, cursor), {})
+    if ((case_7_ == true) and (nil ~= case_8_)) then
+      local command = case_8_
       local args = (command.args or {})
       if (lead == "") then
         table.insert(args, "")
@@ -51,16 +55,16 @@ local function complete(expand)
       else
         words = args
       end
-      local function _10_(_241)
+      local function _11_(_241)
         return vim.fn.escape(_241, " \t\\")
       end
-      return vim.tbl_map(_10_, candidates(lead, words))
+      return vim.tbl_map(_11_, candidates(lead, words))
     else
-      local _ = case_6_
+      local _ = case_7_
       return {}
     end
   end
-  return _5_
+  return _6_
 end
 local function subcommand(args)
   local i = 1
@@ -91,56 +95,56 @@ local function managed_switch_3f(args, index)
   return managed
 end
 local function removes_worktrees_3f(args, index)
-  local case_14_ = (index and args[index])
-  if (case_14_ == "merge") then
+  local case_15_ = (index and args[index])
+  if (case_15_ == "merge") then
     return not vim.tbl_contains(args, "--no-remove")
-  elseif (case_14_ == "remove") then
+  elseif (case_15_ == "remove") then
     return true
-  elseif (case_14_ == "step") then
+  elseif (case_15_ == "step") then
     return (args[(index + 1)] == "prune")
   else
-    local _ = case_14_
+    local _ = case_15_
     return false
   end
 end
 local function main_worktree(primary, checkouts)
   local entries = (wt.list(primary) or {})
   local entry
-  local function _16_(_241)
+  local function _17_(_241)
     return (_241.main and (1 == vim.fn.isdirectory(_241.path)))
   end
-  entry = vim.iter(entries):find(_16_)
-  local _18_
+  entry = vim.iter(entries):find(_17_)
+  local _19_
   do
-    local t_17_ = entry
-    if (nil ~= t_17_) then
-      t_17_ = t_17_.path
+    local t_18_ = entry
+    if (nil ~= t_18_) then
+      t_18_ = t_18_.path
     else
     end
-    _18_ = t_17_
+    _19_ = t_18_
   end
-  local or_20_ = _18_
-  if not or_20_ then
-    local t_21_ = checkouts
-    if (nil ~= t_21_) then
-      t_21_ = t_21_[1]
+  local or_21_ = _19_
+  if not or_21_ then
+    local t_22_ = checkouts
+    if (nil ~= t_22_) then
+      t_22_ = t_22_[1]
     else
     end
-    if (nil ~= t_21_) then
-      t_21_ = t_21_.path
+    if (nil ~= t_22_) then
+      t_22_ = t_22_.path
     else
     end
-    or_20_ = t_21_
+    or_21_ = t_22_
   end
-  return or_20_
+  return or_21_
 end
 local function watch(cwd, root)
   local checkouts, primary = wt.checkouts(cwd)
   if (checkouts and primary) then
-    local function _24_(_241)
+    local function _25_(_241)
       return workspaces.canonical(_241.path)
     end
-    return {root = root, primary = primary, paths = vim.tbl_map(_24_, checkouts)}
+    return {root = root, primary = primary, paths = vim.tbl_map(_25_, checkouts)}
   else
     return nil
   end
@@ -263,24 +267,24 @@ local function finish_switch(root, output, buf, code)
       return nil
     end
   else
-    local case_39_, case_40_ = switch_path(code, stdout)
-    local and_41_ = (nil ~= case_39_)
-    if and_41_ then
-      local path = case_39_
-      and_41_ = not visible
+    local case_40_, case_41_ = switch_path(code, stdout)
+    local and_42_ = (nil ~= case_40_)
+    if and_42_ then
+      local path = case_40_
+      and_42_ = not visible
     end
-    if and_41_ then
-      local path = case_39_
+    if and_42_ then
+      local path = case_40_
       return notify(("worktree available at " .. path), levels.INFO)
-    elseif ((nil ~= case_39_) and (case_40_ == nil)) then
-      local path = case_39_
+    elseif ((nil ~= case_40_) and (case_41_ == nil)) then
+      local path = case_40_
       return enter(buf, root, path)
-    elseif ((nil ~= case_39_) and (nil ~= case_40_)) then
-      local path = case_39_
-      local err = case_40_
+    elseif ((nil ~= case_40_) and (nil ~= case_41_)) then
+      local path = case_40_
+      local err = case_41_
       return notify((err .. "\nWorktree available at " .. path), levels.ERROR)
-    elseif ((case_39_ == nil) and (nil ~= case_40_)) then
-      local err = case_40_
+    elseif ((case_40_ == nil) and (nil ~= case_41_)) then
+      local err = case_41_
       if (visible and (code == 0)) then
         return notify(err, levels.ERROR)
       else
@@ -308,13 +312,13 @@ local function launch(cwd, argv, env, file, finish)
   else
     api.nvim_buf_delete(buf, {force = true})
     vim.fn.delete(file)
-    local _47_
+    local _48_
     if ok then
-      _47_ = ""
+      _48_ = ""
     else
-      _47_ = (" (" .. tostring(job) .. ")")
+      _48_ = (" (" .. tostring(job) .. ")")
     end
-    notify(("cannot start wt" .. _47_), levels.ERROR)
+    notify(("cannot start wt" .. _48_), levels.ERROR)
     return false
   end
 end
@@ -323,24 +327,24 @@ local function start_switch(cwd, root, args, index)
   vim.list_extend(managed, wt.switch_args(vim.list_slice(args, (index + 1))))
   local output = vim.fn.tempname()
   local argv = vim.list_extend({"sh", "-c", "output=$1; shift; exec \"$@\" > \"$output\"", "wt", output}, wt.argv(managed))
-  local function _50_(_241, _242)
+  local function _51_(_241, _242)
     return finish_switch(root, output, _241, _242)
   end
-  switch_pending = launch(cwd, argv, nil, output, _50_)
+  switch_pending = launch(cwd, argv, nil, output, _51_)
   return nil
 end
 local function start_terminal(cwd, root, args)
   local before = watch(cwd, root)
   local file = vim.fn.tempname()
   vim.fn.writefile({}, file)
-  local function _51_(_241)
+  local function _52_(_241)
     return reconcile(before, _241, file)
   end
-  return launch(cwd, wt.argv(args), {WORKTRUNK_DIRECTIVE_CD_FILE = file}, file, _51_)
+  return launch(cwd, wt.argv(args), {WORKTRUNK_DIRECTIVE_CD_FILE = file}, file, _52_)
 end
 local function run(args)
   if ((0 == #args) or ((1 == #args) and ("switch" == args[1]))) then
-    return picker.pick()
+    return pick_worktree()
   elseif not wt.available() then
     return vim.notify(wt.missing, levels.ERROR)
   else
@@ -362,22 +366,22 @@ local function run(args)
   end
 end
 local function setup()
-  vim.api.nvim_create_user_command("Worktrees", picker.pick, {desc = "Switch git worktree (swaps workspaces)"})
-  local function _55_(_54_)
-    local fargs = _54_.fargs
+  vim.api.nvim_create_user_command("Worktrees", pick_worktree, {desc = "Switch git worktree (swaps workspaces)"})
+  local function _56_(_55_)
+    local fargs = _55_.fargs
     return run(fargs)
   end
-  vim.api.nvim_create_user_command("Wt", _55_, {nargs = "*", complete = complete(nil), desc = "Run Worktrunk and open the workspace after a switch"})
-  local function _57_(_56_)
-    local fargs = _56_.fargs
+  vim.api.nvim_create_user_command("Wt", _56_, {nargs = "*", complete = complete(nil), desc = "Run Worktrunk and open the workspace after a switch"})
+  local function _58_(_57_)
+    local fargs = _57_.fargs
     return run(create_args(fargs))
   end
-  vim.api.nvim_create_user_command("WtCreate", _57_, {nargs = "+", complete = complete(create_args), desc = "Create a branch and open its worktree workspace"})
-  local function _59_(_58_)
-    local fargs = _58_.fargs
-    local bang = _58_.bang
+  vim.api.nvim_create_user_command("WtCreate", _58_, {nargs = "+", complete = complete(create_args), desc = "Create a branch and open its worktree workspace"})
+  local function _60_(_59_)
+    local fargs = _59_.fargs
+    local bang = _59_.bang
     return run(remove_args(fargs, bang))
   end
-  return vim.api.nvim_create_user_command("WtRemove", _59_, {nargs = "*", bang = true, complete = complete(remove_args), desc = "Remove worktrees, the current one by default (! discards uncommitted changes)"})
+  return vim.api.nvim_create_user_command("WtRemove", _60_, {nargs = "*", bang = true, complete = complete(remove_args), desc = "Remove worktrees, the current one by default (! discards uncommitted changes)"})
 end
 return {setup = setup}

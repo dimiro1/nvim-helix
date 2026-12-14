@@ -110,6 +110,23 @@ local function modified_buffers()
   return tbl_26_
 end
 local workspaces = {buffer_dir = buffer_dir, workspace_root = workspace_root, workspace_cwd = workspace_cwd, current_root = current_root, canonical = canonical, session_file = session_file, save_session = save_session, move_session = move_session, delete_session = delete_session, modified_buffers = modified_buffers, on_first_visit = nil}
+local function setup(opts)
+  local _13_
+  do
+    local t_12_ = opts
+    if (nil ~= t_12_) then
+      t_12_ = t_12_.on_first_visit
+    else
+    end
+    _13_ = t_12_
+  end
+  if _13_ then
+    workspaces.on_first_visit = opts.on_first_visit
+    return nil
+  else
+    return nil
+  end
+end
 local function refuse(message)
   vim.notify(message, vim.log.levels.ERROR)
   return false
@@ -145,6 +162,7 @@ end
 local function evacuate(gone, target)
   return enter(canonical(gone), canonical(target), delete_session, nil)
 end
+workspaces["setup"] = setup
 workspaces["switch"] = switch
 workspaces["evacuate"] = evacuate
 return workspaces
