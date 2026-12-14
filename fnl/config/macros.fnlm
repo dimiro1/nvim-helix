@@ -7,45 +7,46 @@
   "Validate and expand keymaps, paired text objects and motions into mapping rows."
   (local specs (sequence))
   (local seen {})
-  (fn add [modes lhs action desc opts]
+  (fn add [form modes lhs action desc opts]
     "Check each mode for collisions before emitting a row with named options."
-    (assert (and (= :string (type desc)) (desc:find "%S"))
-            (.. "Missing description for " lhs))
+    (assert-compile (and (= :string (type desc)) (desc:find "%S"))
+                    (.. "Missing description for " lhs) form)
     (local mode-list (if (= :string (type modes)) [modes] modes))
-    (assert (> (length mode-list) 0) (.. "Missing mode for " lhs))
+    (assert-compile (> (length mode-list) 0) (.. "Missing mode for " lhs) form)
     (each [_ mode (ipairs mode-list)]
-      (assert (mode:match "^[nxsoictlv]$") (.. "Invalid mode for " lhs))
+      (assert-compile (and (= :string (type mode)) (mode:match "^[nxsoictlv]$"))
+                      (.. "Invalid mode for " lhs) form)
       (local key (.. mode " " lhs))
-      (assert (not (. seen key)) (.. "Duplicate mapping: " key))
+      (assert-compile (not (. seen key)) (.. "Duplicate mapping: " key) form)
       (tset seen key true))
     (local row [modes lhs action desc])
     (when (not= nil opts)
-      (assert (and (table? opts) (not (sequence? opts))) "Expected mapping options in {}")
+      (assert-compile (and (table? opts) (not (sequence? opts))) "Expected mapping options in {}" form)
       (each [key value (pairs opts)]
-        (assert (or (= key :expr) (= key :remap) (= key :replace_keycodes))
-                (.. "Unknown mapping option " (tostring key) " for " lhs))
-        (assert (= :boolean (type value)) (.. "Expected boolean for " key " on " lhs))
+        (assert-compile (or (= key :expr) (= key :remap) (= key :replace_keycodes))
+                        (.. "Unknown mapping option " (tostring key) " for " lhs) form)
+        (assert-compile (= :boolean (type value)) (.. "Expected boolean for " key " on " lhs) form)
         (tset row key value)))
     (table.insert specs row))
 
   (each [_ binding (ipairs bindings)]
-    (assert (<= 4 (length binding) 5) "Expected [modes lhs action desc options?]")
-    (add (unpack binding)))
+    (assert-compile (<= 4 (length binding) 5) "Expected [modes lhs action desc options?]" binding bindings)
+    (add binding (unpack binding)))
 
-  (each [_ [key capture label] (ipairs textobjects)]
+  (each [_ [key capture label &as form] (ipairs textobjects)]
     (fn select [part]
       "Select the inner or outer capture when the mapping runs."
       (lazy-call :nvim-treesitter-textobjects.select :select_textobject
                  (.. "@" capture "." part) :textobjects))
-    (add [:x :o] (.. "i" key) (select :inner) (.. label " (inner)"))
-    (add [:x :o] (.. "a" key) (select :outer) (.. label " (around)")))
+    (add form [:x :o] (.. "i" key) (select :inner) (.. label " (inner)"))
+    (add form [:x :o] (.. "a" key) (select :outer) (.. label " (around)")))
 
-  (each [_ [key query label] (ipairs motions)]
+  (each [_ [key query label &as form] (ipairs motions)]
     (fn move [method]
       "Jump to a matching Tree-sitter capture in the requested direction."
       (lazy-call :nvim-treesitter-textobjects.move method query :textobjects))
-    (add [:n :x :o] (.. "]" key) (move :goto_next_start) (.. "Next " label))
-    (add [:n :x :o] (.. "[" key) (move :goto_previous_start) (.. "Previous " label)))
+    (add form [:n :x :o] (.. "]" key) (move :goto_next_start) (.. "Next " label))
+    (add form [:n :x :o] (.. "[" key) (move :goto_previous_start) (.. "Previous " label)))
   specs)
 
 (fn augroup [name ...]
@@ -53,19 +54,20 @@
   (local group (gensym :group))
   (local block `(let [,group (vim.api.nvim_create_augroup ,name {:clear true})]))
   (each [_ form (ipairs [...])]
-    (assert (and (list? form) (sym? (. form 1) :autocmd)) "Expected (autocmd event opts [args] ...)")
+    (assert-compile (and (list? form) (sym? (. form 1) :autocmd))
+                    "Expected (autocmd event opts [args] ...)" form)
     (local [_ event opts params & body] form)
-    (assert (and (table? opts) (not (sequence? opts))) "Expected autocmd options in {}")
-    (assert (and (= nil opts.group) (= nil opts.callback))
-            "augroup supplies :group and :callback")
-    (assert (not (and opts.buf opts.pattern)) "Choose :buf or :pattern")
+    (assert-compile (and (table? opts) (not (sequence? opts))) "Expected autocmd options in {}" form)
+    (assert-compile (and (= nil opts.group) (= nil opts.callback))
+                    "augroup supplies :group and :callback" form)
+    (assert-compile (not (and opts.buf opts.pattern)) "Choose :buf or :pattern" form)
     (local enabled opts.when)
     (set opts.when nil)
     (set opts.group group)
     (if opts.command
-        (assert (not params) "An Ex command cannot also have a callback")
+        (assert-compile (not params) "An Ex command cannot also have a callback" form)
         (do
-          (assert (and (sequence? params) (> (length body) 0)) "Missing autocmd callback")
+          (assert-compile (and (sequence? params) (> (length body) 0)) "Missing autocmd callback" form)
           ;; Neovim removes a callback that returns a truthy value.
           (table.insert body (sym :nil))
           (set opts.callback `(fn ,params ,(unpack body)))))

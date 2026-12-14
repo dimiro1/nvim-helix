@@ -185,14 +185,15 @@ for changes there.
 
 ## Ideas to evaluate
 
-- [ ] Use [source-aware macro errors](docs/fennel-idioms.md) to pinpoint
-  invalid event and highlight declarations.
 - [ ] Preview generated Lua in a scratch split when editing Fennel.
 - [ ] Try contextual key groups with which-key and existing Neovim commands
   if an everyday workflow would benefit. Avoid introducing a mode framework.
 
 ## Completed
 
+- [x] Use [source-aware macro errors](docs/fennel-idioms.md#point-macro-errors-at-the-offending-declaration)
+  for events, mappings, themes and highlights. [Check locations](fnl/test_macro_errors.fnl)
+  with invalid multiline declarations.
 - [x] **Language configuration** — review all six [server modules](fnl/config/languages/).
   Load [Go editing tools](fnl/config/go.fnl) from the [Go ftplugin](fnl/ftplugin/go.fnl).
   Keep Pyright initialization and the Java class reader with their servers.

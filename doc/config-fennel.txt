@@ -758,6 +758,12 @@ recurring pattern clearer or prevents a mistake that is easy to miss.
 For example, augroup ties each callback to its group, and defkeys catches
 duplicate mappings during the build.
 
+When a build error shows two locations, the first names the macro call.
+The second points to the declaration to edit. For example, a duplicate
+mapping points to the second binding. In a macro, pass the original row
+to assert-compile so Fennel can show that location. See
+fnl/test_macro_errors.fnl for examples.
+
 Look at lazy-call in fnl/config/macros.fnlm. Its backtick quotes a form
 to generate. A comma inserts a macro argument into that form. For example,
 the Space q action (lazy-call :mini.bufremove :delete) expands to the Lua

@@ -74,18 +74,20 @@ flag that controls `--force`. The [Go toggle](../fnl/config/go.fnl) uses
 
 Hietala uses `assert-compile` to validate macro arguments. The
 [Fennel compiler reference](https://github.com/bakpakin/Fennel/blob/main/reference.md)
-explains its third argument, the source form to highlight. Inside the
-loop in [augroup](../fnl/config/macros.fnlm), try this check once the
-input is known to be a list.
+explains its third argument, the source form to highlight. For example,
+[augroup](../fnl/config/macros.fnlm) keeps the original event declaration
+while checking its options.
 
 ```fennel
-(assert-compile (sym? (. form 1) :autocmd) "Expected autocmd" form)
+(assert-compile (not (and opts.buf opts.pattern)) "Choose :buf or :pattern" form)
 ```
 
-In a standalone test, a typo in the second event produced the line and
-column of that event as well as the enclosing macro. Prefer passing a
-list or symbol with source metadata. A plain string can yield an unknown
-location. Test diagnostics with a deliberately broken declaration.
+Fennel reports the enclosing macro first, then the offending declaration
+and its source line. Strings and keywords lose their location, so pass the
+original list, vector or options table. In `defkeys`, `&as form` keeps the
+row that generated a pair of mappings. The [highlight builder](../fnl/config/highlights.fnlm)
+keeps each declaration until it resolves forward links. Run
+`fennel fnl/test_macro_errors.fnl` to check the file, line and column.
 
 ## Keep the Lua boundary easy to inspect
 
