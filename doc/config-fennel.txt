@@ -775,11 +775,19 @@ the child after the last case. Use child.o for options, child.fn for
 Vim functions and child.api for Neovim calls. For tests that need their
 own startup arguments, see fnl/tests/test_startup.fnl.
 
+For asynchronous changes, use {: eq : eventually} in the binding for
+tests/helpers/expect.lua. Trigger the action once, then only read the
+result. For example, after accepting a command in the palette, use
+(eventually child.fn.getcmdline item.name). It compares the result every
+20 ms for up to five seconds. A third argument sets the timeout in ms.
+On timeout you see the last value and the expected value. Errors from
+the reader fail the test immediately.
+
 Use child.lua_func when several steps must run together inside the child.
 MiniTest sends the compiled function without its surrounding locals. Pass
 values as arguments and require modules inside the function. For example,
-the terminal test uses (child.lua_func echoed? term) to wait for output
-in a specific buffer. Return plain data such as a count or buffer number.
+the terminal test uses (eventually #(child.lua_func echoed? term) true 2000)
+to wait for output in a specific buffer. Return plain data from the child.
 Finish the suite with T so MiniTest can collect its cases.
 
 For a mix of direct and editor tests, see fnl/tests/test_commands.fnl.

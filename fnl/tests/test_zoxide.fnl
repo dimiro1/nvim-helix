@@ -1,7 +1,7 @@
 ;; Check directory tracking, ranked jumps and startup in Neovide.
 (local (T child) (dofile "tests/helpers/editor.lua"))
 (local test (require :mini.test))
-(local eq test.expect.equality)
+(local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
 
 (fn database []
   "Give this child an empty private Zoxide database and return its real path."
@@ -73,13 +73,11 @@
     (add (.. parent "beta-important"))
     (child.type_keys "<Space>z")
     (fn visible? []
-      "Wait for both names to fit in the fuzzy picker."
-      (vim.wait 5000
-        (fn []
-          (local screen (table.concat (vim.api.nvim_buf_get_lines 0 0 -1 false) "\n"))
-          (and (= vim.bo.filetype :fzf) (screen:find "alpha-important" 1 true)
-               (not= nil (screen:find "beta-important" 1 true)))) 20))
-    (eq (child.lua_func visible?) true)
+      "Check whether both names fit in the fuzzy picker."
+      (local screen (table.concat (vim.api.nvim_buf_get_lines 0 0 -1 false) "\n"))
+      (and (= vim.bo.filetype :fzf) (screen:find "alpha-important" 1 true)
+           (not= nil (screen:find "beta-important" 1 true))))
+    (eventually #(child.lua_func visible?) true)
     (child.type_keys "<C-c>")))
 
 (tset T "Space z launches the picker and cancelling leaves the directory alone"

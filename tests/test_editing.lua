@@ -1,6 +1,8 @@
 -- Generated from fnl/tests/test_editing.fnl by make fennel. Edit the Fennel source.
 local T, child = dofile("tests/helpers/editor.lua")
-local eq = require("mini.test").expect.equality
+local _local_1_ = dofile("tests/helpers/expect.lua")
+local eq = _local_1_.eq
+local eventually = _local_1_.eventually
 local function set_lines(text, col)
   child.api.nvim_buf_set_lines(0, 0, -1, false, text)
   return child.api.nvim_win_set_cursor(0, {1, (col or 0)})
@@ -8,7 +10,7 @@ end
 local function lines()
   return child.api.nvim_buf_get_lines(0, 0, -1, false)
 end
-local function _1_()
+local function _2_()
   local original = "call(alpha, nested(beta, gamma), \"a,b\")"
   set_lines({original}, 6)
   child.type_keys("gS")
@@ -16,8 +18,8 @@ local function _1_()
   child.type_keys("gS")
   return eq(lines(), {original})
 end
-T["gS splits and rejoins arguments while respecting nested commas"] = _1_
-local function _2_()
+T["gS splits and rejoins arguments while respecting nested commas"] = _2_
+local function _3_()
   local removed = child.api.nvim_get_current_buf()
   child.cmd("vsplit")
   local windows = child.api.nvim_list_wins()
@@ -26,20 +28,20 @@ local function _2_()
   eq(child.fn.buflisted(removed), 0)
   return eq((child.api.nvim_get_current_buf() ~= removed), true)
 end
-T["Space q removes a buffer and keeps its windows"] = _2_
-local function _3_()
+T["Space q removes a buffer and keeps its windows"] = _3_
+local function _4_()
   set_lines({"a = 1", "long_name = 2"})
   child.type_keys("Vj<Space>oa=<CR>")
   return eq(lines(), {"a         = 1", "long_name = 2"})
 end
-T["alignment previews assignments on a visual selection"] = _3_
-local function _4_()
+T["alignment previews assignments on a visual selection"] = _4_
+local function _5_()
   local original = {"a = 1", "long_name = 2"}
   set_lines(original)
   child.type_keys("Vj<Space>oa=<Esc>")
   return eq(lines(), original)
 end
-T["alignment can be canceled without changing the selection text"] = _4_
+T["alignment can be canceled without changing the selection text"] = _5_
 local function move_and_undo(keys)
   local original = {"alpha", "beta", "gamma"}
   set_lines(original)
@@ -49,19 +51,19 @@ local function move_and_undo(keys)
   child.type_keys("<Esc>u")
   return eq(lines(), original)
 end
-local function _5_()
+local function _6_()
   return move_and_undo("V<M-j><M-j>")
 end
-T["Alt movement preserves the selection and groups moves for undo"] = _5_
-local function _6_()
+T["Alt movement preserves the selection and groups moves for undo"] = _6_
+local function _7_()
   set_lines({"alpha", "beta", "gamma"})
   child.type_keys("<Space>omj")
   eq(lines(), {"beta", "alpha", "gamma"})
   child.type_keys("<Space>omk")
   return eq(lines(), {"alpha", "beta", "gamma"})
 end
-T["Space o m moves lines without Alt keys"] = _6_
-local function _7_()
+T["Space o m moves lines without Alt keys"] = _7_
+local function _8_()
   set_lines({"abcde"}, 1)
   child.type_keys("vl<Space>oml")
   eq(lines(), {"adbce"})
@@ -69,86 +71,91 @@ local function _7_()
   child.type_keys("<Space>omh")
   return eq(lines(), {"abcde"})
 end
-T["Space o m moves a selection horizontally and keeps it selected"] = _7_
-local function _8_()
+T["Space o m moves a selection horizontally and keeps it selected"] = _8_
+local function _9_()
   return move_and_undo("V<Space>omj<Space>omj")
 end
-T["Space o m groups consecutive selection moves into one undo step"] = _8_
-local function _9_()
+T["Space o m groups consecutive selection moves into one undo step"] = _9_
+local function _10_()
   set_lines({"one two"})
   child.type_keys("<Space>oxiw", "w", "<Space>oxiw")
   return eq(lines(), {"two one"})
 end
-T["exchange swaps two text objects"] = _9_
-local function _10_()
+T["exchange swaps two text objects"] = _10_
+local function _11_()
   set_lines({"one two"})
   child.type_keys("<Space>odiw")
   eq(lines(), {"oneone two"})
   child.type_keys(".")
   return eq(lines(), {"oneoneoneone two"})
 end
-T["duplication composes with text objects and dot-repeat"] = _10_
-local function _11_()
+T["duplication composes with text objects and dot-repeat"] = _11_
+local function _12_()
   set_lines({"one", "two"})
   child.type_keys("<Space>odd")
   return eq(lines(), {"one", "one", "two"})
 end
-T["the doubled duplicate operator acts on a line"] = _11_
-local function _12_()
+T["the doubled duplicate operator acts on a line"] = _12_
+local function _13_()
   set_lines({"old name"})
   child.fn.setreg("a", "new")
   child.type_keys("\"a<Space>oriw")
   return eq(lines(), {"new name"})
 end
-T["replace uses the selected register"] = _12_
-local function _13_()
+T["replace uses the selected register"] = _13_
+local function _14_()
   set_lines({"(charlie, alpha, bravo)"}, 3)
   child.type_keys("<Space>osi(")
   return eq(lines(), {"(alpha, bravo, charlie)"})
 end
-T["sort handles comma-separated items inside a text object"] = _13_
-local function _14_()
+T["sort handles comma-separated items inside a text object"] = _14_
+local function _15_()
   set_lines({"6 * 7"})
   child.type_keys("v$<Space>o=")
   return eq(lines(), {"42"})
 end
-T["evaluate replaces a selected Lua expression with its result"] = _14_
-local function _15_()
+T["evaluate replaces a selected Lua expression with its result"] = _15_
+local function _16_()
   for _, lhs in ipairs({"ga", "gm", "gs", "gX"}) do
     eq(child.fn.maparg(lhs, "n"), "", lhs)
   end
   local desc
-  local function _16_()
+  local function _17_()
     return vim.fn.maparg("gx", "n", false, true).desc
   end
-  desc = child.lua_func(_16_)
+  desc = child.lua_func(_17_)
   return eq((nil ~= desc:find("Opens filepath or URI", 1, true)), true)
 end
-T["new text operations preserve native ga, gm, gs and gx"] = _15_
-local function _17_()
+T["new text operations preserve native ga, gm, gs and gx"] = _16_
+local function _18_()
   set_lines({"TODO TODOING MYTODO FIXME HACK NOTE #87c3ff"})
+  local function _19_()
+    return require("mini.hipatterns").update()
+  end
+  child.lua_func(_19_)
   local function highlighters()
     local patterns = require("mini.hipatterns")
-    patterns.update()
-    local function _18_()
-      return (#patterns.get_matches() == 5)
-    end
-    vim.wait(1000, _18_)
-    local tbl_26_ = {}
-    local i_27_ = 0
-    for _, hit in ipairs(patterns.get_matches()) do
-      local val_28_ = hit.highlighter
-      if (nil ~= val_28_) then
-        i_27_ = (i_27_ + 1)
-        tbl_26_[i_27_] = val_28_
-      else
+    local names
+    do
+      local tbl_26_ = {}
+      local i_27_ = 0
+      for _, hit in ipairs(patterns.get_matches()) do
+        local val_28_ = hit.highlighter
+        if (nil ~= val_28_) then
+          i_27_ = (i_27_ + 1)
+          tbl_26_[i_27_] = val_28_
+        else
+        end
       end
+      names = tbl_26_
     end
-    return tbl_26_
+    table.sort(names)
+    return names
   end
-  local matches = child.lua_func(highlighters)
-  table.sort(matches)
-  return eq(matches, {"fixme", "hack", "hex_color", "note", "todo"})
+  local function _21_()
+    return child.lua_func(highlighters)
+  end
+  return eventually(_21_, {"fixme", "hack", "hex_color", "note", "todo"}, 1000)
 end
-T["pattern highlighting matches whole markers and previews hex colors"] = _17_
+T["pattern highlighting matches whole markers and previews hex colors"] = _18_
 return T

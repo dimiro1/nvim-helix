@@ -1,6 +1,6 @@
 ;; Check floating terminal reuse and how terminal buffers handle keys.
 (local (T child) (dofile "tests/helpers/editor.lua"))
-(local eq (. (require :mini.test) :expect :equality))
+(local {: eq : neq : eventually} (dofile "tests/helpers/expect.lua"))
 
 (fn toggle []
   "Toggle the child editor's terminal and return its buffer and window handles."
@@ -35,14 +35,12 @@
     (child.cmd "stopinsert")
     (child.api.nvim_feedkeys (vim.keycode "<C-o>") "x" false)
     (fn echoed? [buf]
-      "Wait for the tty to echo the Ctrl-o byte sent to cat."
-      (vim.wait 2000
-        (fn []
-          (local lines (vim.api.nvim_buf_get_lines buf 0 -1 false))
-          (not= nil (string.find (table.concat lines "\n") "^O" 1 true)))))
-    (eq (child.lua_func echoed? term) true)
+      "Check whether the tty echoed the Ctrl-o byte sent to cat."
+      (local lines (vim.api.nvim_buf_get_lines buf 0 -1 false))
+      (not= nil (string.find (table.concat lines "\n") "^O" 1 true)))
+    (eventually #(child.lua_func echoed? term) true 2000)
     (eq (child.api.nvim_get_current_buf) term)
-    (eq (not= term file) true)
+    (neq term file)
     (eq (. (child.api.nvim_get_mode) :mode) :t)))
 
 (fn mapped? []

@@ -1,18 +1,38 @@
 -- Generated from fnl/tests/test_pickers.fnl by make fennel. Edit the Fennel source.
 local T, child = dofile("tests/helpers/editor.lua")
-local eq = require("mini.test").expect.equality
-local function picker_ready_3f(header, result)
-  local function _1_()
+local _local_1_ = dofile("tests/helpers/expect.lua")
+local eq = _local_1_.eq
+local eventually = _local_1_.eventually
+local function expect_picker(header, result)
+  local function visible(mode, item)
     if ((vim.bo.filetype == "fzf") and (vim.fn.mode() == "t")) then
       local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-      return (screen:find(header, 1, true) and (nil ~= screen:find(result, 1, true)))
+      local tbl_26_ = {}
+      local i_27_ = 0
+      for _, label in ipairs({mode, item}) do
+        local val_28_
+        if screen:find(label, 1, true) then
+          val_28_ = label
+        else
+          val_28_ = nil
+        end
+        if (nil ~= val_28_) then
+          i_27_ = (i_27_ + 1)
+          tbl_26_[i_27_] = val_28_
+        else
+        end
+      end
+      return tbl_26_
     else
       return nil
     end
   end
-  return vim.wait(5000, _1_, 20)
+  local function _5_()
+    return child.lua_func(visible, header, result)
+  end
+  return eventually(_5_, {header, result})
 end
-local function _3_()
+local function _6_()
   child.o.columns = 140
   child.o.lines = 35
   local root = (child.fn.tempname() .. "/test project")
@@ -22,21 +42,21 @@ local function _3_()
   child.fn.writefile({"first line", "function example()"}, (root .. "/lib/example.txt"))
   child.cmd(("edit " .. child.fn.fnameescape((root .. "/TODO.md"))))
   child.type_keys("<Space>/")
-  eq(child.lua_func(picker_ready_3f, "Fuzzy Search", "0/0"), true)
+  expect_picker("Fuzzy Search", "0/0")
   vim.wait(300)
   child.type_keys("func")
-  eq(child.lua_func(picker_ready_3f, "Fuzzy Search", "example.txt"), true)
+  expect_picker("Fuzzy Search", "example.txt")
   child.type_keys("<C-g>")
-  eq(child.lua_func(picker_ready_3f, "Regex Search", "example.txt"), true)
+  expect_picker("Regex Search", "example.txt")
   child.type_keys("<C-g>")
-  eq(child.lua_func(picker_ready_3f, "Fuzzy Search", "example.txt"), true)
+  expect_picker("Fuzzy Search", "example.txt")
   child.type_keys("<CR>")
-  local function _4_()
-    return ((child.fn.expand("%:t") == "example.txt") and (child.fn.line(".") == 2))
+  local function _7_()
+    return {child.fn.expand("%:t"), child.fn.line(".")}
   end
-  return eq(vim.wait(5000, _4_, 20), true)
+  return eventually(_7_, {"example.txt", 2})
 end
-T["Space / accepts input after an empty search and Ctrl-g switches modes"] = _3_
+T["Space / accepts input after an empty search and Ctrl-g switches modes"] = _6_
 local function preview_paths(dir, file)
   local preview, close = require("config.pickers").path_preview()
   local buf = preview(file).buf
@@ -49,16 +69,16 @@ local function preview_paths(dir, file)
   close()
   return {lines = lines, filetype = filetype, entries = entries, closed = not vim.api.nvim_buf_is_valid(buf)}
 end
-local function _5_()
+local function _8_()
   local dir = child.fn.tempname()
   local file = (dir .. "/entry.lua")
   child.fn.mkdir(dir, "p")
   child.fn.writefile({"return true"}, file)
   return eq(child.lua_func(preview_paths, dir, file), {lines = {"return true"}, filetype = "lua", entries = {"entry.lua"}, closed = true})
 end
-T["path_preview reuses its scratch buffer and disposes of it on close"] = _5_
-local function _6_()
-  local function _7_()
+T["path_preview reuses its scratch buffer and disposes of it on close"] = _8_
+local function _9_()
+  local function _10_()
     local file = vim.fn.tempname()
     local preview, close = require("config.pickers").path_preview()
     vim.fn.writefile({"a\nb"}, file, "b")
@@ -72,18 +92,18 @@ local function _6_()
     close()
     return assert(not vim.api.nvim_buf_is_valid(second))
   end
-  return child.lua_func(_7_)
+  return child.lua_func(_10_)
 end
-T["path_preview skips binary files and recovers after the scratch buffer is wiped"] = _6_
+T["path_preview skips binary files and recovers after the scratch buffer is wiped"] = _9_
 local function picker_roots()
   local pickers = require("config.pickers")
   local project = require("config.project")
   local fzf = require("fzf-lua")
   local root = "/first"
-  local function _8_()
+  local function _11_()
     return root
   end
-  project.root = _8_
+  project.root = _11_
   local function record(opts)
     return {opts.cwd, (opts.hidden or false)}
   end
@@ -97,13 +117,13 @@ local function picker_roots()
   root = "/second"
   return {first, open("files"), open("global_search"), open("changed_files"), open("files_cwd")}
 end
-local function _9_()
-  local function _10_()
+local function _12_()
+  local function _13_()
     return vim.uv.cwd()
   end
-  return eq(child.lua_func(picker_roots), {{"/first", true}, {"/second", true}, {"/second", false}, {"/second", false}, {child.lua_func(_10_), true}})
+  return eq(child.lua_func(picker_roots), {{"/first", true}, {"/second", true}, {"/second", false}, {"/second", false}, {child.lua_func(_13_), true}})
 end
-T["project pickers resolve roots on each call and files_cwd follows the editor"] = _9_
+T["project pickers resolve roots on each call and files_cwd follows the editor"] = _12_
 local providers = {files = "files", files_cwd = "files", buffers = "buffers", jumps = "jumps", changed_files = "git_status", global_search = "live_grep", document_symbols = "lsp_document_symbols", workspace_symbols = "lsp_live_workspace_symbols", diagnostics_buffer = "diagnostics_document", diagnostics_workspace = "diagnostics_workspace", definitions = "lsp_definitions", type_definitions = "lsp_typedefs", implementations = "lsp_implementations", references = "lsp_references"}
 local function missing(module, names)
   local exports = require(module)
@@ -129,22 +149,22 @@ local function missing(module, names)
   table.sort(absent)
   return absent
 end
-local function _13_()
+local function _16_()
   local names = vim.list_extend(vim.tbl_keys(providers), {"command_palette", "resume"})
   return eq(child.lua_func(missing, "config.pickers", names), {})
 end
-T["the core picker set is wired"] = _13_
-local function _14_()
+T["the core picker set is wired"] = _16_
+local function _17_()
   local names = {"directories", "explorer_buffer_dir", "zoxide", "worktrees"}
   return eq(child.lua_func(missing, "config.pickers", names), {})
 end
-T["the module-backed pickers are re-exported through the registry"] = _14_
-local function _15_()
+T["the module-backed pickers are re-exported through the registry"] = _17_
+local function _18_()
   local prompts
-  local function _16_()
+  local function _19_()
     return require("config.pickers").PROMPTS
   end
-  prompts = child.lua_func(_16_)
+  prompts = child.lua_func(_19_)
   local names = vim.list_extend(vim.tbl_keys(providers), {"command_palette", "zoxide", "worktrees"})
   for _, name in ipairs(names) do
     eq(type(prompts[name]), "string", name)
@@ -154,15 +174,15 @@ local function _15_()
   end
   return nil
 end
-T["PROMPTS labels every name-driven picker with a uniform Name> standard"] = _15_
+T["PROMPTS labels every name-driven picker with a uniform Name> standard"] = _18_
 local function picker_calls(expected)
   local pickers = require("config.pickers")
   local fzf = require("fzf-lua")
   for _, method in pairs(expected) do
-    local function _17_(opts)
+    local function _20_(opts)
       return {method, opts.prompt}
     end
-    fzf[method] = _17_
+    fzf[method] = _20_
   end
   local tbl_21_ = {}
   for name in pairs(expected) do
@@ -174,22 +194,22 @@ local function picker_calls(expected)
   end
   return tbl_21_
 end
-local function _19_()
+local function _22_()
   local prompts
-  local function _20_()
+  local function _23_()
     return require("config.pickers").PROMPTS
   end
-  prompts = child.lua_func(_20_)
+  prompts = child.lua_func(_23_)
   local calls = child.lua_func(picker_calls, providers)
   for name, method in pairs(providers) do
     eq(calls[name], {method, prompts[name]}, name)
   end
   return nil
 end
-T["each core picker emits its standard prompt"] = _19_
-local function _21_()
+T["each core picker emits its standard prompt"] = _22_
+local function _24_()
   local names = vim.list_extend(vim.tbl_values(providers), {"resume"})
   return eq(child.lua_func(missing, "fzf-lua", names), {})
 end
-T["fzf-lua provides every picker the wiring calls"] = _21_
+T["fzf-lua provides every picker the wiring calls"] = _24_
 return T

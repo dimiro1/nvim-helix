@@ -1,6 +1,6 @@
 ;; Check directory navigation, ignored files and preview cleanup.
 (local (T child) (dofile "tests/helpers/editor.lua"))
-(local eq (. (require :mini.test) :expect :equality))
+(local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
 (local explorer (require :config.explorer))
 
 (fn tree [dirs files ignore]
@@ -158,8 +158,7 @@
               (set vim.g.disposed (not (vim.api.nvim_buf_is_valid buf)))
               (set vim.g.choices choices))))))
     (child.type_keys "<Space>e")
-    (eq (vim.wait 5000 #(= :table (type child.g.choices)) 10) true)
-    (eq child.g.choices [[:directories :nested] [:explorer "note #2 | draft.txt"]])
+    (eventually (fn [] child.g.choices) [[:directories :nested] [:explorer "note #2 | draft.txt"]])
     (eq child.g.preview ["directory fixture"])
     (eq child.g.disposed true)
     (eq (current-path) file)))
@@ -190,12 +189,12 @@
         (fzf.deregister_ui_select)
         (fzf.register_ui_select {:preview_type :native})
         ((. (require :config.explorer) :explorer) path)) dir)
-    (eq (vim.wait 5000 #(= child.bo.filetype :fzf) 20) true)
+    (eventually (fn [] child.bo.filetype) :fzf)
     (child.type_keys "target")
     (local buf (child.lua_func preview-buffer "preview fixture first"))
     (child.type_keys "<Down>")
     (eq (child.lua_func preview-buffer "preview fixture second") buf)
     (child.type_keys "<C-c>")
-    (eq (vim.wait 5000 #(not (child.api.nvim_buf_is_valid buf)) 20) true)))
+    (eventually #(child.api.nvim_buf_is_valid buf) false)))
 
 T

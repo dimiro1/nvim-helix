@@ -1,15 +1,16 @@
 ;; Check picker routing, preview lifetime and live fzf-lua searches.
 (local (T child) (dofile "tests/helpers/editor.lua"))
-(local eq (. (require :mini.test) :expect :equality))
+(local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
 
-(fn picker-ready? [header result]
-  "Wait for the requested search mode and result in the child's active fzf terminal."
-  (vim.wait 5000
-    (fn []
-      (when (and (= vim.bo.filetype :fzf) (= (vim.fn.mode) :t))
-        (local screen (table.concat (vim.api.nvim_buf_get_lines 0 0 -1 false) "\n"))
-        (and (screen:find header 1 true) (not= nil (screen:find result 1 true)))))
-    20))
+(fn expect-picker [header result]
+  "Wait for the requested mode and result in the active fzf terminal."
+  (fn visible [mode item]
+    "Return the labels visible in the child's terminal for the failure report."
+    (when (and (= vim.bo.filetype :fzf) (= (vim.fn.mode) :t))
+      (local screen (table.concat (vim.api.nvim_buf_get_lines 0 0 -1 false) "\n"))
+      (icollect [_ label (ipairs [mode item])]
+        (when (screen:find label 1 true) label))))
+  (eventually #(child.lua_func visible header result) [header result]))
 
 (tset T "Space / accepts input after an empty search and Ctrl-g switches modes"
   (fn []
@@ -22,18 +23,17 @@
     (child.fn.writefile ["first line" "function example()"] (.. root "/lib/example.txt"))
     (child.cmd (.. "edit " (child.fn.fnameescape (.. root "/TODO.md"))))
     (child.type_keys "<Space>/")
-    (eq (child.lua_func picker-ready? "Fuzzy Search" "0/0") true)
+    (expect-picker "Fuzzy Search" "0/0")
     ;; Typing immediately can skip the empty-result preview callback that used to hang.
     (vim.wait 300)
     (child.type_keys "func")
-    (eq (child.lua_func picker-ready? "Fuzzy Search" "example.txt") true)
+    (expect-picker "Fuzzy Search" "example.txt")
     (child.type_keys "<C-g>")
-    (eq (child.lua_func picker-ready? "Regex Search" "example.txt") true)
+    (expect-picker "Regex Search" "example.txt")
     (child.type_keys "<C-g>")
-    (eq (child.lua_func picker-ready? "Fuzzy Search" "example.txt") true)
+    (expect-picker "Fuzzy Search" "example.txt")
     (child.type_keys "<CR>")
-    (eq (vim.wait 5000 #(and (= (child.fn.expand "%:t") "example.txt")
-                             (= (child.fn.line ".") 2)) 20) true)))
+    (eventually (fn [] [(child.fn.expand "%:t") (child.fn.line ".")]) ["example.txt" 2])))
 
 (fn preview-paths [dir file]
   "Preview a file, its parent and a missing path using one scratch buffer."

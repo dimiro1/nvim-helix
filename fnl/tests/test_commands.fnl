@@ -2,7 +2,7 @@
 (local test (require :mini.test))
 (local commands (require :config.commands))
 (local T (test.new_set))
-(local eq test.expect.equality)
+(local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
 
 (tset T "extract_help takes the prose after an anchor-only line"
   (fn []
@@ -105,15 +105,12 @@
     (eq (child.fn.getcmdline) "")))
 
 (fn visible-preview? [text]
-  "Wait for the registered picker to display the command description in a help window."
-  (vim.wait 5000
-    (fn []
-      (: (vim.iter (vim.api.nvim_tabpage_list_wins 0)) :any
-         (fn [win]
-           (local buf (vim.api.nvim_win_get_buf win))
-           (and (= (. vim.bo buf :filetype) :help)
-                (= (. (vim.api.nvim_buf_get_lines buf 0 1 false) 1) text)))))
-    20))
+  "Check whether a help window shows the command description."
+  (: (vim.iter (vim.api.nvim_tabpage_list_wins 0)) :any
+     (fn [win]
+       (local buf (vim.api.nvim_win_get_buf win))
+       (and (= (. vim.bo buf :filetype) :help)
+            (= (. (vim.api.nvim_buf_get_lines buf 0 1 false) 1) text)))))
 
 (tset live "Space ? displays a command preview and accepts the choice"
   (fn []
@@ -122,9 +119,9 @@
     (local item {:name :TestPalettePreview :definition "Preview integration fixture"})
     (child.lua_func (fn [entry] (tset (require :config.commands) :list (fn [] [entry]))) item)
     (child.type_keys "<Space>?")
-    (eq (child.lua_func visible-preview? item.definition) true)
+    (eventually #(child.lua_func visible-preview? item.definition) true)
     (child.type_keys "<CR>")
-    (eq (vim.wait 5000 #(= (child.fn.getcmdline) item.name) 20) true)
+    (eventually child.fn.getcmdline item.name)
     (eq (child.fn.mode) :c)))
 
 (fn docs [name definition]

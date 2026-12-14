@@ -1,4 +1,4 @@
-;; Show the actual text when a literal or Lua pattern is missing.
+;; Compare text and changing editor state with MiniTest's failure reports.
 (local test (require :mini.test))
 
 (fn context [actual expected]
@@ -15,4 +15,17 @@
     (fn [text pattern] (and (= (type text) :string) (text:find pattern)))
     context))
 
-{:eq test.expect.equality :neq test.expect.no_equality : contains : matches}
+(fn eventually [read expected timeout-ms]
+  "Poll a read-only function until its value matches, showing the last value on timeout."
+  (local timeout (or timeout-ms 5000))
+  (var actual nil)
+  (fn ready? []
+    "Keep the last observation so a failure never needs an extra read."
+    (set actual (read))
+    (vim.deep_equal actual expected))
+  (local (ok reason) (vim.wait timeout ready? 20))
+  (when (= reason -2) (error "Interrupted while waiting for the expected value"))
+  (or ok (test.expect.equality actual expected
+           {:fail_reason (.. "Expected value within " timeout " ms")})))
+
+{:eq test.expect.equality :neq test.expect.no_equality : contains : matches : eventually}

@@ -1,6 +1,6 @@
 ;; Exercise editing shortcuts on real text and preserve native motions.
 (local (T child) (dofile "tests/helpers/editor.lua"))
-(local eq (. (require :mini.test) :expect :equality))
+(local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
 
 (fn set-lines [text col]
   "Replace the child buffer and start on the first line at a zero-based column."
@@ -125,14 +125,13 @@
 (tset T "pattern highlighting matches whole markers and previews hex colors"
   (fn []
     (set-lines ["TODO TODOING MYTODO FIXME HACK NOTE #87c3ff"])
+    (child.lua_func #((. (require :mini.hipatterns) :update)))
     (fn highlighters []
-      "Wait for the five expected highlights and return their names."
+      "Read the current highlight names in a stable order."
       (local patterns (require :mini.hipatterns))
-      (patterns.update)
-      (vim.wait 1000 #(= (length (patterns.get_matches)) 5))
-      (icollect [_ hit (ipairs (patterns.get_matches))] hit.highlighter))
-    (local matches (child.lua_func highlighters))
-    (table.sort matches)
-    (eq matches [:fixme :hack :hex_color :note :todo])))
+      (local names (icollect [_ hit (ipairs (patterns.get_matches))] hit.highlighter))
+      (table.sort names)
+      names)
+    (eventually #(child.lua_func highlighters) [:fixme :hack :hex_color :note :todo] 1000)))
 
 T
