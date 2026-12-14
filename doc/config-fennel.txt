@@ -600,6 +600,17 @@ Worktrunk uses the same Git registry as the workspace commands. To change
 which checkouts count as live, edit git.checkouts. For completion behavior
 and timeouts, edit fnl/config/worktrunk.fnl.
 
+To change the rows shown by Space W, edit fnl/config/worktree_picker.fnl.
+From the config directory, try a sample in clean Neovim. >
+    (vim.opt.runtimepath:prepend ".")
+    (local menu (require :config.worktree_picker))
+    (local rows [{:branch :main :path "/repos/app" :added 3}
+                 {:branch :topic :path "/repos/topic" :ahead 2 :base :main}])
+    (vim.print (menu.labels rows "/repos/app"))
+<
+The optional second argument is the resolved path of the current checkout.
+Omit it to hide the marker. Only (menu.pick) needs Worktrunk and sessions.
+
 ==============================================================================
 Change a theme                                             *config-fnl-colors*
 

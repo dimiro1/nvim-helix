@@ -1,6 +1,4 @@
 -- Generated from fnl/config/worktree_picker.fnl by make fennel. Edit the Fennel source.
-local workspaces = require("config.worktrees")
-local prompts = require("config.picker_ui").PROMPTS
 local function worktree_status(_1_)
   local added = _1_.added
   local deleted = _1_.deleted
@@ -34,16 +32,24 @@ local function worktree_status(_1_)
   end
   return table.concat(parts, " \194\183 ")
 end
+local function current_3f(path, root)
+  if root then
+    local normalized = vim.fs.normalize(path)
+    return (root == (vim.uv.fs_realpath(normalized) or normalized))
+  else
+    return nil
+  end
+end
 local function worktree_labels(entries, current)
   local widths = {0, 0}
   local rows
   do
     local tbl_26_ = {}
     local i_27_ = 0
-    for _, _6_ in ipairs(entries) do
-      local branch = _6_.branch
-      local head = _6_.head
-      local path = _6_.path
+    for _, _7_ in ipairs(entries) do
+      local branch = _7_.branch
+      local head = _7_.head
+      local path = _7_.path
       local val_28_
       do
         local row = {(branch or head or "detached"), vim.fn.fnamemodify(path, ":~")}
@@ -70,7 +76,7 @@ local function worktree_labels(entries, current)
       for col, cell in ipairs(row) do
         row[col] = (cell .. string.rep(" ", (widths[col] - vim.fn.strdisplaywidth(cell))))
       end
-      if (current and (workspaces.canonical(entry.path) == current)) then
+      if current_3f(entry.path, current) then
         table.insert(row, "(current)")
       else
       end
@@ -89,18 +95,20 @@ local function worktree_labels(entries, current)
   return tbl_26_
 end
 local function pick()
+  local workspaces = require("config.worktrees")
   local wt = require("config.worktrunk")
   local listed, err = wt.list(workspaces.workspace_cwd())
   local entries
-  local function _11_(_241)
+  local function _12_(_241)
     return not _241.bare
   end
-  entries = vim.tbl_filter(_11_, (listed or {}))
+  entries = vim.tbl_filter(_12_, (listed or {}))
   if not listed then
     return vim.notify((err or "cannot list worktrees"), vim.log.levels.ERROR)
   elseif (0 == #entries) then
     return vim.notify("no git worktrees here", vim.log.levels.WARN)
   else
+    local ui = require("config.picker_ui")
     local current = workspaces.canonical(workspaces.current_root())
     local labels = worktree_labels(entries, current)
     local items
@@ -117,17 +125,17 @@ local function pick()
       end
       items = tbl_26_
     end
-    local function _13_(_241)
+    local function _14_(_241)
       return _241.label
     end
-    local function _14_(item)
+    local function _15_(item)
       if item then
         return workspaces.switch(item.path)
       else
         return nil
       end
     end
-    return vim.ui.select(items, {kind = "worktree", prompt = prompts.worktrees, format_item = _13_}, _14_)
+    return vim.ui.select(items, {kind = "worktree", prompt = ui.PROMPTS.worktrees, format_item = _14_}, _15_)
   end
 end
 return {status = worktree_status, labels = worktree_labels, pick = pick}

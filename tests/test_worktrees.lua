@@ -879,8 +879,8 @@ T['in a live instance']['leaving a removed worktree unloads its open directory b
   ]]), { false, false })
 end
 
-T['in a live instance']['the picker reads its prompt from the shared standard'] = function()
-  local got = child.lua_get([[(function()
+T['in a live instance']['Space W shows the shared prompt and marks the active checkout'] = function()
+  child.lua([[
     local base = vim.fn.tempname()
     local repo = base .. '/main'
     vim.fn.mkdir(repo, 'p')
@@ -895,16 +895,17 @@ T['in a live instance']['the picker reads its prompt from the shared standard'] 
     git('commit', '-q', '-m', 'init')
     vim.cmd.cd(repo)
 
-    local last
-    vim.ui.select = function(_, opts, on_choice)
-      last = opts
+    vim.ui.select = function(items, opts, on_choice)
+      _G.worktree_menu = { prompt = opts.prompt, label = opts.format_item(items[1]) }
       on_choice(nil)
     end
-    require('config.pickers').worktrees()
-    assert(vim.fn.getcwd() == vim.uv.fs_realpath(repo))
-    return last and last.prompt
-  end)()]])
-  eq(got, child.lua_get([[require('config.pickers').PROMPTS.worktrees]]))
+  ]])
+  local cwd = child.fn.getcwd()
+  child.type_keys('<Space>W')
+  local menu = child.lua_get('_G.worktree_menu')
+  eq(menu.prompt, child.lua_get([[require('config.pickers').PROMPTS.worktrees]]))
+  eq(vim.endswith(menu.label, '(current)'), true)
+  eq(child.fn.getcwd(), cwd)
 end
 
 T['in a live instance']['startup opens the file picker only on a first workspace visit'] = function()

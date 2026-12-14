@@ -70,9 +70,12 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Keep [command discovery and help](fnl/config/commands.fnl)
       usable without picker UI. Respect buffer-local overrides and
       [check the preview through Space ?](tests/test_commands.lua).
-    - [ ] Review [worktree labels and status](fnl/config/worktree_picker.fnl).
-      Check which formatting functions can run without sessions, Worktrunk
-      or picker UI. Preserve how the menu identifies the current checkout.
+    - [x] Format [worktree labels and status](fnl/config/worktree_picker.fnl)
+      with Neovim alone. Check the current marker through symlinks and
+      [exercise Space W](tests/test_worktrees.lua) in a real checkout.
+    - [ ] Check whether [Worktrunk](fnl/config/worktrunk.fnl) can parse
+      list and switch results without loading Git or the async helper.
+      Preserve completion and diagnostics for partially successful switches.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

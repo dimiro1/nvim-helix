@@ -175,28 +175,46 @@
 (assert (= :editor (. (vim.api.nvim_win_get_config window) :relative)))
 (vim.api.nvim_win_close window true)
 
-(local menu-deps {:config.worktrees workspaces :config.picker_ui ui})
+;; Formatting a supplied list needs no sessions, Worktrunk or picker UI.
+(local menu-deps {})
 (local menu (load-feature :worktree_picker menu-deps))
+(local rows [{:branch :main :path "/a" :added 3} {:head :abc123 :path "/long"}])
+(assert (= "+3 uncommitted" (menu.status (. rows 1))))
+(assert (vim.deep_equal (menu.labels rows "/long")
+                        ["main    /a     +3 uncommitted" "abc123  /long  (current)"]))
+(assert (= "abc123  /long" (. (menu.labels rows) 2)))
 (tset deps :config.worktree_picker menu)
 (assert (= "+3 uncommitted" (pickers.worktree_status {:added 3})))
-(local wt {:list (fn [cwd] [{:path cwd :branch :main}])})
+
+;; The menu must recognize the active checkout while preserving Worktrunk's spelling.
+(local active (assert (vim.uv.cwd)))
+(local alias (vim.fs.joinpath base "linked checkout"))
+(assert (vim.uv.fs_symlink active alias))
+(local wt {:list (fn [cwd]
+                   (assert (= cwd active))
+                   [{:path first :branch :other} {:path alias :branch :main}])})
+(tset menu-deps :config.worktrees workspaces)
+(tset menu-deps :config.picker_ui ui)
 (tset menu-deps :config.worktrunk wt)
 (local command-deps {:config.worktrunk wt :config.worktrees workspaces :config.float float})
 (local commands (load-feature :worktrunk_command command-deps))
 (commands.setup)
 (tset command-deps :config.worktree_picker menu)
 (local select vim.ui.select)
-(local menus [])
+(var menu-count 0)
 (set vim.ui.select
   (fn [items opts choose]
-    (assert (= :worktree opts.kind))
-    (table.insert menus (opts.format_item (. items 1)))
+    (assert (and (= :worktree opts.kind) (= ui.PROMPTS.worktrees opts.prompt)))
+    (assert (not (vim.endswith (opts.format_item (. items 1)) "(current)")))
+    (assert (= alias (. items 2 :path)))
+    (assert (vim.endswith (opts.format_item (. items 2)) "linked checkout  (current)"))
+    (set menu-count (+ menu-count 1))
     (choose nil)))
 (vim.cmd.Worktrees)
 (vim.cmd.Wt)
 (vim.cmd.Wt :switch)
 (set vim.ui.select select)
-(assert (and (= 3 (length menus)) (vim.endswith (. menus 1) "(current)")))
+(assert (= 3 menu-count))
 
 ;; Saved reviews and stack navigation need no GitHub client, Worktrunk or picker.
 (local check (load-feature "review/check" {}))

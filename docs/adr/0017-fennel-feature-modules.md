@@ -154,9 +154,13 @@ needed for the behavior under test.
 
 [Worktrunk commands](../../fnl/config/worktrunk_command.fnl) use the
 Worktrunk adapter for CLI calls and the workspace module for sessions.
-The commands load the [worktree menu](../../fnl/config/worktree_picker.fnl)
-only when asked to show a selection. It reads the shared prompt, formats
-checkout status and offers the choices to `vim.ui.select`.
+The [worktree menu](../../fnl/config/worktree_picker.fnl) can format status
+and align checkout labels using Neovim alone. Its `pick` action asks
+Worktrunk for entries and sessions for the active root. Labels compare
+paths against that root, following symlinks while preserving the original
+paths for display and selection. Only a nonempty selection menu needs the
+shared prompt from `config.picker_ui`. Choosing a row switches sessions.
+
 The terminal and Worktrunk share a [window opener](../../fnl/config/float.fnl).
 Each owns its buffers. A standalone command plugin would need these small
 helpers, a session provider and the adapter's Git and async dependencies.
