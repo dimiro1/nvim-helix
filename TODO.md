@@ -144,7 +144,10 @@ for changes there.
   - [x] Compile the [Go](fnl/tests/test_go.fnl), [breadcrumbs](fnl/tests/test_breadcrumbs.fnl)
     and [Claude](fnl/tests/test_claude.fnl) suites. Exercise save hooks, parser
     recovery and terminal restarts across worktrees.
-  - [ ] For the 16 remaining suites that send Lua to child editors, use
+  - [x] Compile the [terminal background](fnl/tests/test_termbg.fnl) and
+    [Anysphere](fnl/tests/test_anysphere.fnl) tests. Capture terminal writes
+    in the child and read the actual highlight groups through Neovim's API.
+  - [ ] For the 14 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
