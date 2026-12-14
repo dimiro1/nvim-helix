@@ -56,6 +56,7 @@ FENNEL_FILES := scripts/test_review_live tests/helpers/editor tests/helpers/expe
 	tests/test_go tests/test_breadcrumbs tests/test_claude \
 	tests/test_termbg tests/test_anysphere \
 	tests/test_annotate_cache tests/test_permalink tests/test_processes \
+	tests/test_modus tests/test_redshift tests/test_statusline \
 	init
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \

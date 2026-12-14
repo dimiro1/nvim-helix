@@ -156,7 +156,10 @@ for changes there.
     [permalink](fnl/tests/test_permalink.fnl) and [process](fnl/tests/test_processes.fnl)
     suites. Isolate cache files and clipboard writes, and verify the listener
     belongs to the test before sending a signal.
-  - [ ] For the 11 remaining suites that send Lua to child editors, use
+  - [x] Compile the [Modus](fnl/tests/test_modus.fnl), [Redshift](fnl/tests/test_redshift.fnl)
+    and [statusline](fnl/tests/test_statusline.fnl) suites. Compare rendered
+    colors, exported themes and statusline segments with their expected values.
+  - [ ] For the 8 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
