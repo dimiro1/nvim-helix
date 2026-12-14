@@ -1,285 +1,308 @@
--- Verify that :KillPort targets the intended listener after confirmation.
-local processes = require('config.processes')
-
-local live, child = dofile('tests/helpers/editor.lua')
-
-local T = MiniTest.new_set()
-
-local eq = MiniTest.expect.equality
-
-T['parse_pids'] = MiniTest.new_set()
-
-T['parse_pids']['reads pids, skipping blanks and noise'] = function()
-  eq(
-    processes.parse_pids({ '123', '', '  456 ', 'lsof: warning', '78a' }),
-    { 123, 456 }
-  )
+-- Generated from fnl/tests/test_processes.fnl by make fennel. Edit the Fennel source.
+local test = require("mini.test")
+local T = test.new_set()
+local eq = test.expect.equality
+local processes = require("config.processes")
+local parse = test.new_set()
+T.parse_pids = parse
+local function _1_()
+  return eq(processes.parse_pids({"123", "", "  456 ", "lsof: warning", "78a"}), {123, 456})
 end
-
-T['parse_pids']['dedups a process listening on several sockets'] = function()
-  eq(processes.parse_pids({ '321', '321', '99' }), { 321, 99 })
+parse["reads pids, skipping blanks and noise"] = _1_
+local function _2_()
+  return eq(processes.parse_pids({"321", "321", "99"}), {321, 99})
 end
-
-T['parse_pids']['handles empty input'] = function()
-  eq(processes.parse_pids({}), {})
+parse["dedups a process listening on several sockets"] = _2_
+local function _3_()
+  return eq(processes.parse_pids({}), {})
 end
-
-T['format'] = MiniTest.new_set()
-
-T['format']['labels a process by name and pid'] = function()
-  eq(processes.format({ pid = 4242, name = 'node' }), 'node (PID 4242)')
+parse["handles empty input"] = _3_
+local labels = test.new_set()
+T.format = labels
+local function _4_()
+  return eq(processes.format({pid = 4242, name = "node"}), "node (PID 4242)")
 end
-
--- Child-side snippets composed into lua_get blocks. A throwaway bind to
--- port 0 reserves a free port; the listener is a second headless nvim
--- (`--listen` opens a TCP server) — the one binary the suite can rely on.
-local FREE_PORT = [[
-  local processes = require('config.processes')
-  local port
-  do
-    local probe = assert(vim.uv.new_tcp())
-    probe:bind('127.0.0.1', 0)
-    port = probe:getsockname().port
-    probe:close()
+labels["labels a process by name and pid"] = _4_
+local live, child = dofile("tests/helpers/editor.lua")
+T["in a live instance"] = live
+local function free_port()
+  local probe = assert(vim.uv.new_tcp())
+  probe:bind("127.0.0.1", 0)
+  local port = probe:getsockname().port
+  probe:close()
+  return port
+end
+local function start_listener(port)
+  local api = require("config.processes")
+  local job = vim.fn.jobstart({vim.v.progpath, "--clean", "--headless", "--listen", ("127.0.0.1:" .. port)})
+  assert((job > 0))
+  local pid = vim.fn.jobpid(job)
+  local lookup = api.processes_on_port
+  local function listeners()
+    return lookup(port):wait(5000)
   end
-]]
-
-local LISTENER = FREE_PORT
-  .. [[
-  local job = vim.fn.jobstart({
-    vim.v.progpath, '--clean', '--headless', '--listen', '127.0.0.1:' .. port,
-  })
-  local appeared = vim.wait(10000, function()
-    return #processes.processes_on_port(port):wait(5000) > 0
-  end, 100)
-  if not appeared then
+  local function ready_3f()
+    local procs = listeners()
+    return ((#procs == 1) and (procs[1].pid == pid))
+  end
+  if not vim.wait(10000, ready_3f, 100) then
     vim.fn.jobstop(job)
-    return { appeared = false }
+    error("Test listener did not start")
+  else
   end
-]]
-
-local function in_child(body)
-  return child.lua_get('(function()\n' .. body .. '\nend)()')
-end
-
-T['in a live instance'] = live
-
-T['in a live instance'][':KillPort command is registered'] = function()
-  child.lua([[require('config.processes').setup()]])
-  eq(child.lua_get("vim.api.nvim_get_commands({})['KillPort'] ~= nil"), true)
-  eq(child.lua_get("vim.api.nvim_get_commands({})['KillPort'].nargs"), '?')
-  eq(child.lua_get("vim.api.nvim_get_commands({}).KillPort.desc"),
-    'Kill the process listening on a TCP port')
-end
-
-T['in a live instance']['typed, prompted and Lua arguments share validation'] = function()
-  local result = in_child([[
-    local processes = require('config.processes')
-    local notices, ports = {}, {}
-    vim.notify = function(msg, level)
-      assert(level == vim.log.levels.ERROR)
-      table.insert(notices, msg)
+  local signal = vim.uv.kill
+  local function _6_(target, sig)
+    assert(((target == pid) and (vim.fn.jobwait({job}, 0)[1] == -1)))
+    return signal(target, sig)
+  end
+  vim.uv.kill = _6_
+  local notices = {}
+  local function _7_(msg)
+    return table.insert(notices, msg)
+  end
+  vim.notify = _7_
+  local function gone_3f()
+    local function _8_()
+      return (#listeners() == 0)
     end
-    local task = { on_complete = function() end }
-    processes.processes_on_port = function(port)
+    return vim.wait(10000, _8_, 100)
+  end
+  local function stop()
+    vim.uv.kill = signal
+    api.processes_on_port = lookup
+    return vim.fn.jobstop(job)
+  end
+  _G.listener = {api = api, job = job, port = port, pid = pid, listeners = listeners, notices = notices, gone = gone_3f, stop = stop}
+  return nil
+end
+local function with_listener(action)
+  child.lua_func(start_listener, child.lua_func(free_port))
+  local ok, result = pcall(child.lua_func, action)
+  local function _9_()
+    return _G.listener.stop()
+  end
+  child.lua_func(_9_)
+  assert(ok, result)
+  return result
+end
+local function _10_()
+  local command
+  local function _11_()
+    require("config.processes").setup()
+    local cmd = vim.api.nvim_get_commands({}).KillPort
+    assert(cmd)
+    return {nargs = cmd.nargs, desc = cmd.desc}
+  end
+  command = child.lua_func(_11_)
+  return eq(command, {nargs = "?", desc = "Kill the process listening on a TCP port"})
+end
+live[":KillPort command is registered"] = _10_
+local function _12_()
+  local result
+  local function _13_()
+    local api = require("config.processes")
+    local notices = {}
+    local ports = {}
+    local function _14_(msg, level)
+      assert((level == vim.log.levels.ERROR))
+      return table.insert(notices, msg)
+    end
+    vim.notify = _14_
+    local task
+    local function _15_()
+      return nil
+    end
+    task = {on_complete = _15_}
+    local function _16_(port)
       table.insert(ports, port)
       return task
     end
-    local reply
-    vim.ui.input = function(_, callback) reply = callback end
-    vim.cmd('KillPort 1')
-    vim.cmd('KillPort 65536')
-    assert(reply == nil)
-    for _, value in ipairs({ '65535', '-1', '', false }) do
-      vim.cmd.KillPort()
-      reply(value or nil)
+    api.processes_on_port = _16_
+    local reply = nil
+    local function _17_(_, callback)
+      reply = callback
+      return nil
     end
-    assert(processes.kill('1234') == task)
-    processes.kill('bad')
-    return { ports, notices }
-  ]])
-  eq(result, { { 1, 65535, 1234 }, { 'invalid port: 65536', 'invalid port: -1', 'invalid port: bad' } })
+    vim.ui.input = _17_
+    vim.cmd("KillPort 1")
+    vim.cmd("KillPort 65536")
+    assert((reply == nil))
+    for _, value in ipairs({"65535", "-1", "", false}) do
+      reply = nil
+      vim.cmd.KillPort()
+      assert(reply, "KillPort did not prompt")((value or nil))
+    end
+    assert((api.kill("1234") == task))
+    api.kill("bad")
+    return {ports, notices}
+  end
+  result = child.lua_func(_13_)
+  return eq(result, {{1, 65535, 1234}, {"invalid port: 65536", "invalid port: -1", "invalid port: bad"}})
 end
-
-T['in a live instance']['kills the listener after confirmation'] = function()
-  local result = in_child(LISTENER .. [[
-    local proc = processes.processes_on_port(port):wait(5000)[1]
+live["typed, prompted and Lua arguments share validation"] = _12_
+local function _18_()
+  local result
+  local function _19_()
+    local api = _G.listener.api
+    local port = _G.listener.port
+    local listeners = _G.listener.listeners
+    local notices = _G.listener.notices
+    local gone = _G.listener.gone
+    local proc = listeners()[1]
     local confirmed = {}
-    vim.fn.confirm = function(prompt, choices, default)
-      confirmed[#confirmed + 1] = { prompt, choices, default }
+    local function _20_(prompt, choices, default)
+      table.insert(confirmed, {prompt, choices, default})
       return 1
     end
-    local notices = {}
-    vim.notify = function(msg)
-      notices[#notices + 1] = msg
-    end
-
-    processes.kill(port):wait(5000)
-    local gone = vim.wait(10000, function()
-      return #processes.processes_on_port(port):wait(5000) == 0
-    end, 100)
-    vim.fn.jobstop(job)
-    return {
-      appeared = appeared,
-      proc = proc,
-      port = port,
-      confirmed = confirmed,
-      notices = notices,
-      gone = gone,
-    }]])
-  eq(result.appeared, true)
-  eq(result.proc.name, 'nvim')
-  local label = ('nvim (PID %d)'):format(result.proc.pid)
-  eq(result.confirmed, { { 'Kill ' .. label .. '?', '&Yes\n&No', 2 } })
+    vim.fn.confirm = _20_
+    api.kill(port):wait(5000)
+    return {proc = proc, port = port, confirmed = confirmed, notices = notices, gone = gone()}
+  end
+  result = with_listener(_19_)
+  eq(result.proc.name, "nvim")
+  local label = string.format("nvim (PID %d)", result.proc.pid)
+  eq(result.confirmed, {{("Kill " .. label .. "?"), "&Yes\n&No", 2}})
   eq(result.gone, true)
-  eq(result.notices, { ('killed %s on port %d'):format(label, result.port) })
+  return eq(result.notices, {string.format("killed %s on port %d", label, result.port)})
 end
-
-T['in a live instance']['declining the confirmation leaves it running'] = function()
-  local result = in_child(LISTENER .. [[
-    vim.fn.confirm = function()
+live["kills the listener after confirmation"] = _18_
+local function _21_()
+  local result
+  local function _22_()
+    local api = _G.listener.api
+    local job = _G.listener.job
+    local port = _G.listener.port
+    local listeners = _G.listener.listeners
+    local notices = _G.listener.notices
+    local function _23_()
       return 2
     end
-    local notice_count = 0
-    vim.notify = function()
-      notice_count = notice_count + 1
-    end
-
-    processes.kill(port):wait(5000)
-    local still_listening = #processes.processes_on_port(port):wait(5000) == 1
-    local job_running = vim.fn.jobwait({ job }, 0)[1] == -1
-    vim.fn.jobstop(job)
-    return {
-      appeared = appeared,
-      still_listening = still_listening,
-      job_running = job_running,
-      notice_count = notice_count,
-    }]])
-  eq(result.appeared, true)
-  eq(result.still_listening, true)
-  eq(result.job_running, true)
-  eq(result.notice_count, 0)
+    vim.fn.confirm = _23_
+    api.kill(port):wait(5000)
+    return {listening = (#listeners() == 1), running = (vim.fn.jobwait({job}, 0)[1] == -1), count = #notices}
+  end
+  result = with_listener(_22_)
+  return eq(result, {listening = true, running = true, count = 0})
 end
-
-T['in a live instance']['several listeners go through vim.ui.select'] = function()
-  local result = in_child(LISTENER .. [[
-    local proc = processes.processes_on_port(port):wait(5000)[1]
-    local lookup = processes.processes_on_port
-    processes.processes_on_port = function()
-      return vim.async.run(function()
-        return {
-          { pid = proc.pid, name = 'first' },
-          { pid = proc.pid, name = 'second' },
-        }
-      end)
+live["declining the confirmation leaves it running"] = _21_
+local function _24_()
+  local result
+  local function _25_()
+    local api = _G.listener.api
+    local pid = _G.listener.pid
+    local port = _G.listener.port
+    local notices = _G.listener.notices
+    local gone = _G.listener.gone
+    local function _26_()
+      local function _27_()
+        return {{pid = pid, name = "first"}, {pid = pid, name = "second"}}
+      end
+      return vim.async.run(_27_)
     end
-    local offered, prompt
-    vim.ui.select = function(items, opts, on_choice)
+    api.processes_on_port = _26_
+    local offered = nil
+    local prompt = nil
+    local function _28_(items, opts, on_choice)
       offered = vim.tbl_map(opts.format_item, items)
       prompt = opts.prompt
-      on_choice(items[2])
+      return on_choice(items[2])
     end
-    vim.fn.confirm = function()
+    vim.ui.select = _28_
+    local function _29_()
       return 1
     end
-    local notices = {}
-    vim.notify = function(msg)
-      notices[#notices + 1] = msg
-    end
-
-    processes.kill(port):wait(5000)
-    processes.processes_on_port = lookup
-    local gone = vim.wait(10000, function()
-      return #processes.processes_on_port(port):wait(5000) == 0
-    end, 100)
-    vim.fn.jobstop(job)
-    return {
-      appeared = appeared,
-      pid = proc.pid,
-      port = port,
-      offered = offered,
-      prompt = prompt,
-      gone = gone,
-      notices = notices,
-    }]])
-  eq(result.appeared, true)
-  eq(result.offered, {
-    ('first (PID %d)'):format(result.pid),
-    ('second (PID %d)'):format(result.pid),
-  })
-  eq(result.prompt, ('port %d> '):format(result.port))
-  eq(result.gone, true)
-  eq(
-    result.notices,
-    { ('killed second (PID %d) on port %d'):format(result.pid, result.port) }
-  )
-end
-
-T['in a live instance']['reports when nothing listens on the port'] = function()
-  local result = in_child(FREE_PORT .. [[
-    local notices = {}
-    vim.notify = function(msg, level)
-      notices[#notices + 1] = { msg = msg, level = level }
-    end
-    processes.kill(port):wait(5000)
-    return { port = port, notices = notices }]])
-  eq(result.notices, {
-    {
-      msg = ('no process listening on port %d'):format(result.port),
-      level = vim.log.levels.WARN,
-    },
-  })
-end
-
-T['in a live instance']['rejects invalid ports'] = function()
-  local result = in_child([[
-    local processes = require('config.processes')
-    local notices = {}
-    vim.notify = function(msg, level)
-      notices[#notices + 1] = { msg = msg, level = level }
-    end
-    processes.kill('teapot')
-    processes.kill('0')
-    processes.kill('70000')
-    processes.kill('30.5')
-    return notices]])
-  local function invalid(arg)
-    return { msg = 'invalid port: ' .. arg, level = vim.log.levels.ERROR }
+    vim.fn.confirm = _29_
+    api.kill(port):wait(5000)
+    return {pid = pid, port = port, offered = offered, prompt = prompt, notices = notices, gone = gone()}
   end
-  eq(result, {
-    invalid('teapot'),
-    invalid('0'),
-    invalid('70000'),
-    invalid('30.5'),
-  })
+  result = with_listener(_25_)
+  eq(result.offered, {string.format("first (PID %d)", result.pid), string.format("second (PID %d)", result.pid)})
+  eq(result.prompt, string.format("port %d> ", result.port))
+  eq(result.gone, true)
+  return eq(result.notices, {string.format("killed second (PID %d) on port %d", result.pid, result.port)})
 end
-
-T['in a live instance'][':KillPort takes the port as argument or prompts'] = function()
-  local result = in_child(FREE_PORT .. [[
+live["several listeners go through vim.ui.select"] = _24_
+local function record_notices()
+  _G.notices = {}
+  local function _30_(msg, level)
+    return table.insert(_G.notices, {msg = msg, level = level})
+  end
+  vim.notify = _30_
+  return nil
+end
+local function _31_()
+  child.lua_func(record_notices)
+  local port = child.lua_func(free_port)
+  local notices
+  local function _32_(number)
+    local api = require("config.processes")
+    api.kill(number):wait(5000)
+    return _G.notices
+  end
+  notices = child.lua_func(_32_, port)
+  return eq(notices, {{msg = string.format("no process listening on port %d", port), level = vim.log.levels.WARN}})
+end
+live["reports when nothing listens on the port"] = _31_
+local function _33_()
+  child.lua_func(record_notices)
+  local args = {"teapot", "0", "70000", "30.5"}
+  local notices
+  local function _34_(ports)
+    local api = require("config.processes")
+    for _, raw in ipairs(ports) do
+      api.kill(raw)
+    end
+    return _G.notices
+  end
+  notices = child.lua_func(_34_, args)
+  local function _35_()
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for _, raw in ipairs(args) do
+      local val_28_ = {msg = ("invalid port: " .. raw), level = vim.log.levels.ERROR}
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
+    end
+    return tbl_26_
+  end
+  return eq(notices, _35_())
+end
+live["rejects invalid ports"] = _33_
+local function _37_()
+  local port = child.lua_func(free_port)
+  local result
+  local function _38_(number)
     local notices = {}
-    vim.notify = function(msg)
-      notices[#notices + 1] = msg
+    local function _39_(msg)
+      return table.insert(notices, msg)
     end
-
-    vim.cmd('KillPort ' .. port)
-
-    local prompt
-    vim.ui.input = function(opts, on_confirm)
+    vim.notify = _39_
+    vim.cmd(("KillPort " .. number))
+    local prompt = nil
+    local function _40_(opts, on_confirm)
       prompt = opts.prompt
-      on_confirm(tostring(port))
+      return on_confirm(tostring(number))
     end
-    vim.cmd('KillPort')
-
-    vim.ui.input = function(_, on_confirm)
-      on_confirm(nil)
+    vim.ui.input = _40_
+    vim.cmd("KillPort")
+    local function _41_(_, on_confirm)
+      return on_confirm(nil)
     end
-    vim.cmd('KillPort') -- cancelled prompt: no lookup, no notice
-
-    assert(vim.wait(5000, function() return #notices == 2 end, 10))
-    return { port = port, prompt = prompt, notices = notices }]])
-  local expected = ('no process listening on port %d'):format(result.port)
-  eq(result.notices, { expected, expected })
-  eq(result.prompt, 'Kill port: ')
+    vim.ui.input = _41_
+    vim.cmd("KillPort")
+    local function _42_()
+      return (#notices == 2)
+    end
+    assert(vim.wait(5000, _42_, 10))
+    return {prompt = prompt, notices = notices}
+  end
+  result = child.lua_func(_38_, port)
+  local expected = string.format("no process listening on port %d", port)
+  eq(result.notices, {expected, expected})
+  return eq(result.prompt, "Kill port: ")
 end
-
+live[":KillPort takes the port as argument or prompts"] = _37_
 return T

@@ -147,7 +147,11 @@ for changes there.
   - [x] Compile the [terminal background](fnl/tests/test_termbg.fnl) and
     [Anysphere](fnl/tests/test_anysphere.fnl) tests. Capture terminal writes
     in the child and read the actual highlight groups through Neovim's API.
-  - [ ] For the 14 remaining suites that send Lua to child editors, use
+  - [x] Compile the [annotation cache](fnl/tests/test_annotate_cache.fnl),
+    [permalink](fnl/tests/test_permalink.fnl) and [process](fnl/tests/test_processes.fnl)
+    suites. Isolate cache files and clipboard writes, and verify the listener
+    belongs to the test before sending a signal.
+  - [ ] For the 11 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
