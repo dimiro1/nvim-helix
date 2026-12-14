@@ -224,7 +224,7 @@ With fennel-ls attached, press Space k on the github-plugins call to see
 the exact list of package specs the macro generates.
 
 The list controls installation. If a plugin needs setup, call configure
-after setup-packages in the same file. For example, (configure :oshen)
+after (vim.pack.add specs) in the same file. For example, (configure :oshen)
 calls require('oshen').setup(). Pass the plugin's own options as a second
 argument. Keep the calls in startup order so you can see which plugins
 are ready when a callback runs.

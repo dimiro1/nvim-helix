@@ -20,38 +20,6 @@
     "54L1M/Oshen.nvim"))
 
 (local parsers [:go :gomod :java :javascript :typescript :tsx :python :lua :fennel])
-(local plugins {: specs : parsers})
-
-(fn backup-tree [path]
-  "Move the retired nvim-tree checkout to a backup before removing its lock entry."
-  (local name "nvim-tree.lua")
-  (local (dir err) (vim.uv.fs_mkdtemp (.. (vim.fn.stdpath :data) "/nvim-tree-backup.XXXXXX")))
-  (if (not dir)
-      (vim.notify (.. "Could not back up nvim-tree: " (tostring err)) vim.log.levels.WARN)
-      (let [saved (vim.fs.joinpath dir name)
-            (moved move-err) (vim.uv.fs_rename path saved)]
-        (if (not moved)
-            (do
-              (vim.uv.fs_rmdir dir)
-              (vim.notify (.. "Could not move nvim-tree to its backup: " (tostring move-err))
-                          vim.log.levels.WARN))
-            (case (pcall vim.pack.del [name])
-              (false reason)
-              (do
-                (when (vim.uv.fs_rename saved path) (vim.uv.fs_rmdir dir))
-                (vim.notify (.. "Could not remove nvim-tree from the lockfile: " (tostring reason))
-                            vim.log.levels.WARN)))))))
-
-(fn setup-packages []
-  "Load the configured packages and back up an inactive nvim-tree left by an older checkout."
-  (vim.pack.add plugins.specs)
-  ;; vim.pack rediscovers installed checkouts even when the lockfile omits them.
-  (local installed (vim.pack.get nil {:info false}))
-  (local tree (: (vim.iter installed) :find
-                 #(and (= $1.spec.name "nvim-tree.lua")
-                       (= $1.spec.src "https://github.com/nvim-tree/nvim-tree.lua")
-                       (not $1.active))))
-  (when tree (backup-tree tree.path)))
 
 (fn configure [module ...]
   "Load a plugin at its place in the startup sequence and pass its native setup arguments."
@@ -138,7 +106,7 @@
 
 (fn setup []
   "Load packages before configuring them and apply the theme after plugin defaults."
-  (setup-packages)
+  (vim.pack.add specs)
   (setup-treesitter)
   (setup-fzf)
   (setup-editing)
@@ -147,7 +115,4 @@
   (configure :oshen)
   (vim.cmd.colorscheme :redshift-midnight))
 
-(doto plugins
-  (tset :treesitter_lang treesitter-lang)
-  (tset :setup_packages setup-packages)
-  (tset :setup setup))
+{: specs : parsers :treesitter_lang treesitter-lang : setup}

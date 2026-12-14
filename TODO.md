@@ -27,6 +27,8 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Keep [plugin setup](fnl/config/plugins.fnl) in startup order.
       Call each Mini module directly and share the rule for matching
       whole words in `mini.hipatterns`.
+    - [x] Remove the retired file explorer migration. Load the declared
+      packages directly and verify the active plugin names and sources.
     - [ ] Review buffer-local settings alongside their filetype cleanup.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
