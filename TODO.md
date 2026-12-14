@@ -42,8 +42,9 @@ using the configuration. Check an item off after its behavior and tests agree.
       and resolve project roots when the picker opens.
     - [x] Keep startup as ordered setup calls and apply the colorscheme
       directly. Use `lazy-call` for actions that can wait for a first visit.
-  - [ ] **Review feature boundaries for standalone plugins.** For each
-    feature, ask what it would take to publish it as a Neovim plugin.
+  - [x] **Review feature boundaries for standalone plugins.** Keep
+    [shared dependencies explicit](docs/adr/0017-fennel-feature-modules.md#conventions)
+    and isolate operations that are useful on their own.
     - [x] Map [picker and workspace dependencies](docs/adr/0017-fennel-feature-modules.md#pickers-and-workspace-sessions).
       Let startup supply the first-visit callbacks. Share prompts and
       previews without loading the registry from its own actions.
@@ -76,9 +77,9 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Parse [Worktrunk](fnl/config/worktrunk.fnl) list and switch
       results with Neovim alone. [Verify](fnl/test_picker_dependencies.fnl)
       Git completion and preserve both the path and the error on hook failure.
-    - [ ] Check whether [GitHub requests](fnl/config/github.fnl) for a
-      known repository can run without loading Git. Keep origin lookup
-      available for new reviews and verify the host used for forks.
+    - [x] Send [GitHub requests](fnl/config/github.fnl) for a known
+      repository without loading Git. [Check](fnl/test_workflows.fnl)
+      the fork's host and origin discovery separately.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

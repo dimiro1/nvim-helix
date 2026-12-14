@@ -55,8 +55,24 @@
 (vim.cmd.enew)
 (assert (not (. package.loaded :config.git)) "Permalinks loaded Git before finding a repository")
 
-(tset package.loaded :config.git (dofile "lua/config/git.lua"))
 (local github (dofile "lua/config/github.lua"))
+(local fork {:host "code.example.org" :name "team/fork"})
+(local query "query($id: ID!) { node(id: $id) { id } }")
+(fn lookup [repo]
+  "Use the saved repository for both REST and GraphQL without consulting Git."
+  (assert (= 17 (. (github.api repo "pulls/17" "/workspace") :number)))
+  (. (github.graphql repo "/workspace" query {:id "a=b"}) :node :id))
+
+(script [0 "{\"number\":17}"] [0 "{\"data\":{\"node\":{\"id\":\"a=b\"}}}"])
+(assert (= (: (vim.async.run lookup fork) :wait 2000) "a=b"))
+(assert (not (. package.loaded :config.git)) "Known GitHub repository triggered a Git lookup")
+(assert (= (length calls) 2))
+(assert (= (. calls 1 4) fork.host))
+(assert (= (. calls 1 9) "repos/team/fork/pulls/17"))
+(assert (vim.deep_equal (. calls 2)
+         [:gh :api "--hostname" fork.host :graphql "-f" (.. "query=" query) "-f" "id=a=b"]))
+
+(tset package.loaded :config.git (dofile "lua/config/git.lua"))
 (tset package.loaded :config.github github)
 (local git (dofile "lua/config/review/git.lua"))
 
@@ -67,23 +83,9 @@
           [:gh :repo :view "https://github.com/example/fork.git" "--json" "nameWithOwner,url"]]))
 
 (script [0 "git@code.example.org:team/fork.git\n"]
-        [0 "{\"url\":\"https://code.example.org/team/fork\",\"nameWithOwner\":\"team/fork\"}"]
-        [0 "{\"number\":17}"]
-        [0 "{\"data\":{\"node\":{\"id\":\"a=b\"}}}"])
-(local query "query($id: ID!) { node(id: $id) { id } }")
-(fn lookup []
-  "Follow a private fork through REST and GraphQL on its own host."
-  (local repo (github.repository "/workspace"))
-  (assert (vim.deep_equal repo {:host "code.example.org" :name "team/fork"}))
-  (assert (= 17 (. (github.api repo "pulls/17" "/workspace") :number)))
-  (. (github.graphql repo "/workspace" query {:id "a=b"}) :node :id))
-
-(assert (= (: (vim.async.run lookup) :wait 2000) "a=b"))
+        [0 "{\"url\":\"https://code.example.org/team/fork\",\"nameWithOwner\":\"team/fork\"}"])
+(assert (vim.deep_equal (: (vim.async.run github.repository "/workspace") :wait 2000) fork))
 (assert (= (. calls 2 4) "git@code.example.org:team/fork.git"))
-(assert (= (. calls 3 4) "code.example.org"))
-(assert (= (. calls 3 9) "repos/team/fork/pulls/17"))
-(assert (vim.deep_equal (. calls 4)
-         [:gh :api "--hostname" "code.example.org" :graphql "-f" (.. "query=" query) "-f" "id=a=b"]))
 
 (script [0 "url"] [0 "{\"nameWithOwner\":\"incomplete\"}"])
 (local (valid message) (: (vim.async.run github.repository "/workspace") :pwait 2000))

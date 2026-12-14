@@ -1,5 +1,4 @@
 -- Generated from fnl/config/github.fnl by make fennel. Edit the Fennel source.
-local git = require("config.git")
 local async = require("config.async")
 local function decode(raw)
   local ok, value = pcall(vim.json.decode, raw, {luanil = {object = true, array = true}})
@@ -11,6 +10,7 @@ local function decode(raw)
 end
 local function resolve_origin(root)
   local function _2_()
+    local git = require("config.git")
     local remote = git.origin(root, git.run)
     local repo = async.checked({"gh", "repo", "view", remote, "--json", "nameWithOwner,url"}, {cwd = root, text = true})
     return repo.stdout

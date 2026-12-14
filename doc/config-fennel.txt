@@ -585,11 +585,15 @@ without loading Git. To link the current buffer, use (permalink.get [3 9]).
 It looks up the repository and returns a table with :url and :dirty.
 Both functions return nil and a message on failure.
 
-Inside a task, (github.repository root) resolves the repository from the
-origin remote. Use github.api for a repository REST endpoint or
-github.graphql for a query. See fnl/config/review/github.fnl for a caller
-that saves the repository identity so :ReviewOpen can build the PR URL
-without calling gh again.
+Inside a task, use (github.repository root) to discover the repository
+from origin. If you already have the host and name, pass them directly. >
+    (local github (require :config.github))
+    (local repo {:host "code.example.org" :name "team/fork"})
+    (github.api repo "pulls/17" root)
+<
+Here root is the working directory for gh. Both github.api and
+github.graphql use the supplied host without loading config.git.
+See fnl/config/review/github.fnl for how reviews save this information.
 
 To change how a stack skips closed PRs or resumes a review, edit
 fnl/config/review/stack.fnl. Its functions accept ordinary tables. The

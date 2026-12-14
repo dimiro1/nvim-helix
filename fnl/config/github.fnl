@@ -1,6 +1,5 @@
 ;; Resolve the origin repository and run REST and GraphQL requests through gh.
 (import-macros {: async-fn} :fnl.config.macros)
-(local git (require :config.git))
 (local async (require :config.async))
 
 (fn decode [raw]
@@ -11,6 +10,7 @@
 
 (async-fn resolve-origin [root]
   "Fetch metadata for origin even if gh defaults to the fork's upstream."
+  (local git (require :config.git))
   (local remote (git.origin root git.run))
   (local repo (async.checked [:gh :repo :view remote "--json" "nameWithOwner,url"]
                              {:cwd root :text true}))

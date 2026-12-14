@@ -19,6 +19,10 @@ Fennel compiles ahead of time, so startup, plugins, and tests can keep using
   when the reason for an implementation choice deserves explanation.
 - Use `setup()` to register native commands and hooks. Repeating setup
   should preserve user choices and leave one copy of each handler.
+- Keep shared dependencies visible at the top of a module. Move a
+  dependency into a function when doing so lets another operation run
+  independently. For example, all GitHub requests use the async helper,
+  while only origin discovery needs Git.
 - Prefer ordinary functions until repeated declarations justify a macro.
   The existing `augroup` macro handles callback registration and prevents
   an incidental return value from removing a handler.
@@ -78,8 +82,11 @@ decide when to run them and how to present the result.
   HEAD on buffer events without launching a process. Review-specific
   refs and snapshots stay in `config.review.git`.
 - [GitHub](../../fnl/config/github.fnl) resolves origin and sends REST
-  and GraphQL requests through `gh`. Reviews own the saved repository,
-  stack pagination and the decision to approve a specific commit.
+  and GraphQL requests through `gh`. Both request functions accept the
+  repository host and name directly. The [workflow checks](../../fnl/test_workflows.fnl)
+  exercise a saved fork before making Git available for origin discovery.
+  Reviews own the saved repository, stack pagination and the decision to
+  approve a specific commit.
 - [Worktrunk](../../fnl/config/worktrunk.fnl) owns the `wt` protocol,
   including partial results and completion. Neovim alone can parse saved
   list and switch output. A failed hook can leave a usable checkout, so
