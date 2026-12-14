@@ -13,6 +13,7 @@ need the same checks or the same callback wiring.
     Give it a key                            |config-fnl-keys|
     Register events and filetype defaults    |config-fnl-events|
     Run a task without blocking the editor   |config-fnl-async|
+    Log a background failure                 |config-fnl-log|
     Change a theme                           |config-fnl-colors|
     Read or extend a macro                   |config-fnl-macros|
     Check your work and diagnose a problem   |config-fnl-check|
@@ -566,6 +567,33 @@ config.async.system to keep both output streams. In fnl/config/worktrunk.fnl
 the create function returns a checkout and an error if a hook fails after
 creation. Bind both results with (local (checkout err) (wt.create root opts))
 so the caller can keep track of the new directory.
+
+Logging a background failure ~                              *config-fnl-log*
+
+Use |vim.notify()| when a command fails and the user needs to act. For a
+background failure that can be investigated later, use |vim.log.new()|
+in the feature that knows what went wrong. Reporting it in config.async
+as well would duplicate the message and could flag expected exit codes.
+
+For example, the DirChanged hook in fnl/config/zoxide.fnl could call
+(track vim.v.event.cwd) to record failed visits. >fennel
+    (local log (vim.log.new {:name :zoxide}))
+
+    (fn track [dir]
+      "Record a visit without interrupting a directory change."
+      (vim.fn.system [:zoxide :add dir])
+      (when (not= vim.v.shell_error 0)
+        (log.warn "zoxide add failed" {:code vim.v.shell_error})))
+<
+Create the logger once at module scope. The default threshold is WARN.
+The first warning or error creates the file. To read this example's log,
+use >
+    :view `=stdpath('log') .. '/zoxide.log'`
+<
+For temporary tracing, add (vim.log.set_level log vim.log.levels.DEBUG)
+after creating the logger and call (log.debug ...) where needed. Entries
+point to the compiled Lua file and line. Avoid logging working directories,
+prompts and raw command output.
 
 Choosing a shared helper ~
 For Git in an async task, use (git.run root :rev-parse :HEAD). It yields

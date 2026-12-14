@@ -21,6 +21,7 @@ config-fnl-events	config-fennel.txt	/*config-fnl-events*
 config-fnl-files	config-fennel.txt	/*config-fnl-files*
 config-fnl-idioms	config-fennel.txt	/*config-fnl-idioms*
 config-fnl-keys	config-fennel.txt	/*config-fnl-keys*
+config-fnl-log	config-fennel.txt	/*config-fnl-log*
 config-fnl-macros	config-fennel.txt	/*config-fnl-macros*
 config-fnl-plugins	config-fennel.txt	/*config-fnl-plugins*
 config-guide	config-guide.txt	/*config-guide*

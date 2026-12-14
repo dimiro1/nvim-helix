@@ -188,8 +188,6 @@ for changes there.
 
 ## Ideas to evaluate
 
-- [ ] Evaluate `vim.log` for diagnostics, especially background task failures.
-  Keep actionable messages in `vim.notify` and avoid duplicate reports.
 - [ ] Use [source-aware macro errors](docs/fennel-idioms.md) to pinpoint
   invalid event and highlight declarations.
 - [ ] Preview generated Lua in a scratch split when editing Fennel.
@@ -198,6 +196,9 @@ for changes there.
 
 ## Completed
 
+- [x] Evaluate [`vim.log` for background failures](doc/config-fennel.txt).
+  Tested a `DirChanged` example with a failing `zoxide add` in isolation.
+  Keep actionable errors in `vim.notify` and log only at the feature level.
 - [x] Compile Fennel to Lua ahead of time and check generated files in CI.
 - [x] Generate `init.lua` from [the startup configuration](fnl/init.fnl).
   Declare feature setup order in one list. Verify Neovim can start from
