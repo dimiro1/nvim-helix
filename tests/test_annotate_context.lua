@@ -1,3 +1,4 @@
+-- Verify which symbols and call sites reach the annotation prompt.
 local eq = MiniTest.expect.equality
 local ctx_mod = require('config.annotate.context')
 

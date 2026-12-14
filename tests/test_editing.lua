@@ -1,3 +1,4 @@
+-- Exercise editing shortcuts on real text and preserve native motions.
 local T, child = dofile('tests/helpers/editor.lua')
 local eq = MiniTest.expect.equality
 

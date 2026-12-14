@@ -1,3 +1,4 @@
+-- Check that remote URLs and line selections yield the right commit links.
 local permalink = require('config.permalink')
 
 local live, child = dofile('tests/helpers/editor.lua')

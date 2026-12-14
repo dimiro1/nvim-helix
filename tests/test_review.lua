@@ -1,3 +1,4 @@
+-- Exercise pull request and stack reviews with local Git and a simulated gh.
 local review = require('config.review')
 local eq = MiniTest.expect.equality
 local child = MiniTest.new_child_neovim()

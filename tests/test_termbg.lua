@@ -1,3 +1,4 @@
+-- Verify when Neovim sets and restores the terminal background.
 local termbg = require('config.termbg')
 
 local T, child = dofile('tests/helpers/editor.lua')

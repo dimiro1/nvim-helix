@@ -1,3 +1,4 @@
+-- Check how window state and available width affect the rendered statusline.
 local sl = require('config.statusline')
 
 local live, child = dofile('tests/helpers/editor.lua')

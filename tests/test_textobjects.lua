@@ -1,3 +1,4 @@
+-- Exercise syntax-aware selection and movement alongside native text objects.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local go_sample = {

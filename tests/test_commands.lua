@@ -1,3 +1,4 @@
+-- Check command discovery, help previews and command-line insertion.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

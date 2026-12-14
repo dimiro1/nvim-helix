@@ -1,3 +1,4 @@
+-- Verify that :KillPort targets the intended listener after confirmation.
 local processes = require('config.processes')
 
 local live, child = dofile('tests/helpers/editor.lua')

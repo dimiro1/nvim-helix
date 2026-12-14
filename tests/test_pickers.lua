@@ -1,3 +1,4 @@
+-- Verify picker roots, prompts, preview lifetime and fzf-lua integration.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

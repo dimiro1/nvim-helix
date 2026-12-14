@@ -1,3 +1,4 @@
+-- Exercise Worktrunk commands and session changes across real checkouts.
 local wt = require('config.worktrees')
 local worktrunk = require('config.worktrunk')
 local pickers = require('config.pickers')

@@ -1,3 +1,4 @@
+-- Check how Tree-sitter scopes become a path in the statusline.
 local bc = require('config.breadcrumbs')
 
 local live, child = dofile('tests/helpers/editor.lua')

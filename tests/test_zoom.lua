@@ -1,3 +1,4 @@
+-- Verify that zooming a split preserves its view and surrounding layout.
 local child = MiniTest.new_child_neovim()
 
 local T = MiniTest.new_set({

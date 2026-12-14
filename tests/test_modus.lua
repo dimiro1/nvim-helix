@@ -1,3 +1,4 @@
+-- Check every Modus and Standard variant against its source palette.
 local T, child = dofile('tests/helpers/editor.lua')
 local eq = MiniTest.expect.equality
 

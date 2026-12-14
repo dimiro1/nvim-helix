@@ -1,3 +1,4 @@
+-- Check initialization order and startup from outside the config directory.
 local child = MiniTest.new_child_neovim()
 local eq = MiniTest.expect.equality
 local T = MiniTest.new_set({ hooks = { post_case = child.stop } })

@@ -1,3 +1,4 @@
+-- Exercise Go navigation, format-on-save and cleanup across buffer changes.
 local child = MiniTest.new_child_neovim()
 local eq = MiniTest.expect.equality
 local T = MiniTest.new_set({

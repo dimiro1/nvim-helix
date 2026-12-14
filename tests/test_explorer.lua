@@ -1,3 +1,4 @@
+-- Check directory navigation, ignored files and preview cleanup.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

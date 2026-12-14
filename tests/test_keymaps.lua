@@ -1,3 +1,4 @@
+-- Compare live bindings with their declarations and check key conflicts.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

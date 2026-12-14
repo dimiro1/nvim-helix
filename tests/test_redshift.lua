@@ -1,3 +1,4 @@
+-- Check Redshift highlights, readability and exported theme colors.
 local child = MiniTest.new_child_neovim()
 local eq = MiniTest.expect.equality
 

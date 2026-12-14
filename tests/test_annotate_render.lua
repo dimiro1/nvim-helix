@@ -1,3 +1,4 @@
+-- Check that virtual notes stay anchored as text and selections change.
 local R = require('config.annotate.render')
 
 local eq = MiniTest.expect.equality

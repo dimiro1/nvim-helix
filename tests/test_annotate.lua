@@ -1,3 +1,4 @@
+-- Exercise annotation requests from command invocation to notes in the buffer.
 local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set()

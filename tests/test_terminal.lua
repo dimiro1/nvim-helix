@@ -1,3 +1,4 @@
+-- Check floating terminal reuse and how terminal buffers handle keys.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

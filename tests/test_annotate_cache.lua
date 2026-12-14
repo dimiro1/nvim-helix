@@ -1,3 +1,4 @@
+-- Check that cached notes survive restarts and expire when inputs change.
 local child = MiniTest.new_child_neovim()
 local eq = MiniTest.expect.equality
 

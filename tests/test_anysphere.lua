@@ -1,3 +1,4 @@
+-- Compare Anysphere's palette with the colors Neovim actually displays.
 local child = MiniTest.new_child_neovim()
 local eq = MiniTest.expect.equality
 

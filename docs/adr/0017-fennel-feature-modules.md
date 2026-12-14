@@ -6,6 +6,8 @@ Fennel compiles ahead of time, so startup, plugins, and tests can keep using
 
 ## Conventions
 
+- Start each source file with a short note about its role. Explain why
+  the file exists and leave individual functions to their docstrings.
 - When moving a whole feature to Fennel, keep its state, functions, and
   augroup together. Lua callers keep their existing module path and API.
 - Define functions lexically and end the file with an explicit export

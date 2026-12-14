@@ -42,6 +42,7 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [ ] Review Worktrunk commands and review workspaces next. Identify
       required adapters, optional UI and assumptions about editor state.
       Test the boundaries in clean Neovim and record extraction blockers.
+  - [x] Give each source file a short note explaining its purpose.
   - [x] Add docstrings to named Fennel functions and macros, including
     keymaps, autocommands, processes, terminal colors and Zoxide.
   - [x] **Shared modules** — centralize [Git](fnl/config/git.fnl),
@@ -194,6 +195,7 @@ for changes there.
 
 ## For each change
 
+Open each source file with one sentence explaining why it exists.
 Prefer ordinary functions and Neovim APIs. Use macros when they clarify
 a recurring pattern or catch meaningful errors. Give named Fennel
 functions and macros a docstring after the parameter vector. Keep inline

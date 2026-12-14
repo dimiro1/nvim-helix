@@ -1,3 +1,4 @@
+-- Check active packages and the behavior of their startup settings.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

@@ -1,3 +1,4 @@
+-- Verify server settings, attachment and buffer-local language features.
 local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality

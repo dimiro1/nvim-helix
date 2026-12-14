@@ -1,3 +1,4 @@
+-- Verify that workspace switches resume Claude in the right directory.
 local child = MiniTest.new_child_neovim()
 local eq = MiniTest.expect.equality
 
