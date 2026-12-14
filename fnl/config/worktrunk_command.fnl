@@ -2,7 +2,8 @@
 (import-macros {: command!} :fnl.config.macros)
 (local wt (require :config.worktrunk))
 (local workspaces (require :config.worktrees))
-(local pickers (require :config.pickers))
+(local picker (require :config.worktree_picker))
+(local float (require :config.float))
 (local api vim.api)
 (local levels vim.log.levels)
 (var switch-pending false)
@@ -98,7 +99,7 @@
 (fn open-float [buf desc]
   "Show a temporary Worktrunk buffer with a local q binding."
   (tset vim.bo buf :bufhidden :wipe)
-  ((. (require :config.terminal) :open) buf)
+  (float.open buf)
   (vim.keymap.set :n :q "<Cmd>close<CR>" {:buffer buf : desc}))
 
 (fn take-output [buf]
@@ -213,7 +214,7 @@
 (fn run [args]
   "Dispatch the picker, a managed switch, or a terminal command after checking workspace state."
   (if (or (= 0 (length args)) (and (= 1 (length args)) (= :switch (. args 1))))
-      (pickers.worktrees)
+      (picker.pick)
       (not (wt.available)) (vim.notify wt.missing levels.ERROR)
       (let [cwd (workspaces.workspace_cwd)
             root (workspaces.canonical (workspaces.current_root))
@@ -230,7 +231,7 @@
 
 (fn setup []
   "Register the four workspace commands with native argument handling and completion."
-  (command! :Worktrees "Switch git worktree (swaps workspaces)" pickers.worktrees)
+  (command! :Worktrees "Switch git worktree (swaps workspaces)" picker.pick)
   (command! :Wt "Run Worktrunk and open the workspace after a switch"
             (fn [{: fargs}] (run fargs))
             {:nargs "*" :complete (complete nil)})

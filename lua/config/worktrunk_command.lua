@@ -1,7 +1,8 @@
 -- Generated from fnl/config/worktrunk_command.fnl by make fennel. Edit the Fennel source.
 local wt = require("config.worktrunk")
 local workspaces = require("config.worktrees")
-local pickers = require("config.pickers")
+local picker = require("config.worktree_picker")
+local float = require("config.float")
 local api = vim.api
 local levels = vim.log.levels
 local switch_pending = false
@@ -161,7 +162,7 @@ local function directed(file, live)
 end
 local function open_float(buf, desc)
   vim.bo[buf]["bufhidden"] = "wipe"
-  require("config.terminal").open(buf)
+  float.open(buf)
   return vim.keymap.set("n", "q", "<Cmd>close<CR>", {buffer = buf, desc = desc})
 end
 local function take_output(buf)
@@ -339,7 +340,7 @@ local function start_terminal(cwd, root, args)
 end
 local function run(args)
   if ((0 == #args) or ((1 == #args) and ("switch" == args[1]))) then
-    return pickers.worktrees()
+    return picker.pick()
   elseif not wt.available() then
     return vim.notify(wt.missing, levels.ERROR)
   else
@@ -361,7 +362,7 @@ local function run(args)
   end
 end
 local function setup()
-  vim.api.nvim_create_user_command("Worktrees", pickers.worktrees, {desc = "Switch git worktree (swaps workspaces)"})
+  vim.api.nvim_create_user_command("Worktrees", picker.pick, {desc = "Switch git worktree (swaps workspaces)"})
   local function _55_(_54_)
     local fargs = _54_.fargs
     return run(fargs)

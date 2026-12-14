@@ -478,7 +478,12 @@ end
 T['in a live instance']['Worktrunk setup preserves command attributes and bare picker shortcuts'] = function()
   eq(child.lua([[
     local calls = 0
-    require('config.pickers').worktrees = function() calls = calls + 1 end
+    require('config.worktrunk').list = function() return { { branch = 'main', path = vim.uv.cwd() } } end
+    vim.ui.select = function(items, opts, choose)
+      assert(opts.kind == 'worktree' and #items == 1)
+      calls = calls + 1
+      choose(nil)
+    end
     local commands = require('config.worktrunk_command')
     commands.setup()
     commands.setup()

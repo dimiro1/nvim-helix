@@ -1,5 +1,6 @@
 ;; One reusable terminal buffer in a centered floating window.
 (import-macros {: augroup} :fnl.config.macros)
+(local {: open} (require :config.float))
 (local state {})
 
 (fn keys [buf]
@@ -14,16 +15,6 @@
   "Install terminal-local mappings whenever a terminal buffer opens."
   (augroup :config.terminal
     (autocmd :TermOpen {} [ev] (keys ev.buf))))
-
-(fn open [buf]
-  "Show a buffer in a centered floating window and return the window ID."
-  (let [height (math.floor (* vim.o.lines 0.8))
-        width (math.floor (* vim.o.columns 0.8))]
-    (vim.api.nvim_open_win buf true
-      {:relative :editor
-       :row (math.max (- (math.floor (/ (- vim.o.lines height) 2)) 1) 0)
-       :col (math.floor (/ (- vim.o.columns width) 2))
-       : width : height :border :single})))
 
 (fn toggle []
   "Hide or reopen the floating shell, reusing its buffer while it exists."

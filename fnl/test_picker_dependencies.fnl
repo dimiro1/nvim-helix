@@ -1,4 +1,4 @@
-;; Exercise sessions, previews and first visits with only declared imports.
+;; Exercise picker, Worktrunk and review entry points with only declared imports.
 (local root (assert (vim.uv.cwd)))
 (local base (vim.fn.tempname))
 (set vim.env.XDG_STATE_HOME (.. base "/state"))
@@ -33,7 +33,9 @@
 (close)
 (assert (not (vim.api.nvim_buf_is_valid buf)))
 
-(local deps {:config.worktrees workspaces :config.picker_ui ui})
+(local menu-deps {:config.worktrees workspaces :config.picker_ui ui})
+(local menu (load-feature :worktree_picker menu-deps))
+(local deps {:config.worktrees workspaces :config.picker_ui ui :config.worktree_picker menu})
 (local pickers (load-feature :pickers deps))
 (pickers.setup)
 ;; A saved session must restore without loading fzf-lua or Worktrunk.
@@ -54,4 +56,69 @@
 (assert (workspaces.switch (directory :fourth)))
 (assert (workspaces.switch (directory :fifth) #(table.insert calls :override)))
 (assert (vim.deep_equal calls [third :custom :override]))
-(print "Picker and workspace dependencies verified")
+
+;; The commands use native windows and selection without the shell or picker registry.
+(local float (load-feature :float {}))
+(local window (float.open (vim.api.nvim_create_buf false true)))
+(assert (= :editor (. (vim.api.nvim_win_get_config window) :relative)))
+(vim.api.nvim_win_close window true)
+
+(local wt {:list (fn [cwd] [{:path cwd :branch :main}])})
+(tset menu-deps :config.worktrunk wt)
+(local commands
+  (load-feature :worktrunk_command
+    {:config.worktrunk wt :config.worktrees workspaces :config.worktree_picker menu :config.float float}))
+(commands.setup)
+(local select vim.ui.select)
+(local menus [])
+(set vim.ui.select
+  (fn [items opts choose]
+    (assert (= :worktree opts.kind))
+    (table.insert menus (opts.format_item (. items 1)))
+    (choose nil)))
+(vim.cmd.Worktrees)
+(vim.cmd.Wt)
+(vim.cmd.Wt :switch)
+(set vim.ui.select select)
+(assert (and (= 3 (length menus)) (vim.endswith (. menus 1) "(current)")))
+
+;; Reopen prepared reviews without a network call or a picker module.
+(local common (directory :common))
+(local git
+  {:sync (fn [_ _ flag]
+           (case flag
+             "--path-format=absolute" common
+             "--abbrev-ref" :review
+             _ (error (.. "Unexpected Git argument " flag))))})
+(local state (load-feature "review/state" {:config.git git :config.worktrees workspaces}))
+(local data (state.read (state.root)))
+(local pr1 (directory :pr1))
+(local pr2 (directory :pr2))
+(set data.reviews {"1" {:path pr1 :number 1 :branch :review :ready true}
+                   "2" {:path pr2 :number 2 :branch :review :ready true}})
+(state.save data)
+(set wt.check (fn [] true))
+(local github (load-feature "review/github" {:config.github {} :config.review.state state}))
+(local worktree
+  (load-feature "review/worktree"
+    {:config.review.state state :config.review.git {} :config.review.github github
+     :config.worktrunk wt :config.git git :config.worktrees workspaces}))
+(local review
+  (load-feature :review
+    {:config.review.state state :config.review.github github :config.review.worktree worktree
+     :config.review.refresh (fn [] (error "Unexpected refresh")) :config.worktrunk wt}))
+
+(fn visit [number path]
+  "Wait for the review command to finish switching into the expected checkout."
+  (vim.cmd.ReviewPR (tostring number))
+  (assert (vim.wait 2000 #(not review.busy)))
+  (assert (= path (vim.uv.cwd))))
+
+(review.setup)
+(visit 1 pr1)
+(assert (= :custom (. calls 4)))
+(review.setup {:on_first_visit #(table.insert calls (vim.uv.cwd))})
+(review.setup)
+(visit 2 pr2)
+(assert (= pr2 (. calls 5)))
+(print "Picker, Worktrunk and review dependencies verified")

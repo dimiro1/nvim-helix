@@ -5,10 +5,7 @@ local worktree = require("config.review.worktree")
 local refresh_files = require("config.review.refresh")
 local worktrunk = require("config.worktrunk")
 local check = state.check
-local function first_visit()
-  return require("config.pickers").changed_files()
-end
-local review = {on_first_visit = first_visit, current = state.current, remember = state.remember, save_session = state.save_session, branch_name = worktree.branch_name, stack_query = github.stack_query, open = github.open, order_entries = github.order_entries, starting_pr = github.starting_pr, adjacent_pr = github.adjacent_pr, busy = false}
+local review = {on_first_visit = nil, current = state.current, remember = state.remember, save_session = state.save_session, branch_name = worktree.branch_name, stack_query = github.stack_query, open = github.open, order_entries = github.order_entries, starting_pr = github.starting_pr, adjacent_pr = github.adjacent_pr, busy = false}
 local function report(err)
   return vim.notify(("review: " .. tostring(err)), vim.log.levels.ERROR)
 end
@@ -212,7 +209,20 @@ local function report_errors(action)
     return nil
   end
 end
-local function setup()
+local function setup(opts)
+  local _40_
+  do
+    local t_39_ = opts
+    if (nil ~= t_39_) then
+      t_39_ = t_39_.on_first_visit
+    else
+    end
+    _40_ = t_39_
+  end
+  if _40_ then
+    review.on_first_visit = opts.on_first_visit
+  else
+  end
   ReviewPR.setup()
   ReviewStack.setup()
   local command = vim.api.nvim_create_user_command
@@ -222,20 +232,20 @@ local function setup()
   command("ReviewOpen", github.open, {desc = "Open the current review pull request in the browser"})
   command("ReviewRefresh", refresh, {desc = "Fetch and refresh the current PR review snapshot"})
   command("ReviewDone", done, {desc = "Return to the original workspace and remove this PR review worktree"})
-  local group_39_ = vim.api.nvim_create_augroup("review_sessions", {clear = true})
-  local function _40_()
-    local function _41_()
+  local group_43_ = vim.api.nvim_create_augroup("review_sessions", {clear = true})
+  local function _44_()
+    local function _45_()
       return report_errors(state.remember)
     end
-    vim.schedule(_41_)
+    vim.schedule(_45_)
     return nil
   end
-  vim.api.nvim_create_autocmd("DirChanged", {callback = _40_, group = group_39_})
-  local function _42_()
+  vim.api.nvim_create_autocmd("DirChanged", {callback = _44_, group = group_43_})
+  local function _46_()
     report_errors(state.save_session)
     return nil
   end
-  vim.api.nvim_create_autocmd("VimLeavePre", {callback = _42_, group = group_39_})
+  vim.api.nvim_create_autocmd("VimLeavePre", {callback = _46_, group = group_43_})
   return nil
 end
 review["setup"] = setup

@@ -14,25 +14,25 @@
 (set vim.g.maplocalleader " ")
 (require :config.options)
 
-;; Load each module only when its turn arrives. Plugins install the theme
-;; and mappings before features register their own commands and hooks.
-(local features
-  [:config.plugins
-   :config.lsp
-   :config.annotate
-   :config.keymaps
-   :config.pickers
-   :config.zoxide
-   :config.worktrunk_command
-   :config.review
-   :config.permalink
-   :config.processes
-   :config.statusline
-   :config.terminal
-   :config.zoom
-   :config.claude
-   :config.termbg])
-
-(each [_ name (ipairs features)]
+(fn setup [name ...]
+  "Start one feature before loading the next and return its public functions."
   (local feature (require name))
-  (feature.setup))
+  (feature.setup ...)
+  feature)
+
+(setup :config.plugins)
+(setup :config.lsp)
+(setup :config.annotate)
+(setup :config.keymaps)
+(local pickers (setup :config.pickers))
+(setup :config.zoxide)
+(setup :config.worktrunk_command)
+(setup :config.review {:on_first_visit pickers.changed_files})
+(setup :config.permalink)
+(setup :config.processes)
+(setup :config.statusline)
+(setup :config.terminal)
+(setup :config.zoom)
+(setup :config.claude)
+(setup :config.termbg)
+nil

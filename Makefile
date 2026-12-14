@@ -39,9 +39,9 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async 
 	themes/core $(FENNEL_THEMES:%=themes/%) anysphere modus redshift \
 	themes/redshift/zed themes/redshift/sublime \
 	redshift_highlights modus_highlights breadcrumbs statusline/style statusline/layout statusline \
-	terminal termbg document_highlight processes zoxide zoom claude git github \
+	float terminal termbg document_highlight processes zoxide zoom claude git github \
 	languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
-	worktrunk worktrunk_command worktrees explorer permalink picker_ui pickers commands \
+	worktrunk worktrunk_command worktrees worktree_picker explorer permalink picker_ui pickers commands \
 	annotate/path annotate/prompt annotate/cache annotate/stream annotate/documents annotate/context \
 	annotate/render annotate/ranges annotate/process annotate \
 	annotate_cache annotate_stream annotate_context annotate_render \

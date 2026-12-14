@@ -8,10 +8,7 @@
 (local check state.check)
 
 ;; Lua callers observe busy and can replace the first-visit picker.
-(fn first-visit []
-  "Open the changed-file picker on the first visit to a review workspace."
-  ((. (require :config.pickers) :changed_files)))
-(local review {:busy false :on_first_visit first-visit
+(local review {:busy false :on_first_visit nil
                :current state.current :remember state.remember :save_session state.save_session
                :branch_name worktree.branch_name :stack_query github.stack_query :open github.open
                :order_entries github.order_entries :starting_pr github.starting_pr
@@ -114,8 +111,10 @@
   (local (ok err) (pcall action))
   (when (not ok) (report err)))
 
-(fn setup []
-  "Register review commands and save stack progress on directory changes and exit."
+(fn setup [opts]
+  "Register review commands and hooks, optionally choosing what opens in a new review."
+  (when (?. opts :on_first_visit)
+    (set review.on_first_visit opts.on_first_visit))
   (ReviewPR.setup)
   (ReviewStack.setup)
   (local command vim.api.nvim_create_user_command)
