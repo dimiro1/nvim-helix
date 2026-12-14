@@ -565,10 +565,11 @@ For Redshift changes, run `make extras` after rebuilding and include any
 updated files under `extras/`. Startup needs only Lua.
 
 The review tests use Python 3 for a fixture-backed `gh` executable. Git,
-Worktrunk, and Neovim run normally against temporary repositories; GitHub credentials and
-network access are not needed for those tests. An optional real GitHub check
-is available through `make test-review-live`; see
-[`tests/fixtures/review/`](tests/fixtures/review/README.md) for its inputs.
+Worktrunk and Neovim run against temporary repositories without GitHub
+credentials or network access. To check a real stack, follow the
+[fixture guide](tests/fixtures/review/README.md) and run `make test-review-live`.
+Edit [the check](fnl/scripts/test_review_live.fnl) in Fennel and run
+`make fennel` to regenerate `scripts/test_review_live.lua`.
 
 Worktrunk is required for the integration tests and installed in CI. Tests
 check its actual worktree paths, custom path templates, cleanup, diff counts,

@@ -44,7 +44,9 @@ for changes there.
 - [x] Keep [the palette generator](scripts/modus_palettes.lua) in Lua.
   Neovim's built-in LPeg reads the upstream Emacs Lisp as data, including
   syntax Fennel cannot read. Refreshing palettes needs only Git and Neovim.
-- [ ] Review the optional GitHub stack check in `scripts/test_review_live.lua`.
+- [x] Compile the [optional GitHub stack check](fnl/scripts/test_review_live.fnl)
+  to its existing Lua path. Verify stack order and cleanup offline with the
+  same fixtures as the review commands.
 - [x] Compile the keymap, autocommand and workflow checks from Fennel
   into temporary Lua files. Run each in a clean Neovim with `make test-fennel`.
 - [ ] Audit the test suite separately. Keep the Lua annotation fixture

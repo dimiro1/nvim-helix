@@ -168,6 +168,52 @@ T['workflow']['fetches all stack pages and skips closed PRs while advancing'] = 
   ]]), { 125, 141, 141, true })
 end
 
+local function check_fixture_stack(order)
+  local script = vim.fn.fnamemodify('scripts/test_review_live.lua', ':p')
+  local result = in_child(([[
+    local check = assert(loadfile(%q))
+    local exit, message, cloned
+    local workspaces, review = require('config.worktrees'), require('config.review')
+    local function picker() error('unexpected interactive picker') end
+    workspaces.on_first_visit, review.on_first_visit = picker, picker
+    vim.cmd.cd(H.base)
+    -- Hand the script our existing throwaway clone and intercept only the editor exit.
+    local editor = setmetatable({
+      env = { NVIM_REVIEW_TEST_REPO = 'review-tests/demo', NVIM_REVIEW_TEST_STACK = '42',
+        NVIM_REVIEW_TEST_PRS = %q },
+      fn = setmetatable({ tempname = function() return H.repo end }, { __index = vim.fn }),
+      system = function(argv)
+        assert(vim.deep_equal(argv, { 'gh', 'repo', 'clone', 'review-tests/demo', H.repo,
+          '--', '--quiet', '--single-branch' }))
+        cloned = true
+        return { wait = function() return { code = 0 } end }
+      end,
+      cmd = setmetatable({ cd = vim.cmd.cd }, { __call = function(_, cmd)
+        if cmd == 'qall!' or cmd == 'cquit 1' then exit = cmd else vim.cmd(cmd) end
+      end }),
+    }, { __index = vim, __newindex = vim })
+    local stderr = { write = function(_, text) message = text end }
+    setfenv(check, setmetatable({ vim = editor, io = { stderr = stderr } }, { __index = _G }))()
+    local cleanup = { cloned, vim.fn.isdirectory(H.repo), vim.fn.isdirectory(H.state_dir),
+      #vim.fn.glob(H.repo .. '.review-pr-*', false, true), vim.notify == H.capture_notice,
+      workspaces.on_first_visit == picker and review.on_first_visit == picker }
+    return { exit = exit, message = message, cleanup = cleanup }
+  ]]):format(script, order))
+  eq(result.cleanup, { true, 0, 0, 0, true, true }, result.message)
+  return result
+end
+
+T['workflow']['the optional stack check verifies and cleans a fixture clone offline'] = function()
+  local result = check_fixture_stack('125,141,112')
+  eq(result.exit, 'qall!', result.message)
+end
+
+T['workflow']['the optional stack check reports an order mismatch and still cleans up'] = function()
+  local result = check_fixture_stack('125,112,141')
+  eq(result.exit, 'cquit 1')
+  eq(result.message:find('unexpected stack order at position 2', 1, true) ~= nil, true, result.message)
+end
+
 T['workflow']['ReviewOpen opens the current PR using saved metadata without a GitHub request'] = function()
   eq(in_child([[
     H.command('ReviewPR 125')

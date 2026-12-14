@@ -492,7 +492,10 @@ The build checks both rows and generates colors/dusk.lua for Neovim.
 Modus and Standard share one declaration in fnl/config/themes/modus.fnl.
 Changing a group there affects all 14 variants. Try :colorscheme
 modus-operandi and :colorscheme standard-dark to check both backgrounds.
-Run make palettes only when refreshing colors from upstream.
+Run make palettes only when refreshing colors from upstream. It downloads
+both repositories and runs scripts/modus_palettes.lua in clean Neovim.
+The script uses Neovim's built-in LPeg to read palette data without
+executing Emacs Lisp or loading a Fennel compiler.
 
 For a family, replace :palette with :palettes, a table keyed by colorscheme
 name. List those names in order in :variants, for example [:dawn :dusk].
