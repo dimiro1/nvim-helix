@@ -73,9 +73,9 @@
   (table.insert block (sym :nil))
   block)
 
-(fn defasync [name params ...]
+(fn async-fn [name params ...]
   "Define a function returning a named Neovim task, with an optional docstring."
-  (assert (and (sym? name) (sequence? params)) "Expected (defasync name [args] ...)")
+  (assert (and (sym? name) (sequence? params)) "Expected (async-fn name [args] ...)")
   (local body [...])
   (local doc (when (and (> (length body) 1) (= :string (type (. body 1))))
                (table.remove body 1)))
@@ -150,4 +150,4 @@
        {:run ,run
         :setup (fn [] ,register)})))
 
-{: defkeys : lazy-call : augroup : defasync : command! : defcommand}
+{: defkeys : lazy-call : augroup : async-fn : command! : defcommand}

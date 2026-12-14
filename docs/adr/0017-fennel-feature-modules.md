@@ -12,7 +12,7 @@ Fennel compiles ahead of time, so startup, plugins, and tests can keep using
   table, e.g. `{: setup : toggle :is_open open?}`. Internal calls use the
   local names directly.
 - Put a docstring immediately after the parameter vector of a named
-  function, macro or `defasync` task. Describe the result, side effect or
+  function, macro or `async-fn` task. Describe the result, side effect or
   surprising case a caller needs to know. Use comments inside the body
   when the reason for an implementation choice deserves explanation.
 - Use `setup()` to register native commands and hooks. Repeating setup

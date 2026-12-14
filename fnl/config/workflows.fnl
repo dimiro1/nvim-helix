@@ -1,7 +1,7 @@
-(import-macros {: defasync} :fnl.config.macros)
+(import-macros {: async-fn} :fnl.config.macros)
 (local await-system (. (require :config.async) :checked))
 
-(defasync directory-entries [root]
+(async-fn directory-entries [root]
   "List unique directories using NUL-delimited paths so filenames may contain newlines."
   (let [files (await-system [:rg "--files" "--hidden" "-g" "!.git" "-0"] {:cwd root} 1)
         dirs {}]
@@ -9,7 +9,7 @@
       (tset dirs (vim.fs.dirname path) true))
     (doto (vim.tbl_keys dirs) (table.sort))))
 
-(defasync listeners [port parse-pids]
+(async-fn listeners [port parse-pids]
   "Resolve each listening PID once, using ? if the process exits before ps runs."
   (let [sockets (await-system [:lsof "-nP" (.. "-iTCP:" port) "-sTCP:LISTEN" "-t"] {} 1)
         pids (parse-pids (vim.split sockets.stdout "\n"))]

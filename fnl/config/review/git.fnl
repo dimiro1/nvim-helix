@@ -1,9 +1,9 @@
-(import-macros {: defasync} :fnl.config.macros)
+(import-macros {: async-fn} :fnl.config.macros)
 (local git (require :config.git))
 (local github (require :config.github))
 (local async (require :config.async))
 
-(defasync fetch-snapshot [root snapshot]
+(async-fn fetch-snapshot [root snapshot]
   "Fetch the pinned head and base commits before computing their merge base."
   (let [head snapshot.head_sha
         base snapshot.base_sha]

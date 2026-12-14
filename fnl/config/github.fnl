@@ -1,4 +1,4 @@
-(import-macros {: defasync} :fnl.config.macros)
+(import-macros {: async-fn} :fnl.config.macros)
 (local git (require :config.git))
 (local async (require :config.async))
 
@@ -8,7 +8,7 @@
   (when (or (not ok) (not= :table (type value))) (error "invalid JSON response" 0))
   value)
 
-(defasync resolve-origin [root]
+(async-fn resolve-origin [root]
   "Fetch metadata for origin even if gh defaults to the fork's upstream."
   (local remote (git.origin root git.run))
   (local repo (async.checked [:gh :repo :view remote "--json" "nameWithOwner,url"]

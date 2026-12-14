@@ -69,21 +69,23 @@
 
 ;; The wrapper owns the docstring. A task may also simply return a string.
 (local (task run literal) (fennel.eval
-  "(import-macros {: defasync : defcommand} :fnl.config.macros)
-   (local vim {:async {:run (fn [_ f] (f))}})
-   (defasync example [] \"Describe the task.\" \"result\")
-   (defasync literal [] \"result\")
+  "(import-macros {: async-fn : defcommand} :fnl.config.macros)
+   (local vim {:async {:run (fn [name f] (values (f) name))}})
+   (async-fn example [x] \"Describe the task.\" x)
+   (async-fn literal [] \"result\")
    (defcommand Example \"Describe the command.\" [] \"done\")
    (values example Example.run literal)"
   {:useMetadata true :allowedGlobals ["require" "pcall"]}))
 (assert (= "Describe the task." (fennel.metadata:get task :fnl/docstring)))
 (assert (= "Describe the command." (fennel.metadata:get run :fnl/docstring)))
-(assert (= "result" (task) (literal)))
+(local (result task-name) (task "result"))
+(assert (= "example" task-name))
+(assert (= "result" result (literal)))
 (assert (= "done" (run)))
 
 (fn reject [form expected macro-name]
-  "Check the compiler diagnostic for an invalid command declaration."
-  (local src (.. "(import-macros {: command! : defcommand} :fnl.config.macros) ("
+  "Check the compiler diagnostic for an invalid command or task declaration."
+  (local src (.. "(import-macros {: command! : defcommand : async-fn} :fnl.config.macros) ("
                  (or macro-name :defcommand) " " form ")"))
   (local (ok result) (pcall fennel.compileString src))
   (assert (and (not ok) (string.find (tostring result) expected 1 true))
@@ -102,4 +104,5 @@
 (reject ":Test :Doc" "Missing command callback" :command!)
 (reject ":Test :Doc print []" "Expected command options" :command!)
 (reject ":Test :Doc print {:desc :Other}" "Command description already supplied" :command!)
+(reject "lookup x x" "Expected (async-fn name [args] ...)" :async-fn)
 (print "Command declarations verified")

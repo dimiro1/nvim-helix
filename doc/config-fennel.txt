@@ -82,7 +82,7 @@ The functions are local to the file. The last table is what require
 returns. Inside the file call (file-name 0) directly. Outside, a Lua
 caller uses module.file_name(0). Only export what other code needs.
 
-Give each named function, macro and defasync task a docstring right after
+Give each named function, macro and async-fn task a docstring right after
 its parameter vector. Describe what a caller gets back or what changes.
 With fennel-ls attached, put the cursor on file-name and press Space k to
 read its documentation. This works across modules too. Try Space k on
@@ -282,12 +282,13 @@ Go also cleans up on BufUnload.
 ==============================================================================
 Run a task without blocking the editor                      *config-fnl-async*
 
-Use defasync when callers need a task they can wait for or observe. This
-example asks Git for a repository root. >fennel
-    (import-macros {: defasync} :fnl.config.macros)
+Use async-fn to define a named function that starts a task on each call.
+Use fn for a helper that runs inside an existing task, even if it yields.
+This example asks Git for a repository root. >fennel
+    (import-macros {: async-fn} :fnl.config.macros)
     (local await-system (. (require :config.async) :checked))
 
-    (defasync find-root [dir]
+    (async-fn find-root [dir]
       "Return a task that resolves to the Git root containing dir."
       (let [out (await-system [:git :rev-parse "--show-toplevel"]
                               {:cwd dir :text true})]
