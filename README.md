@@ -558,6 +558,7 @@ For a specific task, jump to a section in Neovim or open a working example.
 | Handle a bang or custom completion | `:help config-fnl-command` | [Worktrunk](fnl/config/worktrunk_command.fnl) |
 | Add a key or text object | `:help config-fnl-keys` | [Keymaps](fnl/config/keymap_specs.fnl) |
 | Handle an event or filetype | `:help config-fnl-events` | [Go](fnl/ftplugin/go.fnl) |
+| Configure a language server | `:help config-fnl-lsp` | [Pyright](fnl/config/languages/python.fnl) |
 | Run a background task | `:help config-fnl-async` | [Review fetching](fnl/config/review/git.fnl) |
 | Change highlight groups | `:help config-fnl-colors` | [Redshift](fnl/config/themes/redshift.fnl) |
 | Export Redshift colors | `:help config-fnl-colors` | [Theme exports](fnl/config/redshift.fnl) |

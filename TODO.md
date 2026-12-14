@@ -26,7 +26,7 @@ using the configuration. Check an item off after its behavior and tests agree.
       whole words in `mini.hipatterns`.
     - [x] Remove the retired file explorer migration. Load the declared
       packages directly and verify the active plugin names and sources.
-    - [x] Review the [Go filetype hooks](fnl/config/languages/go.fnl).
+    - [x] Review the [Go filetype hooks](fnl/config/go.fnl).
       Keep setup and cleanup together. Preserve replacement commands and
       mappings on filetype changes and the formatting choice on reload.
     - [x] Declare preview contents alongside row labels in the command
@@ -182,9 +182,6 @@ for changes there.
   installs, compiler availability, CI, review diffs and stale output.
   Record the decision and update the build and contributor instructions
   together. This decision only covers compiler output.
-- [ ] **Language configuration** — look for language-specific behavior
-  that belongs in an after/ftplugin, following [Go](fnl/ftplugin/go.fnl).
-  Keep shared LSP behavior in the LSP setup.
 
 ## Ideas to evaluate
 
@@ -196,6 +193,10 @@ for changes there.
 
 ## Completed
 
+- [x] **Language configuration** — review all six [server modules](fnl/config/languages/).
+  Load [Go editing tools](fnl/config/go.fnl) from the [Go ftplugin](fnl/ftplugin/go.fnl).
+  Keep Pyright initialization and the Java class reader with their servers.
+  Leave completion, hover and reference highlights in the [LSP setup](fnl/config/lsp.fnl).
 - [x] Use [`vim.log` for background failures](doc/config-fennel.txt).
   Log failed Zoxide visits, invalid annotation cache entries and cleanup
   failures. Keep actionable errors in `vim.notify` and omit private content.

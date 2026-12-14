@@ -12,6 +12,7 @@ need the same checks or the same callback wiring.
     Add a command from scratch               |config-fnl-command|
     Give it a key                            |config-fnl-keys|
     Register events and filetype defaults    |config-fnl-events|
+    Configure language servers               |config-fnl-lsp|
     Run a task without blocking the editor   |config-fnl-async|
     Log a background failure                 |config-fnl-log|
     Change a theme                           |config-fnl-colors|
@@ -63,7 +64,7 @@ compiler when rebuilding the configuration.
     Statusline layout        fnl/config/statusline/layout.fnl
     Statusline colors        fnl/config/statusline/style.fnl
     Go buffer entry point    fnl/ftplugin/go.fnl
-    Go commands and hooks    fnl/config/languages/go.fnl
+    Go commands and hooks    fnl/config/go.fnl
     Async process helpers    fnl/config/async.fnl
     Git operations           fnl/config/git.fnl
     GitHub CLI requests      fnl/config/github.fnl
@@ -347,7 +348,7 @@ how Neovim handles a bang and escaped spaces in the current buffer. >fennel
 Try :GuideArgs! two\ words three. The first item in fargs is "two words"
 and bang is true. Omit :buffer for a global command. Other options, such
 as :complete, go straight to Neovim. See fnl/config/worktrunk_command.fnl
-for :WtRemove and fnl/config/languages/go.fnl for a buffer-local example.
+for :WtRemove and fnl/config/go.fnl for a buffer-local example.
 
 Use defcommand for parsing, prompting or a separate .run entry point.
 Its description also serves as the docstring for .run. Direct calls to
@@ -431,7 +432,7 @@ Two other lists in the same declaration make paired mappings.
     :motions       [:f "@function.outer" "function"] gives ]f and [f.
 
 Keep a buffer-local shortcut with the feature that knows when it applies.
-For example, terminal.fnl binds Ctrl-o on TermOpen and languages/go.fnl
+For example, terminal.fnl binds Ctrl-o on TermOpen and fnl/config/go.fnl
 removes the source/test shortcut when the filetype changes. Use
 :verbose nmap <buffer> to inspect local mappings. For plugin-provided
 shortcuts such as Mini's text operators, see fnl/config/plugins.fnl.
@@ -501,13 +502,15 @@ own defaults. Leave it out of fnl/init.fnl. In fnl/ftplugin/go.fnl,
 go.attach sets up the current buffer. Appending to b:undo_ftplugin keeps
 Neovim's own cleanup intact when the filetype changes.
 
-Keep setup and cleanup together. In fnl/config/languages/go.fnl, attach
+Keep setup and cleanup together. In fnl/config/go.fnl, attach
 installs the Go commands, mapping and hooks. Both BufUnload and a filetype
 change call undo. It checks the current callbacks before deleting commands
 and mappings so a replacement survives. The buffer keeps its formatting
 preference for the next time it loads.
 
-Language server settings ~
+==============================================================================
+Configure language servers                                    *config-fnl-lsp*
+
 Choose languages in fnl/init.fnl. For example, to start only Pyright and
 fennel-ls and skip automatic reference highlights, use >
     (setup :config.lsp
@@ -530,9 +533,20 @@ filetypes lists the buffers it handles, and root_markers gives the project
 search order. Add languages/<file> to FENNEL_MODULES in the Makefile and
 the file stem to :languages in fnl/init.fnl. Run make fennel and restart.
 
-Put native callbacks in :server, as Python does with :on_init for the
-project interpreter. Use setup and teardown for extra hooks such as
-Java's jdt:// class reader. Lua settings in lua.fnl also drive make check.
+Where should a language feature live? ~
+
+    Before detection        Java's BufReadCmd reads jdt:// classes before
+                            it sets the filetype. Its setup and teardown
+                            follow the server selection.
+    On filetype detection   Use an ftplugin for buffer commands, mappings
+                            and save hooks. See |config-fnl-events|.
+    On client startup       Use :server callbacks. Python's :on_init picks
+                            the project interpreter once per client.
+    Across languages        Edit fnl/config/lsp.fnl for shared completion,
+                            hover and reference highlighting.
+
+TypeScript, Fennel and Lua only need server settings. The Lua settings
+also drive make check.
 
 ==============================================================================
 Run a task without blocking the editor                      *config-fnl-async*

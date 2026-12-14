@@ -237,6 +237,11 @@ the servers together. A standalone caller starts with an empty selection.
 Old Lua helper names resolve through the selected modules' `legacy` tables.
 New callers can require a language directly without enabling its server.
 
+Pyright chooses the project interpreter once per client in `on_init`.
+Java's `BufReadCmd` must handle `jdt://` before the reader sets the
+filetype, so the hook follows the Java server selection. TypeScript,
+Fennel and Lua need only server settings.
+
 Completion and reference highlighting apply to capable clients, including
 those attached by other plugins. Changing either setting updates existing
 buffers. The [highlight module](../../fnl/config/document_highlight.fnl)
@@ -309,9 +314,14 @@ Its six argument-free commands pass their functions straight to
 ## Filetype plugins
 
 `fnl/ftplugin/go.fnl` compiles to `after/ftplugin/go.lua`. Neovim applies
-its own Go defaults first, including real tabs. The filetype plugin adds
-the buffer-local source/test command and mapping. A single `BufWritePre`
-callback organizes imports and formats the buffer in that order.
+its own Go defaults first, including real tabs. The filetype plugin loads
+[Go editing tools](../../fnl/config/go.fnl) independently of the LSP
+configuration. Selecting gopls leaves these tools unloaded. Existing
+callers of `config.languages.go` load them on the first helper call.
+
+The buffer-local source/test command and mapping work without a server.
+A single `BufWritePre` callback asks gopls to organize imports before
+requesting formatting from attached providers.
 The save hook follows the buffer's filetype, including after `:setfiletype`.
 Cleanup runs through `b:undo_ftplugin` when the filetype changes and
 `BufUnload` when the buffer leaves memory.

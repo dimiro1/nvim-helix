@@ -120,7 +120,8 @@ or run :2,4Permalink open to view lines 2 through 4. Links use the current
 commit on GitHub, GitLab or Codeberg. Push that commit before sharing.
 Local edits won't appear in the link and may shift the line numbers.
 
-In Go, Space t switches between a source file and its existing test.
+In Go, Space t or :GoAlternate switches between a source file and its
+existing test. You can use either one before the language server starts.
 With gopls running, saving organizes imports and formats the file.
 Use |:GoFormatOnSaveToggle| if you need to save without those changes.
 

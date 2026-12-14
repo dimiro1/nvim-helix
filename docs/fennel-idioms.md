@@ -67,7 +67,7 @@ inspired the [local macro](../fnl/config/macros.fnlm). It chooses the
 global or buffer-local Neovim API at compile time. The callback receives
 Neovim's command table unchanged. In `:WtRemove`, destructuring
 `[{: fargs : bang}]` gives the handler both the list of arguments and the
-flag that controls `--force`. The [Go toggle](../fnl/ftplugin/go.fnl) uses
+flag that controls `--force`. The [Go toggle](../fnl/config/go.fnl) uses
 `:buffer` for local scope. Neither needs a runtime dependency.
 
 ## Point macro errors at the offending declaration
