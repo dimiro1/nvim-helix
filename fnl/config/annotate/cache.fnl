@@ -1,5 +1,6 @@
 ;; Reuse notes only when the file, worktree, text and model inputs match.
 (local uv vim.uv)
+(local log (require :config.annotate.log))
 (local {: canonical} (require :config.annotate.path))
 (local prompt-version (. (require :config.annotate.prompt) :version))
 
@@ -28,10 +29,22 @@
   (when file
     (local text (file:read "*a"))
     (file:close)
-    (case (pcall vim.json.decode text)
-      (true entry) (when (and (= :table (type entry)) (= entry.version 1)
-                              (= :table (type entry.notes)) (vim.islist entry.notes))
-                     entry))))
+    (local (ok entry) (pcall vim.json.decode text))
+    (if (and ok (= :table (type entry)) (= entry.version 1)
+             (= :table (type entry.notes)) (vim.islist entry.notes))
+        entry
+        (do
+          (log.warn (if (not text) "could not read annotation cache file"
+                        ok "invalid annotation cache entry"
+                        "invalid annotation cache JSON"))
+          nil))))
+
+(fn unlink [file]
+  "Report failed cache cleanup unless the file is already gone."
+  (local (ok _ code) (uv.fs_unlink file))
+  (when (and (not ok) (not= code :ENOENT))
+    (log.warn "could not remove annotation cache file" {: code}))
+  nil)
 
 (fn replace [final data]
   "Publish only a complete, closed temporary file and remove it if replacement fails."
@@ -40,7 +53,7 @@
       (let [written (uv.fs_write fd data 0)
             closed (uv.fs_close fd)]
         (if (and (= written (length data)) closed (uv.fs_rename tmp final)) true
-            (do (uv.fs_unlink tmp) false)))))
+            (do (unlink tmp) false)))))
 
 (fn write [id entry]
   "Save an entry atomically and return false if the cache cannot be written."
@@ -49,7 +62,7 @@
 
 (fn delete [id]
   "Forget an entry, ignoring a file that has already disappeared."
-  (uv.fs_unlink (path id))
+  (unlink (path id))
   nil)
 
 {:PROMPT_VERSION prompt-version : dir : content : key : read : write : delete}

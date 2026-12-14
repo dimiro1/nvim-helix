@@ -1,5 +1,6 @@
 -- Generated from fnl/config/annotate/process.fnl by make fennel. Edit the Fennel source.
 local stream = require("config.annotate.stream")
+local log = require("config.annotate.log")
 local function exit_error(name, out)
   if (out.code ~= 0) then
     return (string.match(vim.trim((out.stderr or "")), "[^\n]+$") or string.format("%s exited with code %d", name, out.code))
@@ -73,12 +74,20 @@ local function reader(backend, on_note, on_exit)
   end
   return feed, finish
 end
-local function start(_11_, on_note, on_exit)
-  local backend = _11_.backend
-  local model = _11_.model
-  local prompt = _11_.prompt
-  local root = _11_.root
-  local input = _11_.input
+local function cleanup(dir)
+  local ok, _, code = vim.uv.fs_rmdir(dir)
+  if (not ok and (code ~= "ENOENT")) then
+    log.warn("could not remove annotation working directory", {code = code})
+  else
+  end
+  return nil
+end
+local function start(_12_, on_note, on_exit)
+  local backend = _12_.backend
+  local model = _12_.model
+  local prompt = _12_.prompt
+  local root = _12_.root
+  local input = _12_.input
   local spec = stream.backends[backend]
   local argv = spec.argv(model, prompt)
   local cwd, err
@@ -91,40 +100,40 @@ local function start(_11_, on_note, on_exit)
     return nil, ("could not create Codex working directory: " .. tostring(err))
   else
     local feed, finish = reader(backend, on_note, on_exit)
-    local cleanup
-    local function _13_()
+    local release
+    local function _14_()
       if spec.isolated then
-        return vim.uv.fs_rmdir(cwd)
+        return cleanup(cwd)
       else
         return nil
       end
     end
-    cleanup = _13_
+    release = _14_
     local opts
-    local function _15_(_, data)
+    local function _16_(_, data)
       if data then
-        local function _16_()
+        local function _17_()
           return feed(data)
         end
-        return vim.schedule(_16_)
+        return vim.schedule(_17_)
       else
         return nil
       end
     end
-    opts = {cwd = cwd, stdin = input, text = true, stdout = _15_}
+    opts = {cwd = cwd, stdin = input, text = true, stdout = _16_}
     local ok, proc
-    local function _18_(out)
-      cleanup()
-      local function _19_()
+    local function _19_(out)
+      release()
+      local function _20_()
         return finish(out)
       end
-      return vim.schedule(_19_)
+      return vim.schedule(_20_)
     end
-    ok, proc = pcall(vim.system, argv, opts, _18_)
+    ok, proc = pcall(vim.system, argv, opts, _19_)
     if ok then
       return proc
     else
-      cleanup()
+      release()
       return nil, tostring(proc)
     end
   end

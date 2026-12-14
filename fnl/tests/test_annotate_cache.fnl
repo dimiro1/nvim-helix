@@ -2,7 +2,7 @@
 (import-macros {: deftest} :fnl.tests.macros)
 (local test (require :mini.test))
 (local child (test.new_child_neovim))
-(local {: eq : neq : matches} (dofile "tests/helpers/expect.lua"))
+(local {: eq : neq : matches : contains} (dofile "tests/helpers/expect.lua"))
 
 (fn prepare []
   "Give the child a private cache and one reusable source buffer."
@@ -28,8 +28,12 @@
 
 (fn restart []
   "Start each case with an empty cache."
-  (child.restart ["-u" "init.lua"])
+  (child.restart ["--cmd" "let $XDG_STATE_HOME = tempname()" "-u" "init.lua"])
   (child.lua_func prepare))
+
+(fn log-path []
+  "Locate this child's private annotation log."
+  (.. (child.fn.stdpath :log) "/annotate.log"))
 
 (local T (test.new_set {:hooks {:pre_case restart :post_once child.stop}}))
 (local entry
@@ -112,7 +116,8 @@
   (eq (child.lua_func #(_G.fixture.cache.read (_G.fixture.key :m :x))) entry))
 
 (deftest T "read of an unwritten key is nil"
-  (eq (child.lua_func #(= (_G.fixture.cache.read (_G.fixture.key :m :never)) nil)) true))
+  (eq (child.lua_func #(= (_G.fixture.cache.read (_G.fixture.key :m :never)) nil)) true)
+  (eq (child.fn.filereadable (log-path)) 0))
 
 (deftest T "reads an existing version 1 entry without rewriting it"
   (child.lua_func
@@ -126,14 +131,20 @@
   "Check whether the cache treats a malformed entry as a miss."
   (child.lua_func (fn [data] (= (_G.fixture.seed data) nil)) json))
 
-(deftest T "read of corrupt JSON is nil"
-  (eq (rejected? "{") true))
+(deftest T "corrupt JSON is a cache miss with a warning that omits the notes"
+  (child.lua_func (fn [] (set vim.notify (fn [msg] (error msg)))))
+  (eq (rejected? "{\"notes\":[\"private note\"") true)
+  (local warning (. (child.fn.readfile (log-path)) 2))
+  (contains warning "[WARN]")
+  (contains warning "invalid annotation cache JSON")
+  (eq (warning:find "private note" 1 true) nil))
 
 (deftest T "read of a wrong version is nil"
   (eq (rejected? (vim.json.encode {:version 2})) true))
 
 (deftest T "read of an entry whose notes are not a list is nil"
-  (eq (rejected? (vim.json.encode {:version 1 :file_done true :notes :x})) true))
+  (eq (rejected? (vim.json.encode {:version 1 :file_done true :notes :x})) true)
+  (contains (. (child.fn.readfile (log-path)) 2) "invalid annotation cache entry"))
 
 (deftest T "delete removes the entry and is idempotent"
   (write-entry)
@@ -143,7 +154,18 @@
       (local id (key :m :x))
       (cache.delete id)
       (assert (= (cache.read id) nil))
-      (assert (pcall cache.delete id)))))
+      (assert (pcall cache.delete id))))
+  (eq (child.fn.filereadable (log-path)) 0))
+
+(deftest T "a failed delete records the filesystem code without the cache path"
+  (child.lua_func
+    (fn []
+      (set vim.uv.fs_unlink (fn [] (values nil "permission denied: private-path" :EACCES)))
+      (_G.fixture.cache.delete :private-key)))
+  (local warning (. (child.fn.readfile (log-path)) 2))
+  (contains warning "could not remove annotation cache file")
+  (contains warning "EACCES")
+  (eq (warning:find "private-" 1 true) nil))
 
 (deftest T "notes must be an array, even when empty"
   (local prefix "{\"version\":1,\"file_done\":true,\"notes\":")

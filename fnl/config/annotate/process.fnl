@@ -1,5 +1,6 @@
 ;; Run the selected CLI and deliver streamed notes as they arrive.
 (local stream (require :config.annotate.stream))
+(local log (require :config.annotate.log))
 
 (fn exit-error [name out]
   "Prefer the last line of stderr when the model process fails."
@@ -44,6 +45,13 @@
              skipped))
   (values feed finish))
 
+(fn cleanup [dir]
+  "Remove an isolated working directory only if empty and log unexpected failures."
+  (local (ok _ code) (vim.uv.fs_rmdir dir))
+  (when (and (not ok) (not= code :ENOENT))
+    (log.warn "could not remove annotation working directory" {: code}))
+  nil)
+
 (fn start [{: backend : model : prompt : root : input} on-note on-exit]
   "Launch one CLI and deliver its callbacks on the main loop. Return a process or a launch error."
   (local spec (. stream.backends backend))
@@ -53,14 +61,14 @@
                        (values root nil)))
   (if (not cwd) (values nil (.. "could not create Codex working directory: " (tostring err)))
       (let [(feed finish) (reader backend on-note on-exit)
-            cleanup (fn [] (when spec.isolated (vim.uv.fs_rmdir cwd)))
+            release (fn [] (when spec.isolated (cleanup cwd)))
             opts {: cwd :stdin input :text true
                   :stdout (fn [_ data] (when data (vim.schedule #(feed data))))}
             (ok proc) (pcall vim.system argv opts
                         (fn [out]
-                          (cleanup)
+                          (release)
                           (vim.schedule #(finish out))))]
         (if ok proc
-            (do (cleanup) (values nil (tostring proc)))))))
+            (do (release) (values nil (tostring proc)))))))
 
 {: start}

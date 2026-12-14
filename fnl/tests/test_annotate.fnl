@@ -7,7 +7,7 @@
 
 (fn boot []
   "Start an isolated editor with both annotation CLIs replaced by fixtures."
-  (child.restart ["-u" "init.lua"])
+  (child.restart ["--cmd" "let $XDG_STATE_HOME = tempname()" "-u" "init.lua"])
   (child.lua_func
     (fn []
       (set _G.A (require :config.annotate))
@@ -557,6 +557,27 @@
   (eq (child.lua_func #(_G.A.busy)) false))
 
 (set T.errors (test.new_set {:hooks {:pre_case boot :post_once child.stop}}))
+
+(deftest T.errors "a Codex cleanup failure logs a warning and keeps the result"
+  (child.lua_func
+    (fn []
+      (vim.cmd "AnnotateBackend codex")
+      (set _G.notices [])
+      (local rmdir vim.uv.fs_rmdir)
+      (set vim.uv.fs_rmdir
+        (fn [dir]
+          (if (dir:find "-annotate-" 1 true)
+              (values nil "not empty: private-directory" :ENOTEMPTY)
+              (rmdir dir))))
+      (vim.cmd :Annotate)
+      nil))
+  (await-idle)
+  (eq (completions) 1)
+  (eq (child.lua_func #(length _G.notices)) 2)
+  (local warning (. (child.fn.readfile (.. (child.fn.stdpath :log) "/annotate.log")) 2))
+  (contains warning "could not remove annotation working directory")
+  (contains warning "ENOTEMPTY")
+  (eq (warning:find "private-directory" 1 true) nil))
 
 (deftest T.errors "launch failure releases tracking marks and the isolated Codex directory"
   (child.lua_func

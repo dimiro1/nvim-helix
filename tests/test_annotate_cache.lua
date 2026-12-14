@@ -5,6 +5,7 @@ local _local_1_ = dofile("tests/helpers/expect.lua")
 local eq = _local_1_.eq
 local neq = _local_1_.neq
 local matches = _local_1_.matches
+local contains = _local_1_.contains
 local function prepare()
   local root = vim.fn.tempname()
   local stdpath = vim.fn.stdpath
@@ -35,8 +36,11 @@ local function prepare()
   return nil
 end
 local function restart()
-  child.restart({"-u", "init.lua"})
+  child.restart({"--cmd", "let $XDG_STATE_HOME = tempname()", "-u", "init.lua"})
   return child.lua_func(prepare)
+end
+local function log_path()
+  return (child.fn.stdpath("log") .. "/annotate.log")
 end
 local T = test.new_set({hooks = {pre_case = restart, post_once = child.stop}})
 local entry = {version = 1, file_done = true, notes = {{line = 3, symbol = "foo", summary = "does foo", detail = "long foo", scope = "file", end_line = 9}, {line = 12, symbol = "bar", summary = "does bar", detail = "long bar", scope = "deep", stale = true}}}
@@ -158,6 +162,7 @@ local function _22_()
     return (_G.fixture.cache.read(_G.fixture.key("m", "never")) == nil)
   end
   eq(child.lua_func(_23_), true)
+  eq(child.fn.filereadable(log_path()), 0)
   return nil
 end
 T["read of an unwritten key is nil"] = _22_
@@ -179,23 +184,36 @@ local function rejected_3f(json)
   return child.lua_func(_26_, json)
 end
 local function _27_()
-  eq(rejected_3f("{"), true)
+  local function _28_()
+    local function _29_(msg)
+      return error(msg)
+    end
+    vim.notify = _29_
+    return nil
+  end
+  child.lua_func(_28_)
+  eq(rejected_3f("{\"notes\":[\"private note\""), true)
+  local warning = child.fn.readfile(log_path())[2]
+  contains(warning, "[WARN]")
+  contains(warning, "invalid annotation cache JSON")
+  eq(warning:find("private note", 1, true), nil)
   return nil
 end
-T["read of corrupt JSON is nil"] = _27_
-local function _28_()
+T["corrupt JSON is a cache miss with a warning that omits the notes"] = _27_
+local function _30_()
   eq(rejected_3f(vim.json.encode({version = 2})), true)
   return nil
 end
-T["read of a wrong version is nil"] = _28_
-local function _29_()
+T["read of a wrong version is nil"] = _30_
+local function _31_()
   eq(rejected_3f(vim.json.encode({version = 1, file_done = true, notes = "x"})), true)
+  contains(child.fn.readfile(log_path())[2], "invalid annotation cache entry")
   return nil
 end
-T["read of an entry whose notes are not a list is nil"] = _29_
-local function _30_()
+T["read of an entry whose notes are not a list is nil"] = _31_
+local function _32_()
   write_entry()
-  local function _31_()
+  local function _33_()
     local cache = _G.fixture.cache
     local key = _G.fixture.key
     local id = key("m", "x")
@@ -203,65 +221,82 @@ local function _30_()
     assert((cache.read(id) == nil))
     return assert(pcall(cache.delete, id))
   end
-  child.lua_func(_31_)
+  child.lua_func(_33_)
+  eq(child.fn.filereadable(log_path()), 0)
   return nil
 end
-T["delete removes the entry and is idempotent"] = _30_
-local function _32_()
+T["delete removes the entry and is idempotent"] = _32_
+local function _34_()
+  local function _35_()
+    local function _36_()
+      return nil, "permission denied: private-path", "EACCES"
+    end
+    vim.uv.fs_unlink = _36_
+    return _G.fixture.cache.delete("private-key")
+  end
+  child.lua_func(_35_)
+  local warning = child.fn.readfile(log_path())[2]
+  contains(warning, "could not remove annotation cache file")
+  contains(warning, "EACCES")
+  eq(warning:find("private-", 1, true), nil)
+  return nil
+end
+T["a failed delete records the filesystem code without the cache path"] = _34_
+local function _37_()
   local prefix = "{\"version\":1,\"file_done\":true,\"notes\":"
   for _, notes in ipairs({"{}", "{\"line\":1}", "null"}) do
     eq(rejected_3f((prefix .. notes .. "}")), true, notes)
   end
-  local function _33_(data)
+  local function _38_(data)
     return _G.fixture.seed(data)
   end
-  eq(child.lua_func(_33_, (prefix .. "[]}")), {version = 1, file_done = true, notes = {}})
+  eq(child.lua_func(_38_, (prefix .. "[]}")), {version = 1, file_done = true, notes = {}})
   return nil
 end
-T["notes must be an array, even when empty"] = _32_
-local function _34_()
-  local function _35_()
+T["notes must be an array, even when empty"] = _37_
+local function _39_()
+  local function _40_()
     local key = _G.fixture.key
     local cache = _G.fixture.cache
     local id = key("m", "x")
     local original = {version = 1, file_done = true, notes = {}}
     assert(cache.write(id, original))
     local rename = vim.uv.fs_rename
-    local function _36_()
+    local function _41_()
       return nil, "simulated failure"
     end
-    vim.uv.fs_rename = _36_
+    vim.uv.fs_rename = _41_
     local saved = cache.write(id, {version = 1, notes = {}, file_done = false})
     vim.uv.fs_rename = rename
     assert(((saved == false) and vim.deep_equal(cache.read(id), original)))
     return assert((#vim.fn.readdir(cache.dir()) == 1))
   end
-  child.lua_func(_35_)
+  child.lua_func(_40_)
   return nil
 end
-T["failed replacement leaves the previous entry intact and cleans up the temporary file"] = _34_
-local function _37_()
-  local function _38_()
+T["failed replacement leaves the previous entry intact and cleans up the temporary file"] = _39_
+local function _42_()
+  local function _43_()
     local key = _G.fixture.key
     local cache = _G.fixture.cache
     local root = _G.fixture.root
     vim.fn.writefile({"not a directory"}, root)
     return assert((cache.write(key("m", "x"), {version = 1, file_done = true, notes = {}}) == false))
   end
-  child.lua_func(_38_)
+  child.lua_func(_43_)
   return nil
 end
-T["an unavailable cache directory returns failure without raising"] = _37_
-local function _39_()
+T["an unavailable cache directory returns failure without raising"] = _42_
+local function _44_()
   write_entry()
   local dir
-  local function _40_()
+  local function _45_()
     return _G.fixture.cache.dir()
   end
-  dir = child.lua_func(_40_)
+  dir = child.lua_func(_45_)
   eq(#child.fn.glob((dir .. "/*"), false, true), 1)
   eq(#child.fn.glob((dir .. "/*.json"), false, true), 1)
   return nil
 end
-T["write leaves no tmp file behind"] = _39_
+T["write leaves no tmp file behind"] = _44_
 return T

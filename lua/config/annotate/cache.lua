@@ -1,5 +1,6 @@
 -- Generated from fnl/config/annotate/cache.fnl by make fennel. Edit the Fennel source.
 local uv = vim.uv
+local log = require("config.annotate.log")
 local _local_1_ = require("config.annotate.path")
 local canonical = _local_1_.canonical
 local prompt_version = require("config.annotate.prompt").version
@@ -23,20 +24,33 @@ local function read(id)
   if file then
     local text = file:read("*a")
     file:close()
-    local case_2_, case_3_ = pcall(vim.json.decode, text)
-    if ((case_2_ == true) and (nil ~= case_3_)) then
-      local entry = case_3_
-      if (("table" == type(entry)) and (entry.version == 1) and ("table" == type(entry.notes)) and vim.islist(entry.notes)) then
-        return entry
-      else
-        return nil
-      end
+    local ok, entry = pcall(vim.json.decode, text)
+    if (ok and ("table" == type(entry)) and (entry.version == 1) and ("table" == type(entry.notes)) and vim.islist(entry.notes)) then
+      return entry
     else
+      local function _2_()
+        if not text then
+          return "could not read annotation cache file"
+        elseif ok then
+          return "invalid annotation cache entry"
+        else
+          return "invalid annotation cache JSON"
+        end
+      end
+      log.warn(_2_())
       return nil
     end
   else
     return nil
   end
+end
+local function unlink(file)
+  local ok, _, code = uv.fs_unlink(file)
+  if (not ok and (code ~= "ENOENT")) then
+    log.warn("could not remove annotation cache file", {code = code})
+  else
+  end
+  return nil
 end
 local function replace(final, data)
   local fd, tmp = uv.fs_mkstemp((final .. ".XXXXXX"))
@@ -48,7 +62,7 @@ local function replace(final, data)
     if ((written == #data) and closed and uv.fs_rename(tmp, final)) then
       return true
     else
-      uv.fs_unlink(tmp)
+      unlink(tmp)
       return false
     end
   end
@@ -58,7 +72,7 @@ local function write(id, entry)
   return (ok and pcall(vim.fn.mkdir, dir(), "p") and replace(path(id), data))
 end
 local function delete(id)
-  uv.fs_unlink(path(id))
+  unlink(path(id))
   return nil
 end
 return {PROMPT_VERSION = prompt_version, dir = dir, content = content, key = key, read = read, write = write, delete = delete}
