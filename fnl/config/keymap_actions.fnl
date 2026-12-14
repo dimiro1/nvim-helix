@@ -1,4 +1,6 @@
 ;; Actions that depend on the editor state at the time of the keypress.
+(import-macros {: lazy-call} :fnl.config.macros)
+
 (fn move-text [direction]
   "Build a mapping that moves the current line or visual selection in the given direction."
   (fn []
@@ -19,30 +21,16 @@
     ((. (require :mini.ai) :select_textobject) kind id opts)))
 
 (fn width-resize-cmd [key has-right count]
-  "Build a resize command that moves the separator left for < or right for >."
-  ;; Growing the rightmost window moves its left border, reversing the direction.
-  (local grow (= (= key ">") has-right))
-  (string.format "vertical resize %s%d" (if grow "+" "-") count))
+  "Keep the original Lua entry point for callers that inspect the resize command."
+  ((. (require :config.windows) :width_resize_cmd) key has-right count))
 
 (fn resize-width [key]
-  "Build a mapping that moves the nearest vertical separator by the current count."
-  (fn []
-    (local has-right (not= (vim.fn.winnr :l) (vim.fn.winnr)))
-    (vim.cmd (width-resize-cmd key has-right vim.v.count1))))
-
-(fn before? [a b]
-  "Compare windows top to bottom, then left to right within a row."
-  (local [row-a col-a] (vim.api.nvim_win_get_position a))
-  (local [row-b col-b] (vim.api.nvim_win_get_position b))
-  (if (= row-a row-b) (< col-a col-b) (< row-a row-b)))
+  "Read the count and window layout only when the resize key is pressed."
+  (lazy-call :config.windows :resize_width key))
 
 (fn window-number [index]
-  "Build a mapping that focuses a numbered split in the current layout, ignoring floats."
-  (fn []
-    (local windows (icollect [_ win (ipairs (vim.api.nvim_tabpage_list_wins 0))]
-                     (when (= "" (. (vim.api.nvim_win_get_config win) :relative)) win)))
-    (table.sort windows before?)
-    (when (. windows index) (vim.api.nvim_set_current_win (. windows index)))))
+  "Resolve a numbered split in the active tab at keypress time."
+  (lazy-call :config.windows :focus index))
 
 (fn selected []
   "Return the selected completion index or -1 when nothing is highlighted."

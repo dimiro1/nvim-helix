@@ -1,10 +1,20 @@
 -- Generated from fnl/config/keymaps.fnl by make fennel. Edit the Fennel source.
 local specs = require("config.keymap_specs")
+local function default_gr_3f(_1_)
+  local lhs = _1_.lhs
+  local callback = _1_.callback
+  local and_2_ = lhs:match("^gr.") and ("function" == type(callback))
+  if and_2_ then
+    local source = debug.getinfo(callback, "S").source
+    and_2_ = ((source == "@vim/_core/defaults") or vim.endswith(source, "/vim/_core/defaults.lua"))
+  end
+  return and_2_
+end
 local function remove_default_gr_family()
   for _, mode in ipairs({"n", "x"}) do
     for _0, mapping in ipairs(vim.api.nvim_get_keymap(mode)) do
-      if (vim.startswith(mapping.lhs, "gr") and (#mapping.lhs > 2)) then
-        pcall(vim.keymap.del, mode, mapping.lhs)
+      if default_gr_3f(mapping) then
+        vim.keymap.del(mode, mapping.lhs)
       else
       end
     end

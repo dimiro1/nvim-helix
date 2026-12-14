@@ -29,64 +29,19 @@ local function pair_textobject(kind, id)
   return _3_
 end
 local function width_resize_cmd(key, has_right, count)
-  local grow = ((key == ">") == has_right)
-  local _6_
-  if grow then
-    _6_ = "+"
-  else
-    _6_ = "-"
-  end
-  return string.format("vertical resize %s%d", _6_, count)
+  return require("config.windows").width_resize_cmd(key, has_right, count)
 end
 local function resize_width(key)
-  local function _8_()
-    local has_right = (vim.fn.winnr("l") ~= vim.fn.winnr())
-    return vim.cmd(width_resize_cmd(key, has_right, vim.v.count1))
+  local function _6_()
+    return require("config.windows").resize_width(key)
   end
-  return _8_
-end
-local function before_3f(a, b)
-  local _local_9_ = vim.api.nvim_win_get_position(a)
-  local row_a = _local_9_[1]
-  local col_a = _local_9_[2]
-  local _local_10_ = vim.api.nvim_win_get_position(b)
-  local row_b = _local_10_[1]
-  local col_b = _local_10_[2]
-  if (row_a == row_b) then
-    return (col_a < col_b)
-  else
-    return (row_a < row_b)
-  end
+  return _6_
 end
 local function window_number(index)
-  local function _12_()
-    local windows
-    do
-      local tbl_26_ = {}
-      local i_27_ = 0
-      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-        local val_28_
-        if ("" == vim.api.nvim_win_get_config(win).relative) then
-          val_28_ = win
-        else
-          val_28_ = nil
-        end
-        if (nil ~= val_28_) then
-          i_27_ = (i_27_ + 1)
-          tbl_26_[i_27_] = val_28_
-        else
-        end
-      end
-      windows = tbl_26_
-    end
-    table.sort(windows, before_3f)
-    if windows[index] then
-      return vim.api.nvim_set_current_win(windows[index])
-    else
-      return nil
-    end
+  local function _7_()
+    return require("config.windows").focus(index)
   end
-  return _12_
+  return _7_
 end
 local function selected()
   return vim.fn.complete_info({"selected"}).selected
@@ -112,14 +67,14 @@ local function enter()
   end
 end
 local function cmdline_keys(menu, plain)
-  local function _19_()
+  local function _11_()
     if (1 == vim.fn.wildmenumode()) then
       return menu
     else
       return plain
     end
   end
-  return _19_
+  return _11_
 end
 local function delete_to_end()
   vim.fn.setcmdline(string.sub(vim.fn.getcmdline(), 1, (vim.fn.getcmdpos() - 1)))

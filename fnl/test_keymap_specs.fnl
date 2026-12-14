@@ -1,9 +1,12 @@
-;; Exercise mapping callbacks without invoking plugins or changing editor state.
+;; Check key callbacks, split actions and mapping ownership in a clean Neovim.
 (var calls [])
 (var actions nil)
+(var loading true)
 
 (fn spy [module]
   "Record plugin calls without opening a picker, changing a buffer or touching the clipboard."
+  (when loading
+    (assert (= module :config.keymap_actions) (.. "Unexpected keymap dependency: " module)))
   (if (= module :config.keymap_actions) actions
       (setmetatable {}
         {:__index (fn [_ method]
@@ -20,6 +23,7 @@
 
 (set actions (load-module "lua/config/keymap_actions.lua"))
 (local specs (load-module "lua/config/keymap_specs.lua"))
+(set loading false)
 (assert (= 0 (length calls)) "Callbacks ran when the module loaded")
 
 (fn check [lhs modes desc ...]
@@ -35,6 +39,12 @@
 (check "<Leader>F" :n "Open file picker (current dir)" :config.pickers :files_cwd)
 (check "<Leader>g" :n "Open changed file picker" :config.pickers :changed_files)
 (check "<Leader>w" :n "Window mode" :which-key :show {:keys "<C-w>"})
+(check "<C-w><" :n "Move vertical separator left" :config.windows :resize_width "<")
+(check "<C-w>>" :n "Move vertical separator right" :config.windows :resize_width ">")
+(for [index 1 4]
+  (local desc (.. "Go to window " index))
+  (check (.. "<C-w>" index) :n desc :config.windows :focus index)
+  (check (.. "<C-" index ">") [:n :i :t] desc :config.windows :focus index))
 (check "gr" :n "Goto references" :config.pickers :references)
 (check "gw" [:n :x] "Jump (flash)" :flash :jump)
 (check "<Leader>q" :n "Close buffer (keep splits)" :mini.bufremove :delete)
@@ -76,4 +86,32 @@
 (motion "f" "function" "@function.outer")
 (motion "t" "type" "@class.outer")
 (motion "a" "argument" "@parameter.inner")
-(print "Generated keymap callbacks verified")
+;; A standalone window module must work before any mappings or plugins are installed.
+(local windows (dofile "lua/config/windows.lua"))
+(vim.cmd "rightbelow vsplit")
+(local right (vim.api.nvim_get_current_win))
+(windows.focus 1)
+(local left (vim.api.nvim_get_current_win))
+(assert (not= left right))
+(local width (vim.api.nvim_win_get_width left))
+(windows.resize_width ">" 3)
+(assert (= (+ width 3) (vim.api.nvim_win_get_width left)))
+(windows.focus 2)
+(assert (= right (vim.api.nvim_get_current_win)))
+(windows.resize_width "<" 3)
+(assert (= width (vim.api.nvim_win_get_width left)))
+(vim.cmd.only)
+
+;; Only the built-in LSP mappings should yield their prefix to the references picker.
+(vim.opt.runtimepath:prepend (assert (vim.uv.cwd)))
+(local keymaps (require :config.keymaps))
+(local replacement (fn [] nil))
+(vim.keymap.set :n :grn replacement {:desc "vim.lsp.buf.rename()"})
+(vim.keymap.set :x :grz ":echo 'example'<CR>")
+(keymaps.setup)
+(keymaps.setup)
+(assert (= replacement (. (vim.fn.maparg :grn :n false true) :callback)))
+(assert (= ":echo 'example'<CR>" (vim.fn.maparg :grz :x)))
+(assert (= "" (vim.fn.maparg :gra :n) (vim.fn.maparg :gra :x)))
+(assert (not (. package.loaded :config.windows)))
+(print "Generated keymaps, standalone window actions and mapping ownership verified")

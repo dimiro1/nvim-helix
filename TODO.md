@@ -52,8 +52,11 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Separate [stack navigation](fnl/config/review/stack.fnl), GitHub
       requests and checkout management. Reopen prepared PR reviews locally
       and require Worktrunk only to create, relocate or remove a checkout.
-    - [ ] Review [global mappings](fnl/config/keymap_specs.fnl) and
-      feature-owned keys for discoverability and independent setup.
+    - [x] Keep [global mappings](fnl/config/keymap_specs.fnl) together
+      and buffer-local keys with their features. Verify [split actions](fnl/config/windows.fnl)
+      independently and preserve custom `gr` shortcuts on reload.
+    - [ ] Review [startup composition](fnl/init.fnl) for implicit ordering
+      and dependencies that can be supplied explicitly at setup.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

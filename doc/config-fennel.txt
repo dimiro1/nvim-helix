@@ -48,6 +48,7 @@ compiler when rebuilding the configuration.
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
+    Split focus and resizing fnl/config/windows.fnl
     Directory explorer       fnl/config/explorer.fnl
     Picker declarations      fnl/config/pickers.fnl
     Menu labels and previews fnl/config/picker_ui.fnl
@@ -378,9 +379,16 @@ skip the preview. The helper frees its scratch buffer before calling
 cd with the selected directory. Cancelling just frees the buffer.
 For a menu without a preview, call vim.ui.select directly.
 
-For an action that depends on the current mode, selection or count, put
-the callback in fnl/config/keymap_actions.fnl. Read that state when the
-key is pressed.
+Keep global shortcuts and descriptions in fnl/config/keymap_specs.fnl.
+Put callbacks that interpret a keypress, such as selecting a line or
+Visual range to move, in fnl/config/keymap_actions.fnl. Put reusable
+actions in their feature module. For example, try these in a split tab. >
+    :lua require('config.windows').focus(2)
+    :lua require('config.windows').resize_width('>', 3)
+<
+The first call selects the second split in screen order. The second moves
+the divider three columns to the right. Omitting the count uses the Vim
+count at the time of the call.
 
 An optional fifth field sets mapping options. Use booleans for each.
     {:remap true}                  Follow another mapping, as Space c does.
@@ -391,13 +399,20 @@ An optional fifth field sets mapping options. Use booleans for each.
 defkeys checks for duplicate mode/key pairs across the declaration.
 fnl/config/keymaps.fnl registers the resulting rows with vim.keymap.set.
 Check for plugin and buffer-local bindings in the affected buffer too.
+For example, :verbose nmap gr lists shortcuts that share the references
+prefix. Setup removes Neovim's built-in gr mappings. A longer custom
+shortcut survives a reload and can make gr wait for another key.
 
 Two other lists in the same declaration make paired mappings.
     :textobjects   [:f :function "Function"] gives if and af.
     :motions       [:f "@function.outer" "function"] gives ]f and [f.
 
-For a shortcut specific to one filetype, use vim.keymap.set with a buffer
-number in that filetype's setup. See |config-fnl-events|.
+Keep a buffer-local shortcut with the feature that knows when it applies.
+For example, terminal.fnl binds Ctrl-o on TermOpen and languages/go.fnl
+removes the source/test shortcut when the filetype changes. Use
+:verbose nmap <buffer> to inspect local mappings. For plugin-provided
+shortcuts such as Mini's text operators, see fnl/config/plugins.fnl.
+See |config-fnl-events| for filetype setup and cleanup.
 
 ==============================================================================
 Register events and filetype defaults                      *config-fnl-events*

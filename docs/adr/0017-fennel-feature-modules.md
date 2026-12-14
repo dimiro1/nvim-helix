@@ -37,6 +37,25 @@ ordinary command. Its implementation depends on the events it controls.
 - Go's save hook and source/test shortcut follow the buffer's filetype.
   The floating terminal's Ctrl-o mapping belongs to the terminal buffer.
 
+## Keymap ownership
+
+[Global shortcuts](../../fnl/config/keymap_specs.fnl) share one `defkeys`
+declaration so duplicate mode and key pairs fail at compile time. Keep
+both shortcuts for each numbered split visible there. The Ctrl-w form
+uses Normal mode, while Ctrl-digit also works in Insert and Terminal
+mode. A new declaration syntax would hide that distinction.
+
+[Split navigation](../../fnl/config/windows.fnl) works with Neovim alone.
+It reads the layout and count when invoked and installs no mappings.
+[Key callbacks](../../fnl/config/keymap_actions.fnl) load it on demand.
+The [standalone checks](../../fnl/test_keymap_specs.fnl) exercise the
+actions before registering any shortcuts.
+
+Features own keys whose lifetime follows a buffer or popup. Plugins that
+generate mappings from a prefix keep that prefix in their setup options.
+Global registration removes only `gr` extensions whose callbacks come
+from Neovim's defaults. Recheck that source when upgrading Neovim.
+
 ## Shared tools
 
 Keep process calls and their result formats in shared modules. Features
