@@ -82,6 +82,46 @@ T['filetype changes undo the Go features alongside native settings'] = function(
   ]])
 end
 
+T['changing filetype leaves replacement Go mappings and commands alone'] = function()
+  child.bo.filetype = 'go'
+  child.cmd('nnoremap <buffer> <LocalLeader>t <Cmd>echo 2<CR>')
+  child.cmd('command! -buffer GoAlternate let b:replaced = v:true')
+  child.bo.filetype = 'text'
+  eq(child.fn.maparg('<LocalLeader>t', 'n'), '<Cmd>echo 2<CR>')
+  child.cmd('GoAlternate')
+  eq(child.b.replaced, true)
+  eq(child.fn.exists(':GoFormatOnSaveToggle'), 0)
+end
+
+T['a missing local mapping or command does not interrupt filetype cleanup'] = function()
+  child.bo.filetype = 'go'
+  child.cmd('nunmap <buffer> <LocalLeader>t')
+  child.cmd('delcommand -buffer GoFormatOnSaveToggle')
+  child.v.errmsg = ''
+  child.bo.filetype = 'text'
+  eq(child.v.errmsg, '')
+  eq(child.fn.exists(':GoAlternate'), 0)
+  eq(child.fn.maparg('<LocalLeader>t', 'n'), '')
+end
+
+T['unloading and reopening a Go buffer preserves its opt-out and restores one save hook on request'] = function()
+  local file = vim.fn.tempname() .. '.go'
+  vim.fn.writefile({ 'package main' }, file)
+  child.cmd('edit ' .. vim.fn.fnameescape(file))
+  local buf = child.api.nvim_get_current_buf()
+  local group = 'config.go.format.' .. buf
+  child.cmd('GoFormatOnSaveToggle')
+  child.cmd('enew')
+  child.cmd('bunload ' .. buf)
+  eq(child.api.nvim_buf_is_loaded(buf), false)
+  eq(child.fn.exists('#' .. group), 0)
+  child.cmd('buffer ' .. buf)
+  eq(child.fn.exists(':GoAlternate'), 2)
+  eq(child.fn.exists('#' .. group), 0)
+  child.cmd('GoFormatOnSaveToggle')
+  eq(#child.api.nvim_get_autocmds({ group = group, event = 'BufWritePre' }), 1)
+end
+
 T['save runs imports before formatting and the toggle affects only its own buffer'] = function()
   child.lua([[
     local api = vim.api

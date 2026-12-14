@@ -202,6 +202,8 @@ a permanent change.
                                                       *:GoFormatOnSaveToggle*
 :GoFormatOnSaveToggle switches import organization and formatting on save
 off or on for this Go buffer. Other Go files keep their own settings.
+If you unload the buffer with :bunload and reopen it, it remembers your
+choice. Run the command again to switch back.
 
 
                                                    *:DocumentHighlightToggle*

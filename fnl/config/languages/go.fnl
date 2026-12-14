@@ -1,4 +1,5 @@
-(import-macros {: augroup} :fnl.config.macros)
+(import-macros {: augroup : command!} :fnl.config.macros)
+(local api vim.api)
 
 (local server
   {:cmd [:gopls]
@@ -17,7 +18,7 @@
 
 (fn format [target]
   "Organize imports before formatting the target buffer, defaulting to the current buffer."
-  (local buf (or target (vim.api.nvim_get_current_buf)))
+  (local buf (or target (api.nvim_get_current_buf)))
   (each [_ client (ipairs (vim.lsp.get_clients {:bufnr buf :name :gopls}))]
     (organize-imports client buf))
   (when (next (vim.lsp.get_clients {:bufnr buf :method :textDocument/formatting}))
@@ -27,20 +28,28 @@
   "Name the augroup that owns one Go buffer's save hook."
   (.. "config.go.format." buf))
 
+(fn clear-format [buf]
+  "Remove the save hook if it is still installed."
+  (local group (format-group buf))
+  (when (= 1 (vim.fn.exists (.. "#" group)))
+    (api.nvim_del_augroup_by_name group)))
+
 (fn setup-format [buf]
-  "Install the save hook unless the user disabled it in this buffer."
-  (let [vars (. vim.b buf)]
-    (when (not vars.config_go_format_disabled)
+  "Apply this buffer's format-on-save preference."
+  (if (. vim.b buf :config_go_format_disabled)
+      (clear-format buf)
       (augroup (format-group buf)
-        (autocmd :BufWritePre {: buf} [] (format buf))))))
+        (autocmd :BufWritePre {: buf} [] (format buf)))))
 
 (fn toggle-format [buf]
   "Enable or disable import organization and formatting on save for this buffer."
   (local vars (. vim.b buf))
   (set vars.config_go_format_disabled (not vars.config_go_format_disabled))
-  (if vars.config_go_format_disabled
-      (vim.api.nvim_del_augroup_by_name (format-group buf))
-      (setup-format buf)))
+  (setup-format buf))
+
+(fn toggle-current []
+  "Toggle formatting in the buffer where the command was invoked."
+  (toggle-format (api.nvim_get_current_buf)))
 
 (fn alternate-path [path]
   "Return the matching Go source or test path, or nil for other extensions."
@@ -50,24 +59,44 @@
 
 (fn alternate []
   "Open the current Go file's counterpart if it exists."
-  (local target (alternate-path (vim.api.nvim_buf_get_name 0)))
+  (local target (alternate-path (api.nvim_buf_get_name 0)))
   (if (not target)
       (vim.notify "Open a named Go file first" vim.log.levels.WARN)
       (= 0 (vim.fn.filereadable target))
       (vim.notify (.. "No matching Go file: " target) vim.log.levels.WARN)
       (vim.cmd.edit (vim.fn.fnameescape target))))
 
+(local alternate-key "<LocalLeader>t")
+
 (fn undo [buf]
-  "Remove Go commands, mappings and hooks once on unload or filetype change."
+  "Remove only Go's own callbacks. Keep the formatting preference for a later reload."
   (local vars (. vim.b buf))
   (when vars.config_go_cleanup
-    (vim.api.nvim_del_autocmd vars.config_go_cleanup)
+    (api.nvim_del_autocmd vars.config_go_cleanup)
     (set vars.config_go_cleanup nil)
-    (when (not vars.config_go_format_disabled)
-      (vim.api.nvim_del_augroup_by_name (format-group buf)))
-    (vim.api.nvim_buf_del_user_command buf :GoFormatOnSaveToggle)
-    (vim.api.nvim_buf_del_user_command buf :GoAlternate)
-    (vim.keymap.del :n "<LocalLeader>t" {:buffer buf})))
+    (clear-format buf)
+    (local commands (api.nvim_buf_get_commands buf {}))
+    (when (= (?. commands.GoFormatOnSaveToggle :callback) toggle-current)
+      (api.nvim_buf_del_user_command buf :GoFormatOnSaveToggle))
+    (when (= (?. commands.GoAlternate :callback) alternate)
+      (api.nvim_buf_del_user_command buf :GoAlternate))
+    (local lhs (vim.keycode alternate-key))
+    (each [_ map (ipairs (api.nvim_buf_get_keymap buf :n))]
+      (when (and (= map.lhsraw lhs) (= map.callback alternate))
+        (vim.keymap.del :n alternate-key {:buffer buf})))))
+
+(fn attach [buf]
+  "Install Go commands, the alternate-file mapping and save hook for one buffer."
+  (local vars (. vim.b buf))
+  (when (not vars.config_go_cleanup)
+    (local desc "Switch between the Go source and its test")
+    (command! :GoFormatOnSaveToggle "Toggle organizing imports and formatting on save in this Go buffer"
+              toggle-current {:buffer buf})
+    (api.nvim_buf_create_user_command buf :GoAlternate alternate {: desc})
+    (vim.keymap.set :n alternate-key alternate {:buffer buf : desc})
+    (setup-format buf)
+    (set vars.config_go_cleanup
+         (api.nvim_create_autocmd :BufUnload {: buf :callback (fn [] (undo buf))}))))
 
 {: server : format :setup_format setup-format :toggle_format toggle-format :alternate_path alternate-path
- : alternate : undo}
+ : alternate : attach : undo}

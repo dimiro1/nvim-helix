@@ -57,7 +57,8 @@ compiler when rebuilding the configuration.
     Statusline events        fnl/config/statusline.fnl
     Statusline layout        fnl/config/statusline/layout.fnl
     Statusline colors        fnl/config/statusline/style.fnl
-    Go buffer setup          fnl/ftplugin/go.fnl
+    Go buffer entry point    fnl/ftplugin/go.fnl
+    Go commands and hooks    fnl/config/languages/go.fnl
     Async process helpers    fnl/config/async.fnl
     Git operations           fnl/config/git.fnl
     GitHub CLI requests      fnl/config/github.fnl
@@ -303,7 +304,7 @@ how Neovim handles a bang and escaped spaces in the current buffer. >fennel
 Try :GuideArgs! two\ words three. The first item in fargs is "two words"
 and bang is true. Omit :buffer for a global command. Other options, such
 as :complete, go straight to Neovim. See fnl/config/worktrunk_command.fnl
-for :WtRemove and fnl/ftplugin/go.fnl for a buffer-local example.
+for :WtRemove and fnl/config/languages/go.fnl for a buffer-local example.
 
 Use defcommand for parsing, prompting or a separate .run entry point.
 Its description also serves as the docstring for .run. Direct calls to
@@ -390,10 +391,15 @@ fnl/config/claude.fnl for paired leave and enter hooks.
 
 For language defaults add fnl/ftplugin/<filetype>.fnl and list the filetype
 in FENNEL_FTPLUGINS. Neovim loads after/ftplugin/<filetype>.lua after its
-own defaults. Leave it out of the features list. Follow fnl/ftplugin/go.fnl and
-fnl/config/languages/go.fnl for buffer-local commands, maps and cleanup.
-Append to b:undo_ftplugin so changing filetype undoes just your additions.
-Go also cleans up on BufUnload.
+own defaults. Leave it out of the features list. In fnl/ftplugin/go.fnl,
+go.attach sets up the current buffer. Appending to b:undo_ftplugin keeps
+Neovim's own cleanup intact when the filetype changes.
+
+Keep setup and cleanup together. In fnl/config/languages/go.fnl, attach
+installs the Go commands, mapping and hooks. Both BufUnload and a filetype
+change call undo. It checks the current callbacks before deleting commands
+and mappings so a replacement survives. The buffer keeps its formatting
+preference for the next time it loads.
 
 Language server settings ~
 To change a server, edit its module in fnl/config/languages/. The server
