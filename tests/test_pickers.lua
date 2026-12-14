@@ -1,209 +1,195 @@
--- Verify picker roots, prompts, preview lifetime and fzf-lua integration.
-local T, child = dofile('tests/helpers/editor.lua')
-
-local eq = MiniTest.expect.equality
-
-T['Space / accepts input after an empty search and Ctrl-g switches modes'] = function()
+-- Generated from fnl/tests/test_pickers.fnl by make fennel. Edit the Fennel source.
+local T, child = dofile("tests/helpers/editor.lua")
+local eq = require("mini.test").expect.equality
+local function picker_ready_3f(header, result)
+  local function _1_()
+    if ((vim.bo.filetype == "fzf") and (vim.fn.mode() == "t")) then
+      local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+      return (screen:find(header, 1, true) and (nil ~= screen:find(result, 1, true)))
+    else
+      return nil
+    end
+  end
+  return vim.wait(5000, _1_, 20)
+end
+local function _3_()
   child.o.columns = 140
   child.o.lines = 35
-  child.lua([[
-    local root = vim.fn.tempname() .. '/test project'
-    vim.fn.mkdir(root .. '/.git', 'p')
-    vim.fn.mkdir(root .. '/lib', 'p')
-    vim.fn.writefile({ 'Start here' }, root .. '/TODO.md')
-    vim.fn.writefile({ 'first line', 'function example()' }, root .. '/lib/example.txt')
-    vim.cmd.edit(vim.fn.fnameescape(root .. '/TODO.md'))
-  ]])
-
-  local function wait_for_picker(header, result)
-    eq(child.lua([[
-      local header, result = ...
-      return vim.wait(5000, function()
-        if vim.bo.filetype ~= 'fzf' or vim.fn.mode() ~= 't' then return false end
-        local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
-        return screen:find(header, 1, true) and screen:find(result, 1, true) ~= nil
-      end, 20)
-    ]], { header, result }), true)
-  end
-
-  child.type_keys('<Space>/')
-  wait_for_picker('Fuzzy Search', '0/0')
-  -- Typing immediately can skip the empty-result preview callback that used to hang.
+  local root = (child.fn.tempname() .. "/test project")
+  child.fn.mkdir((root .. "/.git"), "p")
+  child.fn.mkdir((root .. "/lib"), "p")
+  child.fn.writefile({"Start here"}, (root .. "/TODO.md"))
+  child.fn.writefile({"first line", "function example()"}, (root .. "/lib/example.txt"))
+  child.cmd(("edit " .. child.fn.fnameescape((root .. "/TODO.md"))))
+  child.type_keys("<Space>/")
+  eq(child.lua_func(picker_ready_3f, "Fuzzy Search", "0/0"), true)
   vim.wait(300)
-  child.type_keys('func')
-  wait_for_picker('Fuzzy Search', 'example.txt')
-  child.type_keys('<C-g>')
-  wait_for_picker('Regex Search', 'example.txt')
-  child.type_keys('<C-g>')
-  wait_for_picker('Fuzzy Search', 'example.txt')
-  child.type_keys('<CR>')
-  eq(child.lua_get([[vim.wait(5000, function()
-    return vim.fn.expand('%:t') == 'example.txt' and vim.fn.line('.') == 2
-  end, 20)]]), true)
+  child.type_keys("func")
+  eq(child.lua_func(picker_ready_3f, "Fuzzy Search", "example.txt"), true)
+  child.type_keys("<C-g>")
+  eq(child.lua_func(picker_ready_3f, "Regex Search", "example.txt"), true)
+  child.type_keys("<C-g>")
+  eq(child.lua_func(picker_ready_3f, "Fuzzy Search", "example.txt"), true)
+  child.type_keys("<CR>")
+  local function _4_()
+    return ((child.fn.expand("%:t") == "example.txt") and (child.fn.line(".") == 2))
+  end
+  return eq(vim.wait(5000, _4_, 20), true)
 end
-
-T['path_preview reuses its scratch buffer and disposes of it on close'] = function()
-  local got = child.lua_get([[(function()
-    local dir = vim.fn.tempname()
-    vim.fn.mkdir(dir, 'p')
-    local file = dir .. '/entry.lua'
-    vim.fn.writefile({ 'return true' }, file)
-    local preview, close = require('config.pickers').path_preview()
-    local file_buf = preview(file).buf
-    local file_lines = vim.api.nvim_buf_get_lines(file_buf, 0, -1, false)
-    local filetype = vim.bo[file_buf].filetype
-    local dir_buf = preview(dir).buf
-    local dir_lines = vim.api.nvim_buf_get_lines(dir_buf, 0, -1, false)
-    local dir_filetype = vim.bo[dir_buf].filetype
-    local missing = preview(dir .. '/missing').buf == nil
-    close()
-    return {
-      file_lines, filetype, file_buf == dir_buf, dir_lines, dir_filetype,
-      missing, vim.api.nvim_buf_is_valid(dir_buf),
-    }
-  end)()]])
-  eq(got, { { 'return true' }, 'lua', true, { 'entry.lua' }, '', true, false })
+T["Space / accepts input after an empty search and Ctrl-g switches modes"] = _3_
+local function preview_paths(dir, file)
+  local preview, close = require("config.pickers").path_preview()
+  local buf = preview(file).buf
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local filetype = vim.bo[buf].filetype
+  assert((buf == preview(dir).buf))
+  local entries = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  assert(("" == vim.bo[buf].filetype))
+  assert((nil == preview((dir .. "/missing")).buf))
+  close()
+  return {lines = lines, filetype = filetype, entries = entries, closed = not vim.api.nvim_buf_is_valid(buf)}
 end
-
-T['path_preview skips binary files and recovers after the scratch buffer is wiped'] = function()
-  child.lua([[
+local function _5_()
+  local dir = child.fn.tempname()
+  local file = (dir .. "/entry.lua")
+  child.fn.mkdir(dir, "p")
+  child.fn.writefile({"return true"}, file)
+  return eq(child.lua_func(preview_paths, dir, file), {lines = {"return true"}, filetype = "lua", entries = {"entry.lua"}, closed = true})
+end
+T["path_preview reuses its scratch buffer and disposes of it on close"] = _5_
+local function _6_()
+  local function _7_()
     local file = vim.fn.tempname()
-    local preview, close = require('config.pickers').path_preview()
-    vim.fn.writefile({ 'a\nb' }, file, 'b')
-    assert(preview(file).buf == nil)
-    vim.fn.writefile({ 'plain text' }, file)
+    local preview, close = require("config.pickers").path_preview()
+    vim.fn.writefile({"a\nb"}, file, "b")
+    assert((nil == preview(file).buf))
+    vim.fn.writefile({"plain text"}, file)
     local first = preview(file).buf
-    vim.api.nvim_buf_delete(first, { force = true })
+    vim.api.nvim_buf_delete(first, {force = true})
     local second = preview(file).buf
-    assert(first ~= second and vim.api.nvim_buf_is_loaded(second))
+    assert(((first ~= second) and vim.api.nvim_buf_is_loaded(second)))
     close()
     close()
-    assert(not vim.api.nvim_buf_is_valid(second))
-  ]])
+    return assert(not vim.api.nvim_buf_is_valid(second))
+  end
+  return child.lua_func(_7_)
 end
-
-T['project pickers resolve roots on each call and files_cwd follows the editor'] = function()
-  child.lua([[
-    local pickers = require('config.pickers')
-    local project = require('config.project')
-    local fzf = require('fzf-lua')
-    local root = '/first'
-    project.root = function() return root end
-    local calls = {}
-    local function record(opts) table.insert(calls, opts) end
-    fzf.files, fzf.live_grep, fzf.git_status = record, record, record
-    pickers.files()
-    root = '/second'
-    pickers.files()
-    pickers.global_search()
-    pickers.changed_files()
-    pickers.files_cwd()
-    assert(calls[1].cwd == '/first' and calls[1].hidden)
-    assert(calls[2].cwd == root and calls[2].hidden)
-    assert(calls[3].cwd == root and calls[4].cwd == root)
-    assert(calls[5].cwd == vim.uv.cwd() and calls[5].hidden)
-  ]])
+T["path_preview skips binary files and recovers after the scratch buffer is wiped"] = _6_
+local function picker_roots()
+  local pickers = require("config.pickers")
+  local project = require("config.project")
+  local fzf = require("fzf-lua")
+  local root = "/first"
+  local function _8_()
+    return root
+  end
+  project.root = _8_
+  local function record(opts)
+    return {opts.cwd, (opts.hidden or false)}
+  end
+  fzf.files = record
+  fzf.live_grep = record
+  fzf.git_status = record
+  local function open(name)
+    return pickers[name]()
+  end
+  local first = open("files")
+  root = "/second"
+  return {first, open("files"), open("global_search"), open("changed_files"), open("files_cwd")}
 end
-
-T['the core picker set is wired'] = function()
-  local missing = child.lua_get([[(function()
-    local names = {
-      'files', 'files_cwd', 'buffers', 'jumps', 'changed_files',
-      'document_symbols', 'workspace_symbols',
-      'diagnostics_buffer', 'diagnostics_workspace',
-      'global_search', 'command_palette', 'resume',
-      'definitions', 'type_definitions', 'implementations', 'references',
-    }
-    local pickers, out = require('config.pickers'), {}
+local function _9_()
+  local function _10_()
+    return vim.uv.cwd()
+  end
+  return eq(child.lua_func(picker_roots), {{"/first", true}, {"/second", true}, {"/second", false}, {"/second", false}, {child.lua_func(_10_), true}})
+end
+T["project pickers resolve roots on each call and files_cwd follows the editor"] = _9_
+local providers = {files = "files", files_cwd = "files", buffers = "buffers", jumps = "jumps", changed_files = "git_status", global_search = "live_grep", document_symbols = "lsp_document_symbols", workspace_symbols = "lsp_live_workspace_symbols", diagnostics_buffer = "diagnostics_document", diagnostics_workspace = "diagnostics_workspace", definitions = "lsp_definitions", type_definitions = "lsp_typedefs", implementations = "lsp_implementations", references = "lsp_references"}
+local function missing(module, names)
+  local exports = require(module)
+  local absent
+  do
+    local tbl_26_ = {}
+    local i_27_ = 0
     for _, name in ipairs(names) do
-      if type(pickers[name]) ~= 'function' then table.insert(out, name) end
-    end
-    return out
-  end)()]])
-  eq(missing, {})
-end
-
-T['the module-backed pickers are re-exported through the registry'] = function()
-  local missing = child.lua_get([[(function()
-    local names = { 'directories', 'explorer_buffer_dir', 'zoxide', 'worktrees' }
-    local pickers, out = require('config.pickers'), {}
-    for _, name in ipairs(names) do
-      if type(pickers[name]) ~= 'function' then table.insert(out, name) end
-    end
-    return out
-  end)()]])
-  eq(missing, {})
-end
-
-T['PROMPTS labels every name-driven picker with a uniform Name> standard'] = function()
-  local problems = child.lua_get([[(function()
-    local P = require('config.pickers').PROMPTS
-    local expected = {
-      'files', 'files_cwd', 'buffers', 'jumps', 'changed_files',
-      'document_symbols', 'workspace_symbols', 'diagnostics_buffer',
-      'diagnostics_workspace', 'global_search', 'command_palette',
-      'definitions', 'type_definitions', 'implementations', 'references',
-      'zoxide', 'worktrees',
-    }
-    local out = {}
-    for _, name in ipairs(expected) do
-      if not P[name] then out[#out + 1] = name .. ': missing' end
-    end
-    -- Every label is title-cased and ends with the shared `> ` cap.
-    for name, prompt in pairs(P) do
-      if type(prompt) ~= 'string' or not prompt:match('^%u.*> $') then
-        out[#out + 1] = name .. ': ' .. tostring(prompt)
+      local val_28_
+      if ("function" ~= type(exports[name])) then
+        val_28_ = name
+      else
+        val_28_ = nil
+      end
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
       end
     end
-    table.sort(out)
-    return out
-  end)()]])
-  eq(problems, {})
+    absent = tbl_26_
+  end
+  table.sort(absent)
+  return absent
 end
-
-T['each core picker emits its standard prompt'] = function()
-  local mismatches = child.lua_get([[(function()
-    -- registry name -> the fzf-lua picker it delegates to
-    local fns = {
-      files = 'files', files_cwd = 'files', buffers = 'buffers', jumps = 'jumps',
-      changed_files = 'git_status', document_symbols = 'lsp_document_symbols',
-      workspace_symbols = 'lsp_live_workspace_symbols',
-      diagnostics_buffer = 'diagnostics_document',
-      diagnostics_workspace = 'diagnostics_workspace', global_search = 'live_grep',
-      definitions = 'lsp_definitions', type_definitions = 'lsp_typedefs',
-      implementations = 'lsp_implementations', references = 'lsp_references',
-    }
-    local fzf, last = require('fzf-lua'), nil
-    for _, fn in pairs(fns) do fzf[fn] = function(o) last = o or {} end end
-    local pickers, out = require('config.pickers'), {}
-    for picker in pairs(fns) do
-      last = nil
-      pickers[picker]()
-      if not last or last.prompt ~= pickers.PROMPTS[picker] then
-        out[#out + 1] = picker .. ': ' .. tostring(last and last.prompt)
-      end
+local function _13_()
+  local names = vim.list_extend(vim.tbl_keys(providers), {"command_palette", "resume"})
+  return eq(child.lua_func(missing, "config.pickers", names), {})
+end
+T["the core picker set is wired"] = _13_
+local function _14_()
+  local names = {"directories", "explorer_buffer_dir", "zoxide", "worktrees"}
+  return eq(child.lua_func(missing, "config.pickers", names), {})
+end
+T["the module-backed pickers are re-exported through the registry"] = _14_
+local function _15_()
+  local prompts
+  local function _16_()
+    return require("config.pickers").PROMPTS
+  end
+  prompts = child.lua_func(_16_)
+  local names = vim.list_extend(vim.tbl_keys(providers), {"command_palette", "zoxide", "worktrees"})
+  for _, name in ipairs(names) do
+    eq(type(prompts[name]), "string", name)
+  end
+  for name, prompt in pairs(prompts) do
+    eq((nil ~= prompt:match("^%u.*> $")), true, name)
+  end
+  return nil
+end
+T["PROMPTS labels every name-driven picker with a uniform Name> standard"] = _15_
+local function picker_calls(expected)
+  local pickers = require("config.pickers")
+  local fzf = require("fzf-lua")
+  for _, method in pairs(expected) do
+    local function _17_(opts)
+      return {method, opts.prompt}
     end
-    table.sort(out)
-    return out
-  end)()]])
-  eq(mismatches, {})
-end
-
-T['fzf-lua provides every picker the wiring calls'] = function()
-  local missing = child.lua_get([[(function()
-    local fzf, out = require('fzf-lua'), {}
-    for _, name in ipairs({
-      'files', 'buffers', 'jumps', 'git_status',
-      'lsp_document_symbols', 'lsp_live_workspace_symbols',
-      'diagnostics_document', 'diagnostics_workspace',
-      'live_grep', 'resume',
-      'lsp_definitions', 'lsp_typedefs', 'lsp_implementations', 'lsp_references',
-    }) do
-      if type(fzf[name]) ~= 'function' then table.insert(out, name) end
+    fzf[method] = _17_
+  end
+  local tbl_21_ = {}
+  for name in pairs(expected) do
+    local k_22_, v_23_ = name, pickers[name]()
+    if ((k_22_ ~= nil) and (v_23_ ~= nil)) then
+      tbl_21_[k_22_] = v_23_
+    else
     end
-    return out
-  end)()]])
-  eq(missing, {})
+  end
+  return tbl_21_
 end
-
+local function _19_()
+  local prompts
+  local function _20_()
+    return require("config.pickers").PROMPTS
+  end
+  prompts = child.lua_func(_20_)
+  local calls = child.lua_func(picker_calls, providers)
+  for name, method in pairs(providers) do
+    eq(calls[name], {method, prompts[name]}, name)
+  end
+  return nil
+end
+T["each core picker emits its standard prompt"] = _19_
+local function _21_()
+  local names = vim.list_extend(vim.tbl_values(providers), {"resume"})
+  return eq(child.lua_func(missing, "fzf-lua", names), {})
+end
+T["fzf-lua provides every picker the wiring calls"] = _21_
 return T

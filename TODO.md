@@ -135,7 +135,10 @@ for changes there.
   - [x] Compile the [command palette](fnl/tests/test_commands.fnl) suite.
     Run help extraction and deduplication in the parent and check the
     preview and command line through `Space ?` in a fresh editor.
-  - [ ] For the 23 remaining suites that send Lua to child editors, use
+  - [x] Compile the [picker tests](fnl/tests/test_pickers.fnl). Keep the
+    expected fzf-lua methods together and exercise grep and mode switching
+    through the real keyboard shortcuts.
+  - [ ] For the 22 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
@@ -196,7 +199,7 @@ for changes there.
 - [x] Migrate [pickers](fnl/config/pickers.fnl). Check workspace roots,
   binary file handling and scratch buffer cleanup.
 - [x] Fix `Space /` stalling at zero results by syncing fzf-lua to the
-  lockfile. [Test](tests/test_pickers.lua) typing after a pause, switching
+  lockfile. [Test](fnl/tests/test_pickers.fnl) typing after a pause, switching
   search modes with `Ctrl-g` and opening the matching line.
 - [x] Migrate the [command palette](fnl/config/commands.fnl). Share picker
   preview cleanup and verify command help, cancellation and prefill.
