@@ -10,15 +10,39 @@ using the configuration. Check an item off after its behavior and tests agree.
   repeated logic, and add or update docstrings where needed. Keep comments
   that explain implementation choices. Regenerate Lua from its sources
   and verify behavior after each change.
-  - [ ] **Minimize handwritten Lua.** Inventory the remaining Lua files.
-    Move each to Fennel unless there is a specific reason it must stay
-    handwritten. Document that reason for every exception. Track generated
-    Lua separately from this audit.
-  - [ ] **Finish the Fennel docstring pass** in keymaps, autocommands,
-    processes, the terminal, terminal colors and Zoxide.
+  - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
+    Move each file to Fennel unless there is a specific reason it must stay
+    handwritten. Document that reason for every exception.
+  - [x] Add docstrings to named Fennel functions and macros, including
+    keymaps, autocommands, processes, terminal colors and Zoxide.
   - [x] **Shared modules** — centralize [Git](fnl/config/git.fnl),
     [GitHub](fnl/config/github.fnl) and [Worktrunk](fnl/config/worktrunk.fnl)
     operations. Keep workflow decisions and UI behavior with each feature.
+
+## Handwritten Lua
+
+The remaining configuration modules live in `lua/config/`. Keep public
+module names stable and move one feature at a time.
+
+- [ ] **Navigation** — `permalink`, `pickers` and `commands`. Verify links
+  for selected lines, picker roots, previews and command help.
+- [ ] **Editor setup** — `options`, `plugins` and `lsp`. Keep the initial
+  load order and isolated test startup working.
+- [ ] **Annotations** — `annotate_cache`, `annotate_context`, `annotate_stream`,
+  `annotate_render` and `annotate`. Preserve cancellation and recovery.
+- [ ] **Statusline** — `breadcrumbs` and `statusline`. Separate rendering
+  from state updates and keep file and process access out of redraws.
+- [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
+  the 17 native `colors/*.lua` entry points from the theme declarations.
+
+Review `init.lua` separately as the bootstrap entry point. Audit the two
+`scripts/*.lua` tools, the test suite and the four Lua checks under `fnl/`
+separately from the runtime modules. Preserve the checks that load compiled
+Lua in a clean Neovim. Keep the Lua annotation fixture because it exercises
+Lua source analysis.
+
+Compiler output and `modus_palettes.lua` are generated. Edit the Fennel
+sources or palette generator instead of migrating these outputs.
 
 ## Backlog
 
@@ -38,14 +62,6 @@ using the configuration. Check an item off after its behavior and tests agree.
 - [ ] **Language configuration** — look for language-specific behavior
   that belongs in an after/ftplugin, following [Go](fnl/ftplugin/go.fnl).
   Keep shared LSP behavior in the LSP setup.
-- [ ] **Navigation** — migrate pickers, the directory browser, and permalinks.
-  Check picker roots, previews, and links to selected lines.
-- [ ] **Annotations** — move one piece at a time, covering context, streaming,
-  rendering, caching, and commands. Preserve cancellation and recovery.
-- [ ] **Statusline** — separate rendering from state and event handling.
-  Preserve breadcrumbs, workspace identity, progress, and diagnostics.
-- [ ] **Infrastructure** — revisit options, plugin declarations, and LSP
-  setup. Keep init.lua small and leave generated palettes to their generator.
 
 ## Ideas to evaluate
 
@@ -60,6 +76,10 @@ using the configuration. Check an item off after its behavior and tests agree.
 - [x] Compile Fennel to Lua ahead of time and check generated files in CI.
 - [x] Enable Fennel editing, highlighting, indentation, and language support.
 - [x] Add macros for keymaps, events, commands, async tasks, and highlights.
+- [x] Use `async-fn` for named tasks and move [async process helpers](fnl/config/async.fnl)
+  to Fennel. Verify cancellation and main-loop callbacks.
+- [x] Migrate the [directory explorer](fnl/config/explorer.fnl). Ignore
+  superseded scans and results from another window or workspace.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and
