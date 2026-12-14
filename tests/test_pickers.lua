@@ -3,6 +3,45 @@ local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality
 
+T['Space / accepts input after an empty search and Ctrl-g switches modes'] = function()
+  child.o.columns = 140
+  child.o.lines = 35
+  child.lua([[
+    local root = vim.fn.tempname() .. '/test project'
+    vim.fn.mkdir(root .. '/.git', 'p')
+    vim.fn.mkdir(root .. '/lib', 'p')
+    vim.fn.writefile({ 'Start here' }, root .. '/TODO.md')
+    vim.fn.writefile({ 'first line', 'function example()' }, root .. '/lib/example.txt')
+    vim.cmd.edit(vim.fn.fnameescape(root .. '/TODO.md'))
+  ]])
+
+  local function wait_for_picker(header, result)
+    eq(child.lua([[
+      local header, result = ...
+      return vim.wait(5000, function()
+        if vim.bo.filetype ~= 'fzf' or vim.fn.mode() ~= 't' then return false end
+        local screen = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+        return screen:find(header, 1, true) and screen:find(result, 1, true) ~= nil
+      end, 20)
+    ]], { header, result }), true)
+  end
+
+  child.type_keys('<Space>/')
+  wait_for_picker('Fuzzy Search', '0/0')
+  -- Typing immediately can skip the empty-result preview callback that used to hang.
+  vim.wait(300)
+  child.type_keys('func')
+  wait_for_picker('Fuzzy Search', 'example.txt')
+  child.type_keys('<C-g>')
+  wait_for_picker('Regex Search', 'example.txt')
+  child.type_keys('<C-g>')
+  wait_for_picker('Fuzzy Search', 'example.txt')
+  child.type_keys('<CR>')
+  eq(child.lua_get([[vim.wait(5000, function()
+    return vim.fn.expand('%:t') == 'example.txt' and vim.fn.line('.') == 2
+  end, 20)]]), true)
+end
+
 T['path_preview reuses its scratch buffer and disposes of it on close'] = function()
   local got = child.lua_get([[(function()
     local dir = vim.fn.tempname()

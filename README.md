@@ -94,6 +94,10 @@ with its standard wide layout and a 250 ms delay.
 | `Space ?` | all commands, with their help shown alongside |
 | `Space '` | reopen the last picker where you left it |
 
+In `Space /`, type a pattern to search with ripgrep. Press `Ctrl-g` to
+fuzzy-filter those matches by filename or text. Press it again to edit
+the original pattern.
+
 Inside the fuzzy pickers:
 
 | Key | Does |

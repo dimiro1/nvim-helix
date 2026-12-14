@@ -29,6 +29,9 @@ Say a button shows "Payment failed" and you want to find out why. Press
 Space / and type part of that message. Read the preview, then press Enter
 on a match. If it was the wrong one, Space ' reopens the last picker.
 
+Too many results? Press Ctrl-g and type a filename to narrow the matches.
+Press Ctrl-g again to edit the original search pattern.
+
 If you know the filename, use Space f and type a few letters of the name.
 For a file next to the one you're reading, Space . opens its folder.
 Press Enter to open an entry or - to go up a level.
@@ -38,6 +41,12 @@ Space f and Space / search the Git project of the file in front of you.
 Space F starts in Neovim's working directory. After using Space z to pick
 a recent directory, use Space F to open the first file there. Check :pwd
 if you're unsure where you landed.
+
+Why does Space / stay at 0/0 and echo ^G? ~
+An older fzf-lua preview helper can stall while the search is empty.
+If this happens after pulling config changes, run
+:packupdate ++lockfile fzf-lua
+Review the update, confirm with :write and restart Neovim.
 
 ==============================================================================
 2. Follow a call and get back                                   *config-read*
