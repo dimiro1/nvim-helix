@@ -560,7 +560,9 @@ The `features` list there sets the order for loading modules and calling
 their `setup()` functions. After editing a Fennel source file or
 [the macros](fnl/config/macros.fnlm), run `make fennel` with Fennel 1.6.1
 and restart Neovim. Commit changes to `init.lua` and generated files in
-`lua/config/`, `colors/` and `after/ftplugin/` alongside the source.
+`lua/config/`, `colors/`, `after/ftplugin/`, `scripts/` and `tests/` alongside
+the source. See `:help config-fnl-check` for the
+[Fennel test example](fnl/tests/test_options.fnl) and how to run it.
 For Redshift changes, run `make extras` after rebuilding and include any
 updated files under `extras/`. Startup needs only Lua.
 

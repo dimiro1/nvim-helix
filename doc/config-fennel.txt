@@ -566,6 +566,19 @@ tests/ that exercises it through Neovim. Commit the generated Lua files
 alongside the Fennel sources. For changes to this guide's help tags, run
 :helptags doc from the repository root and include doc/tags.
 
+Writing a MiniTest suite in Fennel ~
+Follow fnl/tests/test_options.fnl. Start the file with
+(local (T child) (dofile "tests/helpers/editor.lua")). Each file gets
+its own test set and child editor. The helper starts a fresh Neovim with
+init.lua before each case and stops the child after the last case.
+Read options through child.o and use child.api for Neovim calls. Finish
+the file with T so MiniTest can collect the cases.
+
+For fnl/tests/test_example.fnl, add tests/test_example to FENNEL_FILES
+in the Makefile before init. Run make fennel. Pass the compiled Lua path
+to MiniTest, for example make test FILE=tests/test_example.lua. Existing
+tests without a generated header are still edited directly in Lua.
+
 My edit disappeared. ~
 Check the generated file's first line for its source. For a new module,
 check FENNEL_MODULES and, if it needs setup, the features list in
