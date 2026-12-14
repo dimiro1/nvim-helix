@@ -10,11 +10,15 @@ using the configuration. Check an item off after its behavior and tests agree.
   repeated logic, and add or update docstrings where needed. Keep comments
   that explain implementation choices. Regenerate Lua from its sources
   and verify behavior after each change.
-  - [ ] **Shared modules** — inventory Git, GitHub and Worktrunk calls
-    across reviews, workspaces, pickers, permalinks and the statusline.
-    Move common operations into shared modules, reusing the
-    [Worktrunk adapter](fnl/config/worktrunk.fnl). Keep workflow decisions
-    and UI behavior with each feature.
+  - [ ] **Minimize handwritten Lua.** Inventory the remaining Lua files.
+    Move each to Fennel unless there is a specific reason it must stay
+    handwritten. Document that reason for every exception. Track generated
+    Lua separately from this audit.
+  - [ ] **Finish the Fennel docstring pass** in keymaps, autocommands,
+    processes, the terminal, terminal colors and Zoxide.
+  - [x] **Shared modules** — centralize [Git](fnl/config/git.fnl),
+    [GitHub](fnl/config/github.fnl) and [Worktrunk](fnl/config/worktrunk.fnl)
+    operations. Keep workflow decisions and UI behavior with each feature.
 
 ## Backlog
 
@@ -22,7 +26,7 @@ using the configuration. Check an item off after its behavior and tests agree.
   compiled files in Git with building them on checkout. Consider fresh
   installs, compiler availability, CI, review diffs and stale output.
   Record the decision and update the build and contributor instructions
-  together. Handwritten Lua stays in source control either way.
+  together. This decision only covers compiler output.
 - [ ] **Feature ownership** — move the remaining groups out of the shared
   [autocommands module](fnl/config/autocmds.fnl) as their features move.
   Track LSP, annotations, statusline, command-line completion, and Tree-sitter.
