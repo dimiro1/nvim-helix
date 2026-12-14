@@ -105,6 +105,10 @@ using the configuration. Check an item off after its behavior and tests agree.
     [GitHub](fnl/config/github.fnl) and [Worktrunk](fnl/config/worktrunk.fnl)
     operations. Keep workflow decisions and UI behavior with each feature.
 
+- [ ] **Keep unit test macros small and readable.** Try one Fennel macro
+  for a named [permalink test](fnl/tests/test_permalink.fnl). Compare it
+  with plain MiniTest and keep it only if the behavior is easier to see.
+
 ## Handwritten Lua
 
 The build generates `init.lua` and all files under `lua/config/`, `colors/`
