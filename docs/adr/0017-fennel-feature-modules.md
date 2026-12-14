@@ -35,6 +35,22 @@ ordinary command. Its implementation depends on the events it controls.
 - Go's save hook and source/test shortcut follow the buffer's filetype.
   The floating terminal's Ctrl-o mapping belongs to the terminal buffer.
 
+## Shared tools
+
+Keep process calls and their result formats in shared modules. Features
+decide when to run them and how to present the result.
+
+- [Git](../../fnl/config/git.fnl) handles synchronous and asynchronous
+  queries, raw paths and the worktree registry. The statusline reads
+  HEAD on buffer events without launching a process. Review-specific
+  refs and snapshots stay in `config.review.git`.
+- [GitHub](../../fnl/config/github.fnl) resolves origin and sends REST
+  and GraphQL requests through `gh`. Reviews own the saved repository,
+  stack pagination and the decision to approve a specific commit.
+- [Worktrunk](../../fnl/config/worktrunk.fnl) owns the `wt` protocol,
+  including partial results and completion. Workspace commands own
+  terminal prompts and the decision to switch or keep the current layout.
+
 ## Interactive commands
 
 `command!` registers a native callback directly. The description becomes

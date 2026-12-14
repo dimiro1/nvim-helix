@@ -37,6 +37,10 @@ to the source that will survive the next build.
                              fnl/config/review.fnl
     Hooks for Lua features   fnl/config/autocmds.fnl
     Go buffer setup          fnl/ftplugin/go.fnl
+    Git operations           fnl/config/git.fnl
+    GitHub CLI requests      fnl/config/github.fnl
+    Worktrunk CLI requests   fnl/config/worktrunk.fnl
+    Workspace sessions       fnl/config/worktrees.fnl
     Shared macros            fnl/config/macros.fnlm
     Theme macros             fnl/config/highlights.fnlm
 
@@ -304,6 +308,24 @@ config.async.system to keep both output streams. In fnl/config/worktrunk.fnl
 the create function returns a checkout and an error if a hook fails after
 creation. Bind both results with (local (checkout err) (wt.create root opts))
 so the caller can keep track of the new directory.
+
+Choosing a shared helper ~
+For Git in an async task, use (git.run root :rev-parse :HEAD). It yields
+until Git exits and raises an error on failure. For a synchronous lookup,
+(git.head root) returns a commit ID or nil and an error. When filenames
+may contain newlines, use git.raw with Git's -z flag to preserve the NUL
+separators. The statusline reads HEAD with git.branch during buffer events
+and uses the cached value while drawing.
+
+Inside a task, (github.repository root) resolves the repository from the
+origin remote. Use github.api for a repository REST endpoint or
+github.graphql for a query. See fnl/config/review/github.fnl for a caller
+that saves the repository identity so :ReviewOpen can build the PR URL
+without calling gh again.
+
+Worktrunk uses the same Git registry as the workspace commands. To change
+which checkouts count as live, edit git.checkouts. For completion behavior
+and timeouts, edit fnl/config/worktrunk.fnl.
 
 ==============================================================================
 Change a theme                                             *config-fnl-colors*

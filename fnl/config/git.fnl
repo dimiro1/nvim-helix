@@ -2,8 +2,7 @@
 
 (fn run [root ...]
   "Yield inside a task and return trimmed Git output. Command failures raise an error."
-  (local out (async.checked [:git ...] {:cwd root :text true}))
-  (vim.trim (or out.stdout "")))
+  (async.command [:git ...] root))
 
 (fn execute [root {: env : stdin : timeout} ...]
   "Wait for Git and return the original bytes, or nil and a diagnostic on failure."

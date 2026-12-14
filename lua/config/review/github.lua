@@ -1,8 +1,7 @@
 -- Generated from fnl/config/review/github.fnl by make fennel. Edit the Fennel source.
-local git = require("config.review.git")
+local github = require("config.github")
 local _local_1_ = require("config.review.state")
 local check = _local_1_.check
-local decode = _local_1_.decode
 local current = _local_1_.current
 local check_worktree = _local_1_.check_worktree
 local stack_query = "query($id: ID!, $after: String) {\n  node(id: $id) {\n    ... on PullRequestStack {\n      number size\n      entries(first: 100, after: $after) {\n        nodes { position pullRequest { number state } }\n        pageInfo { hasNextPage endCursor }\n      }\n    }\n  }\n}"
@@ -67,44 +66,28 @@ local function adjacent_pr(entries, number, step)
 end
 local function repository(data, root)
   if not data.github then
-    local repo = decode(vim.async.await(git.resolve_origin(root)))
-    local host = ((type(repo.url) == "string") and repo.url:match("^https?://([^/]+)"))
-    check((host and ("string" == type(repo.nameWithOwner)) and repo.nameWithOwner:match("^[%w_.-]+/[%w_.-]+$")), "invalid GitHub repository response")
-    data.github = {host = host, name = repo.nameWithOwner}
+    data.github = github.repository(root)
   else
   end
   return data.github
 end
-local function api(repo, endpoint, root, ...)
-  return decode(git.command({"gh", "api", "--hostname", repo.host, "-H", "Accept: application/vnd.github+json", "-H", "X-GitHub-Api-Version: 2026-03-10", ("repos/" .. repo.name .. "/" .. endpoint), ...}, root))
-end
 local function stack_page(repo, root, info, cursor)
-  local argv = {"gh", "api", "--hostname", repo.host, "graphql", "-f", ("query=" .. stack_query), "-f", ("id=" .. info.node_id)}
-  if cursor then
-    vim.list_extend(argv, {"-f", ("after=" .. cursor)})
-  else
-  end
-  local page = decode(git.command(argv, root))
-  check(not page.errors, "GitHub GraphQL returned errors")
+  local page = github.graphql(repo, root, stack_query, {id = info.node_id, after = cursor})
   local value
   do
-    local t_10_ = page
-    if (nil ~= t_10_) then
-      t_10_ = t_10_.data
+    local t_9_ = page
+    if (nil ~= t_9_) then
+      t_9_ = t_9_.node
     else
     end
-    if (nil ~= t_10_) then
-      t_10_ = t_10_.node
-    else
-    end
-    value = t_10_
+    value = t_9_
   end
   check(((type(value) == "table") and (value.number == info.number) and (type(value.entries) == "table")), "invalid stack entries response")
   return value
 end
 local function stack(data, root, number)
   local repo = repository(data, root)
-  local info = api(repo, ("stacks/" .. number), root)
+  local info = github.api(repo, ("stacks/" .. number), root)
   check(((info.number == number) and ("string" == type(info.node_id))), "invalid stack response")
   local nodes = {}
   local seen = {}
@@ -133,7 +116,7 @@ local function sha_3f(value)
   return ((type(value) == "string") and ((#value == 40) or (#value == 64)) and value:match("^%x+$"))
 end
 local function snapshot(data, root, number)
-  local pr = api(repository(data, root), ("pulls/" .. number), root)
+  local pr = github.api(repository(data, root), ("pulls/" .. number), root)
   check(((pr.number == number) and (type(pr.head) == "table") and (type(pr.base) == "table") and sha_3f(pr.head.sha) and sha_3f(pr.base.sha)), "invalid PR response")
   return {head_sha = pr.head.sha, base_sha = pr.base.sha}
 end
@@ -143,7 +126,7 @@ end
 local function approve(data, root, review)
   check_worktree(data, review)
   check(matches(review, snapshot(data, root, review.number)), string.format("The head or base of PR #%d changed. Run :ReviewRefresh and review the changes before approving", review.number))
-  local approval = api(repository(data, root), ("pulls/" .. review.number .. "/reviews"), root, "--method", "POST", "-f", "event=APPROVE", "-f", ("commit_id=" .. review.head_sha))
+  local approval = github.api(repository(data, root), ("pulls/" .. review.number .. "/reviews"), root, "--method", "POST", "-f", "event=APPROVE", "-f", ("commit_id=" .. review.head_sha))
   check(((approval.state == "APPROVED") and (approval.commit_id == review.head_sha)), "GitHub did not confirm the approval for the reviewed commit")
   return vim.notify(("Approved PR #" .. review.number), vim.log.levels.INFO)
 end
@@ -151,12 +134,12 @@ local function open()
   local review, data = current()
   local repo
   do
-    local t_14_ = data
-    if (nil ~= t_14_) then
-      t_14_ = t_14_.github
+    local t_12_ = data
+    if (nil ~= t_12_) then
+      t_12_ = t_12_.github
     else
     end
-    repo = t_14_
+    repo = t_12_
   end
   if not review then
     return vim.notify("review: this workspace is not a PR review", vim.log.levels.ERROR)

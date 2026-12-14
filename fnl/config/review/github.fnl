@@ -1,5 +1,5 @@
-(local git (require :config.review.git))
-(local {: check : decode : current :check_worktree check-worktree} (require :config.review.state))
+(local github (require :config.github))
+(local {: check : current :check_worktree check-worktree} (require :config.review.state))
 
 (local stack-query "query($id: ID!, $after: String) {
   node(id: $id) {
@@ -14,11 +14,11 @@
 }")
 
 (fn positive-integer? [n]
+  "Check whether a number can identify a pull request or stack position."
   (and (= :number (type n)) (> n 0) (= 0 (% n 1))))
 
-;; Stack positions include closed PRs. Neither page order nor PR numbers
-;; determine which review comes next.
 (fn order-entries [nodes size]
+  "Validate stack positions including closed PRs and order entries independently of page order."
   (check (and (or (= size 0) (positive-integer? size))
               (= (type nodes) :table) (= (length nodes) size))
          "incomplete stack response")
@@ -35,16 +35,19 @@
   ordered)
 
 (fn position-of [entries number]
+  "Find a pull request by number in the ordered stack."
   (accumulate [pos nil i pr (ipairs entries)]
     (or pos (and (= pr.number number) i))))
 
 (fn find-open [entries start step]
+  "Search from a position in either direction, skipping closed and merged pull requests."
   (var i start)
   (while (and (. entries i) (not= :OPEN (. entries i :state)))
     (set i (+ i step)))
   (?. entries i :number))
 
 (fn starting-pr [entries requested saved]
+  "Start at the requested or saved entry and fall back to an open neighbor."
   (local wanted (or requested saved))
   (local start (if wanted
                    (check (position-of entries wanted)
@@ -54,39 +57,28 @@
   (find-open entries start 1))
 
 (fn adjacent-pr [entries number step]
+  "Return the next open pull request in the requested direction without wrapping."
   (local pos (check (position-of entries number)
                     "current PR no longer belongs to this stack; choose a starting PR"))
   (find-open entries (+ pos step) step))
 
 (fn repository [data root]
-  (when (not data.github)
-    (local repo (decode (vim.async.await (git.resolve_origin root))))
-    (local host (and (= (type repo.url) :string) (repo.url:match "^https?://([^/]+)")))
-    (check (and host (= :string (type repo.nameWithOwner))
-                (repo.nameWithOwner:match "^[%w_.-]+/[%w_.-]+$"))
-           "invalid GitHub repository response")
-    (set data.github {: host :name repo.nameWithOwner}))
+  "Cache the origin repository in review state for offline use."
+  (when (not data.github) (set data.github (github.repository root)))
   data.github)
 
-(fn api [repo endpoint root ...]
-  (decode (git.command [:gh :api "--hostname" repo.host
-                        "-H" "Accept: application/vnd.github+json" "-H" "X-GitHub-Api-Version: 2026-03-10"
-                        (.. "repos/" repo.name "/" endpoint) ...] root)))
-
 (fn stack-page [repo root info cursor]
-  (local argv [:gh :api "--hostname" repo.host :graphql
-               "-f" (.. "query=" stack-query) "-f" (.. "id=" info.node_id)])
-  (when cursor (vim.list_extend argv ["-f" (.. "after=" cursor)]))
-  (local page (decode (git.command argv root)))
-  (check (not page.errors) "GitHub GraphQL returned errors")
-  (local value (?. page :data :node))
+  "Fetch a page and verify that it still belongs to the requested stack."
+  (local page (github.graphql repo root stack-query {:id info.node_id :after cursor}))
+  (local value (?. page :node))
   (check (and (= (type value) :table) (= value.number info.number) (= (type value.entries) :table))
          "invalid stack entries response")
   value)
 
 (fn stack [data root number]
+  "Collect and validate all pages of a stack before navigating it."
   (local repo (repository data root))
-  (local info (api repo (.. "stacks/" number) root))
+  (local info (github.api repo (.. "stacks/" number) root))
   (check (and (= info.number number) (= :string (type info.node_id))) "invalid stack response")
   (local nodes [])
   (local seen {})
@@ -111,30 +103,36 @@
   (order-entries nodes size))
 
 (fn sha? [value]
+  "Recognize full hexadecimal Git SHA-1 and SHA-256 object IDs."
   (and (= (type value) :string) (or (= (length value) 40) (= (length value) 64))
        (value:match "^%x+$")))
 
 (fn snapshot [data root number]
-  (local pr (api (repository data root) (.. "pulls/" number) root))
+  "Return the validated head and base commit IDs of a pull request."
+  (local pr (github.api (repository data root) (.. "pulls/" number) root))
   (check (and (= pr.number number) (= (type pr.head) :table) (= (type pr.base) :table)
               (sha? pr.head.sha) (sha? pr.base.sha)) "invalid PR response")
   {:head_sha pr.head.sha :base_sha pr.base.sha})
 
-(fn matches [a b] (and (= a.head_sha b.head_sha) (= a.base_sha b.base_sha)))
+(fn matches [a b]
+  "Check whether both sides of a review snapshot are unchanged."
+  (and (= a.head_sha b.head_sha) (= a.base_sha b.base_sha)))
 
 (fn approve [data root review]
+  "Approve the exact reviewed head only if the remote head and base still match."
   (check-worktree data review)
   (check (matches review (snapshot data root review.number))
          (string.format "The head or base of PR #%d changed. Run :ReviewRefresh and review the changes before approving"
                         review.number))
   ;; Pin approval to the reviewed commit even if someone pushes during submission.
-  (local approval (api (repository data root) (.. "pulls/" review.number "/reviews") root
-                       "--method" :POST "-f" "event=APPROVE" "-f" (.. "commit_id=" review.head_sha)))
+  (local approval (github.api (repository data root) (.. "pulls/" review.number "/reviews") root
+                              "--method" :POST "-f" "event=APPROVE" "-f" (.. "commit_id=" review.head_sha)))
   (check (and (= approval.state :APPROVED) (= approval.commit_id review.head_sha))
          "GitHub did not confirm the approval for the reviewed commit")
   (vim.notify (.. "Approved PR #" review.number) vim.log.levels.INFO))
 
 (fn open []
+  "Open the current pull request using saved repository metadata."
   (local (review data) (current))
   (local repo (?. data :github))
   (if (not review)

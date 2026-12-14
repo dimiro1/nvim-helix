@@ -1,8 +1,7 @@
 -- Generated from fnl/config/git.fnl by make fennel. Edit the Fennel source.
 local async = require("config.async")
 local function run(root, ...)
-  local out = async.checked({"git", ...}, {cwd = root, text = true})
-  return vim.trim((out.stdout or ""))
+  return async.command({"git", ...}, root)
 end
 local function execute(root, _1_, ...)
   local env = _1_.env

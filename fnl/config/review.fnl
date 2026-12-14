@@ -7,16 +7,21 @@
 (local check state.check)
 
 ;; Lua callers observe busy and can replace the first-visit picker.
-(fn first-visit [] ((. (require :config.pickers) :changed_files)))
+(fn first-visit []
+  "Open the changed-file picker on the first visit to a review workspace."
+  ((. (require :config.pickers) :changed_files)))
 (local review {:busy false :on_first_visit first-visit
                :current state.current :remember state.remember :save_session state.save_session
                :branch_name worktree.branch_name :stack_query github.stack_query :open github.open
                :order_entries github.order_entries :starting_pr github.starting_pr
                :adjacent_pr github.adjacent_pr})
 
-(fn report [err] (vim.notify (.. "review: " (tostring err)) vim.log.levels.ERROR))
+(fn report [err]
+  "Show a review error in Neovim."
+  (vim.notify (.. "review: " (tostring err)) vim.log.levels.ERROR))
 
 (fn run [action]
+  "Run one review task at a time and clear the busy flag on success or failure."
   (if review.busy
       (vim.notify "a review command is already running" vim.log.levels.WARN)
       (do
@@ -29,6 +34,7 @@
   nil)
 
 (fn with-worktree [action]
+  "Check unsaved edits and Worktrunk availability before running a workspace action."
   (run (fn []
          (local root (state.root))
          (state.unchanged root)
@@ -36,10 +42,12 @@
          (action (state.read root) root))))
 
 (fn review-pr [number]
+  "Open an isolated workspace for the requested pull request."
   (with-worktree (fn [data root]
                    (worktree.enter data root number nil review.on_first_visit))))
 
 (fn review-stack [number from]
+  "Open the requested stack at an explicit, saved or first open pull request."
   (with-worktree
     (fn [data root]
       (local entries (github.stack data root number))
@@ -49,6 +57,7 @@
       (worktree.enter data root pr number review.on_first_visit))))
 
 (fn stack-step [step edge]
+  "Move to an open neighbor or report that the stack boundary was reached."
   (with-worktree
     (fn [data root]
       (local current (state.at_root data root))
@@ -58,13 +67,21 @@
       (if pr (worktree.enter data root pr number review.on_first_visit)
           (vim.notify edge vim.log.levels.INFO)))))
 
-(fn stack-next [] (stack-step 1 "end of review stack"))
-(fn stack-prev [] (stack-step -1 "start of review stack"))
-(fn refresh [] (with-worktree refresh-files))
-(fn done [] (with-worktree worktree.done))
+(fn stack-next []
+  "Continue to the next open pull request in this stack."
+  (stack-step 1 "end of review stack"))
+(fn stack-prev []
+  "Return to the previous open pull request in this stack."
+  (stack-step -1 "start of review stack"))
+(fn refresh []
+  "Update the current review from its remote snapshot."
+  (with-worktree refresh-files))
+(fn done []
+  "Return to the original workspace and remove the current review checkout."
+  (with-worktree worktree.done))
 
-;; Approval does not switch worktrees or require Worktrunk.
 (fn approve []
+  "Approve the current review without switching worktrees or requiring Worktrunk."
   (run (fn []
          (local root (state.root))
          (local data (state.read root))
@@ -72,6 +89,7 @@
          (github.approve data root current))))
 
 (fn arguments [limit]
+  "Build a parser for a positive pull request number or a stack number and optional PR."
   (fn [words]
     (if (not (<= 1 (length words) limit))
         (values nil (if (= limit 1) "expected a PR number"
@@ -91,10 +109,12 @@
   (review-stack (. args 1) (. args 2)))
 
 (fn report-errors [action]
+  "Report a session hook failure without aborting the editor event."
   (local (ok err) (pcall action))
   (when (not ok) (report err)))
 
 (fn setup []
+  "Register review commands and save stack progress on directory changes and exit."
   (ReviewPR.setup)
   (ReviewStack.setup)
   (local command vim.api.nvim_create_user_command)

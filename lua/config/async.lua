@@ -37,4 +37,14 @@ function M.checked(argv, opts, empty_status)
   return out
 end
 
+---Run a checked text command inside a task and return trimmed stdout.
+---@async
+---@param argv string[]
+---@param cwd? string
+---@return string
+function M.command(argv, cwd)
+  local out = M.checked(argv, { cwd = cwd, text = true })
+  return vim.trim(out.stdout or '')
+end
+
 return M

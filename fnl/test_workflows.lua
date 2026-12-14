@@ -13,6 +13,8 @@ local editor = setmetatable({ system = system }, { __index = vim })
 local env = setmetatable({ vim = editor }, { __index = _G })
 package.loaded['config.async'] = setfenv(assert(loadfile('lua/config/async.lua')), env)()
 package.loaded['config.git'] = dofile('lua/config/git.lua')
+local github = dofile('lua/config/github.lua')
+package.loaded['config.github'] = github
 local workflows = dofile('lua/config/workflows.lua')
 local git = dofile('lua/config/review/git.lua')
 
@@ -22,6 +24,31 @@ assert(vim.deep_equal(calls, {
   { 'git', 'remote', 'get-url', 'origin' },
   { 'gh', 'repo', 'view', 'https://github.com/example/fork.git', '--json', 'nameWithOwner,url' },
 }))
+
+-- A fork on a private host must keep its own identity for REST and GraphQL.
+calls, replies = {}, {
+  { 0, 'git@code.example.org:team/fork.git\n' },
+  { 0, '{"url":"https://code.example.org/team/fork","nameWithOwner":"team/fork"}' },
+  { 0, '{"number":17}' },
+  { 0, '{"data":{"node":{"id":"a=b"}}}' },
+}
+local query = 'query($id: ID!) { node(id: $id) { id } }'
+local function lookup()
+  local repo = github.repository('/workspace')
+  assert(vim.deep_equal(repo, { host = 'code.example.org', name = 'team/fork' }))
+  assert(github.api(repo, 'pulls/17', '/workspace').number == 17)
+  return github.graphql(repo, '/workspace', query, { id = 'a=b' }).node.id
+end
+assert(vim.async.run(lookup):wait(2000) == 'a=b')
+assert(calls[2][4] == 'git@code.example.org:team/fork.git')
+assert(calls[3][4] == 'code.example.org' and calls[3][9] == 'repos/team/fork/pulls/17')
+assert(vim.deep_equal(calls[4], {
+  'gh', 'api', '--hostname', 'code.example.org', 'graphql', '-f', 'query=' .. query, '-f', 'id=a=b',
+}))
+
+calls, replies = {}, { { 0, 'url' }, { 0, '{"nameWithOwner":"incomplete"}' } }
+local valid, message = vim.async.run(function() return github.repository('/workspace') end):pwait(2000)
+assert(not valid and message == 'invalid GitHub repository response' and #calls == 2)
 
 local snapshot = { head_sha = 'head', base_sha = 'base' }
 calls, replies = {}, { { 0, '' }, { 0, 'common\n' } }
