@@ -269,7 +269,7 @@ or the CLI runner. Cache keys include the backend, model and prompt version.
 A standalone plugin can ship the compiled controller and its
 `config.annotate.*` modules and call `setup()`. Building from Fennel also
 requires the shared `command!` and `augroup` macros. The
-[command tests](../../tests/test_annotate.lua) exercise cache recovery
+[command tests](../../fnl/tests/test_annotate.fnl) exercise cache recovery
 with an empty tool path and no user configuration.
 
 ## Interactive commands

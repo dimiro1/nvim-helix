@@ -162,7 +162,10 @@ for changes there.
   - [x] Compile the [plugin](fnl/tests/test_plugins.fnl), [keymap](fnl/tests/test_keymaps.fnl)
     and [LSP](fnl/tests/test_lsp.fnl) suites. Exercise live mappings, plugin
     behavior and language server attachment in isolated editors.
-  - [ ] For the 5 remaining suites that send Lua to child editors, use
+  - [x] Compile the annotation [commands](fnl/tests/test_annotate.fnl),
+    [context](fnl/tests/test_annotate_context.fnl) and [renderer](fnl/tests/test_annotate_render.fnl)
+    suites. Share the waits for CLI startup, streaming marks and completion.
+  - [ ] For the 2 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
