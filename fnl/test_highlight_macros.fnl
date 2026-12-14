@@ -1,0 +1,36 @@
+(local fennel (require :fennel))
+(import-macros {: defhighlights} :fnl.config.highlights)
+
+(defhighlights example
+  (Keyword :link :Statement)
+  (defsemantic :keyword Statement "@keyword")
+  ([Title Label] :fg :text :bold true)
+  (MatchParen :sp :accent :underline (present :accent)))
+
+(local groups (example {:keyword "#123456" :text "#abcdef" :accent "NONE"}))
+(assert (= groups.Keyword.link "Statement"))
+(assert (= groups.Statement.fg (. groups "@keyword" :fg) "#123456"))
+(assert (and groups.Title.bold groups.Label.bold (= groups.Label.fg "#abcdef")))
+(assert (not= groups.Title groups.Label))
+(assert (= false groups.MatchParen.underline))
+(assert (= true (. (example {:accent "#123456"}) :MatchParen :underline)))
+
+(fn reject [forms expected]
+  (local source (.. "(import-macros {: defhighlights} :fnl.config.highlights) "
+                    "(defhighlights example " forms ") example"))
+  (local (ok result) (pcall fennel.compileString source))
+  (assert (and (not ok) (string.find (tostring result) expected 1 true))
+          (.. forms " should fail with " expected ", got " (tostring result))))
+
+(reject "(defsemantic :text Normal Title) (normal :fg :text)" "Duplicate highlight")
+(reject "(Normal :fg :text :fg :dim)" "Duplicate fg")
+(reject "(Normal :blod true)" "Unknown attribute")
+(reject "(Title :bold :yes)" "Expected boolean")
+(reject "(Title :fg)" "Missing attribute value")
+(reject "(Title :fg \"#abc\")" "Invalid palette role")
+(reject "(Title :link :Normal :bold true)" "Link mixed with styles")
+(reject "([Title Label] :link :Missing)" "Unknown highlight link")
+(reject "(Title :link :Label) (Label :link :Title)" "Highlight link cycle")
+(reject "(defsemantic :text)" "Empty semantic family")
+(reject "([] :bold true)" "Empty highlight family")
+(print "Highlight macro validation verified")

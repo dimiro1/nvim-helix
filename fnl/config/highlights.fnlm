@@ -1,0 +1,85 @@
+(local colors {:fg true :bg true :sp true})
+(local styles {:bold true :italic true :underline true :undercurl true
+               :underdotted true :strikethrough true})
+
+(fn group-name [value]
+  "Validate a highlight name and return its spelling as a string."
+  (assert (or (sym? value) (= (type value) :string)) "Expected highlight name")
+  (local name (tostring value))
+  (assert (name:match "^@?[%w_.-]+$") (.. "Invalid highlight name: " name))
+  name)
+
+(fn color [role]
+  "Keep a literal hex color or emit a palette lookup for a named role."
+  (assert (= (type role) :string) "Expected a palette role or hex color")
+  (if (role:match "^#%x%x%x%x%x%x$") role
+      (do
+        (assert (role:match "^[%a_][%w_]*$") (.. "Invalid palette role: " role))
+        `(. ,(sym :p) ,role))))
+
+(fn attributes [name args]
+  "Validate one group's style or link and build its attribute table."
+  (assert (= 0 (% (length args) 2)) (.. "Missing attribute value for " name))
+  (local attrs {})
+  (for [i 1 (length args) 2]
+    (local key (. args i))
+    (local value (. args (+ i 1)))
+    (assert (= :string (type key)) (.. "Expected attribute keyword on " name))
+    (assert (= nil (. attrs key)) (.. "Duplicate " key " on " name))
+    (tset attrs key
+      (if (= key :link)
+          (do
+            (assert (= 2 (length args)) (.. "Link mixed with styles on " name))
+            (group-name value))
+          (. colors key) (color value)
+          (and (= key :underline) (list? value) (= (length value) 2)
+               (sym? (. value 1) :present))
+          `(not= ,(color (. value 2)) "NONE")
+          (do
+            (assert (. styles key) (.. "Unknown attribute " key " on " name))
+            (assert (= :boolean (type value)) (.. "Expected boolean for " key " on " name))
+            value))))
+  attrs)
+
+(fn defhighlights [theme ...]
+  "Generate a palette function with a separate attribute table for each highlight group."
+  (local seen {})
+  (local groups (sym :groups))
+  (local build `(fn ,theme [,(sym :p)] (local ,groups {})))
+  (fn add [target args]
+    "Reject duplicate names before emitting a group assignment."
+    (local name (group-name target))
+    (local attrs (attributes name args))
+    ;; Neovim treats highlight names as case insensitive.
+    (local key (name:lower))
+    (assert (not (. seen key)) (.. "Duplicate highlight: " name))
+    (tset seen key attrs)
+    (table.insert build `(tset ,groups ,name ,attrs)))
+
+  (each [_ form (ipairs [...])]
+    (assert (list? form) "Expected a highlight declaration")
+    (local [target & args] form)
+    (if (sym? target :defsemantic)
+        (let [[role & names] args]
+          (assert (> (length names) 0) "Empty semantic family")
+          (each [_ name (ipairs names)] (add name [:fg role])))
+        (sequence? target)
+        (do
+          (assert (> (length target) 0) "Empty highlight family")
+          (each [_ name (ipairs target)] (add name args)))
+        (add target args)))
+
+  ;; Resolve after collecting every group so links can point forward.
+  (each [name attrs (pairs seen)]
+    (var link attrs.link)
+    (local path {})
+    (while link
+      (local key (link:lower))
+      (assert (. seen key) (.. "Unknown highlight link: " name " -> " link))
+      (assert (not (. path key)) (.. "Highlight link cycle at " link))
+      (tset path key true)
+      (set link (. seen key :link))))
+  (table.insert build groups)
+  build)
+
+{: defhighlights}
