@@ -738,9 +738,9 @@ tests for the feature you changed. For example, after a keymap change >sh
     make test FILE=tests/test_keymaps.lua
     make check
 <
-Use make test for the full suite. Add a test for a new feature under
-tests/ that exercises it through Neovim. Commit the generated Lua files
-alongside the Fennel sources. For changes to this guide's help tags, run
+Use make test for the full suite. Edit MiniTest suites in fnl/tests/
+and commit the generated files in tests/ alongside the Fennel sources.
+For changes to this guide's help tags, run
 :helptags doc from the repository root and include doc/tags.
 
 Writing a MiniTest suite in Fennel ~
@@ -797,8 +797,7 @@ that need one, such as selecting a command with Space ?.
 
 For fnl/tests/test_example.fnl, add tests/test_example to FENNEL_FILES
 in the Makefile before init. Run make fennel. Pass the compiled Lua path
-to MiniTest, for example make test FILE=tests/test_example.lua. Existing
-tests without a generated header are still edited directly in Lua.
+to MiniTest, for example make test FILE=tests/test_example.lua.
 
 My edit disappeared. ~
 Check the generated file's first line for its source. For a new module,

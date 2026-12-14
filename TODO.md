@@ -73,7 +73,7 @@ using the configuration. Check an item off after its behavior and tests agree.
       [check the preview through Space ?](fnl/tests/test_commands.fnl).
     - [x] Format [worktree labels and status](fnl/config/worktree_picker.fnl)
       with Neovim alone. Check the current marker through symlinks and
-      [exercise Space W](tests/test_worktrees.lua) in a real checkout.
+      [exercise Space W](fnl/tests/test_worktrees.fnl) in a real checkout.
     - [x] Parse [Worktrunk](fnl/config/worktrunk.fnl) list and switch
       results with Neovim alone. [Verify](fnl/test_picker_dependencies.fnl)
       Git completion and preserve both the path and the error on hook failure.
@@ -124,10 +124,10 @@ for changes there.
   same fixtures as the review commands.
 - [x] Compile the keymap, autocommand and workflow checks from Fennel
   into temporary Lua files. Run each in a clean Neovim with `make test-fennel`.
-- [x] Audit the 33 MiniTest files. Share the [editor setup](fnl/tests/helpers/editor.fnl)
-  across 18 suites and use [options](fnl/tests/test_options.fnl) as the
-  first Fennel suite. Keep one named test per behavior and a fresh child
-  per editor test.
+- [x] Compile all 33 MiniTest suites from [Fennel](fnl/tests). Share the
+  [editor setup](fnl/tests/helpers/editor.fnl) across 18 suites, including
+  [options](fnl/tests/test_options.fnl). Keep one named test per behavior
+  and a fresh child per editor test.
   - [x] Move the four suites that run in the parent editor to Fennel
     (`async`, `git`, `annotate_stream`, `modus_palettes`). Call the modules
     directly, as in the [Git tests](fnl/tests/test_git.fnl).
@@ -165,11 +165,13 @@ for changes there.
   - [x] Compile the annotation [commands](fnl/tests/test_annotate.fnl),
     [context](fnl/tests/test_annotate_context.fnl) and [renderer](fnl/tests/test_annotate_render.fnl)
     suites. Share the waits for CLI startup, streaming marks and completion.
-  - [ ] For the 2 remaining suites that send Lua to child editors, use
-    MiniTest's native option, API and function accessors where possible.
-    Move repeated child scripts into helpers before converting the suites.
-    Keep the child-side review fixture and the contrast helper usable from
-    clean Lua processes, including during a build.
+  - [x] Compile the [worktree](fnl/tests/test_worktrees.fnl) and
+    [review](fnl/tests/test_review.fnl) suites. Exercise local Git checkouts,
+    Worktrunk and the fixture-backed GitHub CLI in child editors.
+  - [ ] Review the two remaining handwritten test helpers. The
+    [contrast helper](tests/helpers/contrast.lua) runs while building themes.
+    The [review fixture](tests/helpers/review.lua) loads in child editors
+    and must work across restarts.
   - [x] Keep `tests/fixtures/annotate/lua/mod.lua` as Lua source because
     the annotation tests analyze the file itself.
 
