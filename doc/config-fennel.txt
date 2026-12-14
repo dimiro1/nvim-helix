@@ -114,12 +114,22 @@ that share it. The badge follows changes to the colorscheme.
 Try a change ~
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. To set it everywhere, add
-:colorcolumn "88" inside the defaults table in fnl/config/options.fnl.
-Use this table for independent settings. Keep changes that extend existing
-values, such as (vim.opt.wildoptions:append :fuzzy), after the table.
-The build tries the new options in clean Neovim before replacing your
-compiled files. To choose a different column per window, follow
-|config-fnl-command|.
+(colorcolumn "88") inside set-options in fnl/config/options.fnl.
+To choose a different column per window, follow |config-fnl-command|.
+
+Use the option names from :help options without quotes. These lines
+from set-options show the four forms. >
+    (enable number relativenumber)
+    (disable showmode)
+    (signcolumn :yes)
+    (append wildoptions :fuzzy)
+<
+Group related switches with enable or disable. Give other options a
+value, such as :yes or a vector of flags. Use append to extend the
+current value. The macro writes vim.o assignments and vim.opt appends
+in the order you give them. Edit the existing line to change a setting.
+Assigning the same name twice in a block is a compile error. The build
+also tries the options in clean Neovim before replacing compiled files.
 
 To edit Fennel, use Fennel 1.6.1 and optionally fennel-ls. Run these from
 the repository root after changing a .fnl source or a .fnlm macro file. >sh
@@ -220,8 +230,16 @@ the exact list of package specs the macro generates.
 The list controls installation. If a plugin needs setup, call configure
 after setup-packages in the same file. For example, (configure :oshen)
 calls require('oshen').setup(). Pass the plugin's own options as a second
-argument. Run make fennel and make run, then review any changes Neovim
-made to nvim-pack-lock.json.
+argument. Keep the calls in startup order so you can see which plugins
+are ready when a callback runs.
+
+Use setup-editing as a guide. To customize mini.move, add its options to
+(configure :mini.move). To highlight another word like TODO, add its name
+to the list in setup-hipatterns. The loop gives each word the same matching
+rule. Define the corresponding MiniHipatterns highlight group in your theme.
+
+Run make fennel and make run, then review any changes Neovim made to
+nvim-pack-lock.json.
 
 ==============================================================================
 Add a command from scratch                                *config-fnl-command*
@@ -567,12 +585,16 @@ alongside the Fennel sources. For changes to this guide's help tags, run
 :helptags doc from the repository root and include doc/tags.
 
 Writing a MiniTest suite in Fennel ~
-Follow fnl/tests/test_options.fnl. Start the file with
-(local (T child) (dofile "tests/helpers/editor.lua")). Each file gets
-its own test set and child editor. The helper starts a fresh Neovim with
-init.lua before each case and stops the child after the last case.
-Read options through child.o and use child.api for Neovim calls. Finish
-the file with T so MiniTest can collect the cases.
+For a module you can call directly, follow fnl/tests/test_git.fnl.
+Use (local test (require :mini.test)) and (local T (test.new_set)).
+Register each behavior with (tset T "description" (fn [] ...)).
+
+For startup, mappings or editor state, follow fnl/tests/test_options.fnl.
+Start with (local (T child) (dofile "tests/helpers/editor.lua")). The
+helper starts a fresh Neovim with init.lua before each case and stops
+the child after the last case. Read options through child.o and use
+child.api for Neovim calls. In both styles, finish the file with T so
+MiniTest can collect the cases.
 
 For fnl/tests/test_example.fnl, add tests/test_example to FENNEL_FILES
 in the Makefile before init. Run make fennel. Pass the compiled Lua path

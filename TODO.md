@@ -15,17 +15,20 @@ using the configuration. Check an item off after its behavior and tests agree.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.
-  - [ ] **Investigate more declarative configuration.** Look for repeated
-    setup steps that could become data. Prefer native Neovim tables.
-    Consider a Fennel macro when it can catch mistakes at compile time,
-    as `deftheme` does. Keep ordering and side effects visible.
-    - [x] Group [independent editor options](fnl/config/options.fnl) in a
-      table. Validate them in clean Neovim before installing the build.
-      Keep flag appends and event handlers explicit.
+  - [ ] **Review declarative configuration for readability.** Prefer native
+    options and direct calls when they make the order of effects clear.
+    Use a table when the entries share a rule. Try a small DSL when the
+    declarations read naturally, expand to simple Neovim calls and catch
+    mistakes at compile time. Compare real examples before adopting it.
+    - [x] Use `set-options` for [editor defaults](fnl/config/options.fnl).
+      Expand flags, assignments and appends in source order. Validate
+      them in clean Neovim before installing the build.
     - [x] Declare Pyright's callback in its [server table](fnl/config/languages/python.fnl).
       Register each server once in a stable order before enabling the group.
-    - [ ] Review plugin options and buffer-local settings. Keep plugin
-      initialization order and filetype cleanup easy to trace.
+    - [x] Keep [plugin setup](fnl/config/plugins.fnl) in startup order.
+      Call each Mini module directly and share the rule for matching
+      whole words in `mini.hipatterns`.
+    - [ ] Review buffer-local settings alongside their filetype cleanup.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
     - [ ] Map required dependencies, optional integrations and assumptions
@@ -59,9 +62,9 @@ for changes there.
   across 18 suites and use [options](fnl/tests/test_options.fnl) as the
   first Fennel suite. Keep one named test per behavior and a fresh child
   per editor test.
-  - [ ] Try the four suites that run in the parent editor next
-    (`async`, `git`, `annotate_stream`, `modus_palettes`). They can call
-    compiled modules directly without embedding Lua for another process.
+  - [x] Move the four suites that run in the parent editor to Fennel
+    (`async`, `git`, `annotate_stream`, `modus_palettes`). Call the modules
+    directly, as in the [Git tests](fnl/tests/test_git.fnl).
   - [ ] For the 28 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
