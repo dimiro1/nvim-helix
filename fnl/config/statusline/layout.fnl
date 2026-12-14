@@ -1,7 +1,18 @@
 ;; Choose which statusline details fit in the available display columns.
 (local {: mode_groups} (require :config.statusline.style))
-(local right-min-width {:encoding 80 :line_ending 90 :filetype 60})
-(local metadata [:encoding :line_ending :filetype])
+(local path-max-width 40)
+(local right-min-width {})
+(local metadata [])
+
+(fn field [name min-width]
+  "Append a right-side field in display order and record its minimum width in columns."
+  (assert (not (. right-min-width name)) (.. "Duplicate statusline field " name))
+  (table.insert metadata name)
+  (tset right-min-width name min-width))
+
+(field :encoding 80)
+(field :line_ending 90)
+(field :filetype 60)
 
 (fn escape [text]
   "Keep literal text from becoming a statusline item when Neovim expands the result."
@@ -184,15 +195,15 @@
   (local mode (.. " " (badge (or s.mode_label "     ") group) (if s.zoomed (zoom-badge s.color) "")))
   (if s.special (compose mode s.special " " s.width)
       (let [left (.. mode (vcs s))
-            tail (extras s separator)
+            tail (extras s (or separator " › "))
             right (right-side s group)
             lw (and s.width (display-width left))
             rw (and s.width (display-width right))
             budget (and s.width (- s.width lw rw (display-width tail) 2))
-            file (if budget (fit-path s.file (math.min cap budget)) s.file)]
+            file (if budget (fit-path s.file (math.min (or cap path-max-width) budget)) s.file)]
         (compose left (.. (escape file) tail) right s.width lw rw))))
 
-{: build : compose : tint : initial :zoom_badge zoom-badge :diag_segment diag-segment
+{: build :path_max_width path-max-width : compose : tint : initial :zoom_badge zoom-badge :diag_segment diag-segment
  :diff_segment diff-segment :progress_segment progress-segment :search_segment search-segment
  :encoding_label encoding-label :display_width display-width :fit_path fit-path
  :file_label file-label :short_name short-name :dependency_hint dependency-hint

@@ -115,6 +115,26 @@ including relocation and removal, or to ship the workspace module with it.
 default. Calling `setup()` again preserves the chosen callback. Restoring
 a saved session skips both pickers.
 
+## Statusline
+
+The [layout](../../fnl/config/statusline/layout.fnl) renders a snapshot
+with Neovim and the [style module](../../fnl/config/statusline/style.fnl).
+Each `field` call records display order and minimum width together. Each
+`mode` call indexes one badge by its label and Vim mode codes. These local
+functions run once when the modules load and reject duplicate declarations.
+The redraw path uses the resulting lookups.
+
+The [controller](../../fnl/config/statusline.fnl) collects live data.
+Calling `setup({ git = false, breadcrumbs = false })` needs only the three
+statusline modules. With Git enabled, setup and buffer events cache HEAD
+and the worktree name. Synchronous Git reads do not load the async helper.
+Breadcrumbs supply the current trail and separator when enabled. Zoom and
+mini.diff contribute through native events and buffer state.
+
+The [standalone check](../../fnl/test_statusline.fnl) runs in clean Neovim
+with an empty tool path. It checks the width cutoffs, renders the installed
+statusline and switches the two integrations independently.
+
 ## Annotations
 
 The [controller](../../fnl/config/annotate.fnl) owns one request per buffer.

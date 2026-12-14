@@ -1,8 +1,18 @@
 -- Generated from fnl/config/statusline/layout.fnl by make fennel. Edit the Fennel source.
 local _local_1_ = require("config.statusline.style")
 local mode_groups = _local_1_.mode_groups
-local right_min_width = {encoding = 80, line_ending = 90, filetype = 60}
-local metadata = {"encoding", "line_ending", "filetype"}
+local path_max_width = 40
+local right_min_width = {}
+local metadata = {}
+local function field(name, min_width)
+  assert(not right_min_width[name], ("Duplicate statusline field " .. name))
+  table.insert(metadata, name)
+  right_min_width[name] = min_width
+  return nil
+end
+field("encoding", 80)
+field("line_ending", 90)
+field("filetype", 60)
 local function escape(text)
   local escaped = text:gsub("%%", "%%%%")
   return escaped
@@ -39,12 +49,12 @@ local function diff_segment(summary, colored)
       local tbl_26_ = {}
       local i_27_ = 0
       for _, _5_ in ipairs(diff_fields) do
-        local field = _5_[1]
+        local field0 = _5_[1]
         local prefix = _5_[2]
         local group = _5_[3]
         local val_28_
         do
-          local n = (summary[field] or 0)
+          local n = (summary[field0] or 0)
           if (n > 0) then
             val_28_ = tint((prefix .. n), group, colored)
           else
@@ -350,18 +360,18 @@ local function build(s, separator, cap)
     return compose(mode, s.special, " ", s.width)
   else
     local left = (mode .. vcs(s))
-    local tail = extras(s, separator)
+    local tail = extras(s, (separator or " \226\128\186 "))
     local right = right_side(s, group)
     local lw = (s.width and display_width(left))
     local rw = (s.width and display_width(right))
     local budget = (s.width and (s.width - lw - rw - display_width(tail) - 2))
     local file
     if budget then
-      file = fit_path(s.file, math.min(cap, budget))
+      file = fit_path(s.file, math.min((cap or path_max_width), budget))
     else
       file = s.file
     end
     return compose(left, (escape(file) .. tail), right, s.width, lw, rw)
   end
 end
-return {build = build, compose = compose, tint = tint, initial = initial, zoom_badge = zoom_badge, diag_segment = diag_segment, diff_segment = diff_segment, progress_segment = progress_segment, search_segment = search_segment, encoding_label = encoding_label, display_width = display_width, fit_path = fit_path, file_label = file_label, short_name = short_name, dependency_hint = dependency_hint, terminal_title = terminal_title, special_label = special_label, filetype_kinds = filetype_kinds, buftype_kinds = buftype_kinds, right_min_width = right_min_width}
+return {build = build, path_max_width = path_max_width, compose = compose, tint = tint, initial = initial, zoom_badge = zoom_badge, diag_segment = diag_segment, diff_segment = diff_segment, progress_segment = progress_segment, search_segment = search_segment, encoding_label = encoding_label, display_width = display_width, fit_path = fit_path, file_label = file_label, short_name = short_name, dependency_hint = dependency_hint, terminal_title = terminal_title, special_label = special_label, filetype_kinds = filetype_kinds, buftype_kinds = buftype_kinds, right_min_width = right_min_width}

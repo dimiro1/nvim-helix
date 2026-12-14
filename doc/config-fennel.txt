@@ -103,18 +103,36 @@ AnnotateNote, AnnotateOverview and AnnotateStale. A theme can override
 any of these groups.
 
 Statusline settings ~
+Git and breadcrumbs are enabled by default. To turn either off, change
+the statusline setup call in fnl/init.fnl. For a minimal setup use >
+    (setup :config.statusline {:git false :breadcrumbs false})
+<
+The Git switch controls the branch, worktree and diff counts. The
+breadcrumbs switch controls the scope names beside the file. Repeating
+setup keeps any setting you leave out.
+
 To change the separator between the file and its enclosing scopes, edit
 crumbs.separator in breadcrumbs.fnl. The same separator joins nested
 names. Tree-sitter treats async-fn, defcommand and command! as ordinary
 lists. The declaration function tells the statusline where to find their
 names. Extend it when a new macro introduces a named scope.
 
-In statusline/layout.fnl, right-min-width sets the minimum window width
-for each piece of file information. Lower :filetype from 60 to 50 to
-keep the language visible in narrower splits. To change a mode badge,
-edit its row in statusline/style.fnl. Each row gives the label, the
-badge highlight, the theme group supplying its color and the Vim modes
-that share it. The badge follows changes to the colorscheme.
+In statusline/layout.fnl, field calls set the left-to-right order of the
+details after the cursor position. Each number is the minimum width in
+columns at which the field appears. >
+    (field :encoding 80)
+    (field :line_ending 90)
+    (field :filetype 60)
+<
+Move :filetype above :encoding to show the language first. Lower 60 to
+50 to keep it visible in narrower splits. Each field can appear once.
+
+To change a badge, edit its mode call in statusline/style.fnl. >
+    (mode :INS :StatuslineModeInsert :PreProc [:i :ic :ix])
+<
+The three Insert modes share the INS label and StatuslineModeInsert
+highlight. Its fill follows the theme's PreProc foreground. Each Vim
+mode can belong to only one badge.
 
 Try a change ~
 For a quick first change, try :setlocal colorcolumn=88 in a code window.

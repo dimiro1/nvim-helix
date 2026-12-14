@@ -1,24 +1,28 @@
 ;; Match mode badges and statusline highlights to the active colorscheme.
 (local api vim.api)
 
-;; Each row links a badge label, its highlight group, a theme color and the matching Vim modes.
-(local modes
-  [[:NOR :StatuslineModeNormal :Function [:n :no :nov :noV "no\022" :niI :niR :niV :nt :ntT]]
-   [:INS :StatuslineModeInsert :PreProc [:i :ic :ix]]
-   [:VIS :StatuslineModeVisual :Statement [:v :vs :V :Vs "\022" "\022s" :s :S "\019"]]
-   [:REP :StatuslineModeReplace :DiagnosticError [:R :Rc :Rx :Rv :Rvc :Rvx]]
-   [:CMD :StatuslineModeCommand :Constant [:c :cv]]
-   [:PMT :StatuslineModePrompt :DiagnosticInfo [:r :rm :r?]]
-   [:SHL :StatuslineModeShell :Operator ["!"]]
-   [:TRM :StatuslineModeTerm :Type [:t]]])
-
 (local labels {})
 (local groups {})
 (local sources {})
-(each [_ [label group source codes] (ipairs modes)]
+
+(fn mode [label group source codes]
+  "Give related Vim modes a common badge and take its fill from a theme highlight."
+  (assert (not (. groups label)) (.. "Duplicate mode label " label))
+  (assert (not (. sources group)) (.. "Duplicate mode highlight " group))
   (tset groups label group)
   (tset sources group source)
-  (each [_ code (ipairs codes)] (tset labels code label)))
+  (each [_ code (ipairs codes)]
+    (assert (not (. labels code)) (.. "Duplicate Vim mode " code))
+    (tset labels code label)))
+
+(mode :NOR :StatuslineModeNormal :Function [:n :no :nov :noV "no\022" :niI :niR :niV :nt :ntT])
+(mode :INS :StatuslineModeInsert :PreProc [:i :ic :ix])
+(mode :VIS :StatuslineModeVisual :Statement [:v :vs :V :Vs "\022" "\022s" :s :S "\019"])
+(mode :REP :StatuslineModeReplace :DiagnosticError [:R :Rc :Rx :Rv :Rvc :Rvx])
+(mode :CMD :StatuslineModeCommand :Constant [:c :cv])
+(mode :PMT :StatuslineModePrompt :DiagnosticInfo [:r :rm :r?])
+(mode :SHL :StatuslineModeShell :Operator ["!"])
+(mode :TRM :StatuslineModeTerm :Type [:t])
 
 (local badges {:StatuslineZoom :DiagnosticHint})
 (local accents

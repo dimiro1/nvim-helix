@@ -1,24 +1,31 @@
 ;; Collect window, Git and LSP state and refresh the statusline as it changes.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
-(local git (require :config.git))
-(local crumbs (require :config.breadcrumbs))
 (local layout (require :config.statusline.layout))
 (local style (require :config.statusline.style))
+(var features {:git true :breadcrumbs true})
+(var crumbs nil)
 (local endings {:unix :LF :dos :CRLF :mac :CR})
 (local severity vim.diagnostic.severity)
 (local progress {})
 (var progress-text "")
 
+(fn parse-head [content]
+  "Keep the Lua helper available even when branch tracking is disabled."
+  ((. (require :config.git) :parse_head) content))
+
+(fn branch [root]
+  "Load the Git reader only for a repository, never during redraw."
+  (when root ((. (require :config.git) :branch) root)))
+
 (fn detect-branch [path]
   "Find the branch or detached commit for a path without launching a process."
-  (local root (vim.fs.root path ".git"))
-  (and root (git.branch root)))
+  (branch (vim.fs.root path ".git")))
 
 (fn update-branch [buf]
   "Read Git metadata on buffer and directory events and clear it for non-file windows."
   (local root (when (= "" (. vim.bo buf :buftype)) (vim.fs.root buf ".git")))
-  (tset vim.b buf :config_branch (and root (git.branch root)))
+  (tset vim.b buf :config_branch (branch root))
   (tset vim.b buf :config_worktree (and root (vim.fs.basename root))))
 
 (fn progress-entries []
@@ -74,13 +81,13 @@
     info))
 
 (local statusline (vim.tbl_extend :error layout style
-                    {:path_max_width 40 :parse_head git.parse_head :detect_branch detect-branch
+                    {:parse_head parse-head :detect_branch detect-branch
                      : progress :track_progress track-progress :forget_client forget-client
                      :progress_entries progress-entries :search_count search-count :special_info special-info}))
 
 (fn build [snapshot]
   "Use the configured path limit and the live breadcrumb separator for this layout."
-  (layout.build snapshot crumbs.separator statusline.path_max_width))
+  (layout.build snapshot (and crumbs crumbs.separator) statusline.path_max_width))
 
 (fn file-state [buf win active]
   "Read file information and cached event data for the window Neovim is drawing."
@@ -89,13 +96,14 @@
   (local vars (. vim.b buf))
   (local counts (vim.diagnostic.count buf))
   (local workspace (vim.diagnostic.count nil))
-  {:branch (and active vars.config_branch)
-   :worktree (and active vars.config_worktree)
-   :diff (and active vars.minidiff_summary)
+  (local show-git (and active features.git))
+  {:branch (and show-git vars.config_branch)
+   :worktree (and show-git vars.config_worktree)
+   :diff (and show-git vars.minidiff_summary)
    :file (layout.file_label name)
    :dependency (layout.dependency_hint name)
    :modified opts.modified :readonly opts.readonly
-   :crumbs (and active (crumbs.trail))
+   :crumbs (and active crumbs (crumbs.trail))
    :ws_errors (. workspace severity.ERROR) :ws_warnings (. workspace severity.WARN)
    :errors (. counts severity.ERROR) :warnings (. counts severity.WARN)
    :line (. (api.nvim_win_get_cursor win) 1)
@@ -117,14 +125,17 @@
   (set snapshot.width (if (= vim.o.laststatus 3) vim.o.columns (api.nvim_win_get_width win)))
   (build snapshot))
 
-(fn setup []
-  "Install the statusline and replace only its own theme, Git and redraw hooks."
+(fn setup [opts]
+  "Install the statusline, preserving the choice of Git and breadcrumb integrations on reload."
+  (when opts (set features (vim.tbl_extend :force features opts)))
+  (set crumbs (and features.breadcrumbs (require :config.breadcrumbs)))
   (style.paint)
   (augroup :config.statusline.modes
     (autocmd :ColorScheme {} [] (style.paint)))
   (augroup :config.statusline
-    (autocmd [:BufEnter :FocusGained :DirChanged :BufFilePost] {} [ev]
+    (autocmd [:BufEnter :FocusGained :DirChanged :BufFilePost] {:when features.git} [ev]
       (update-branch ev.buf)))
+  (when features.git (update-branch (api.nvim_get_current_buf)))
   (augroup :config.statusline.redraw
     (autocmd :LspProgress {} [ev]
       (track-progress ev.data)

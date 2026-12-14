@@ -1,16 +1,25 @@
 -- Generated from fnl/config/statusline.fnl by make fennel. Edit the Fennel source.
 local api = vim.api
-local git = require("config.git")
-local crumbs = require("config.breadcrumbs")
 local layout = require("config.statusline.layout")
 local style = require("config.statusline.style")
+local features = {git = true, breadcrumbs = true}
+local crumbs = nil
 local endings = {unix = "LF", dos = "CRLF", mac = "CR"}
 local severity = vim.diagnostic.severity
 local progress = {}
 local progress_text = ""
+local function parse_head(content)
+  return require("config.git").parse_head(content)
+end
+local function branch(root)
+  if root then
+    return require("config.git").branch(root)
+  else
+    return nil
+  end
+end
 local function detect_branch(path)
-  local root = vim.fs.root(path, ".git")
-  return (root and git.branch(root))
+  return branch(vim.fs.root(path, ".git"))
 end
 local function update_branch(buf)
   local root
@@ -19,7 +28,7 @@ local function update_branch(buf)
   else
     root = nil
   end
-  vim.b[buf]["config_branch"] = (root and git.branch(root))
+  vim.b[buf]["config_branch"] = branch(root)
   vim.b[buf]["config_worktree"] = (root and vim.fs.basename(root))
   return nil
 end
@@ -43,14 +52,14 @@ local function update_progress()
   return nil
 end
 local function track_progress(data)
-  local and_3_ = ((_G.type(data) == "table") and (nil ~= data.client_id) and ((_G.type(data.params) == "table") and (nil ~= data.params.token) and (nil ~= data.params.value)))
-  if and_3_ then
+  local and_4_ = ((_G.type(data) == "table") and (nil ~= data.client_id) and ((_G.type(data.params) == "table") and (nil ~= data.params.token) and (nil ~= data.params.value)))
+  if and_4_ then
     local client_id = data.client_id
     local token = data.params.token
     local value = data.params.value
-    and_3_ = ("table" == type(value))
+    and_4_ = ("table" == type(value))
   end
-  if and_3_ then
+  if and_4_ then
     local client_id = data.client_id
     local token = data.params.token
     local value = data.params.value
@@ -79,13 +88,13 @@ local function forget_client(id)
 end
 local function search_count()
   if (vim.v.hlsearch == 1) then
-    local case_8_, case_9_ = pcall(vim.fn.searchcount, {recompute = true, maxcount = 999})
-    if ((case_8_ == true) and ((_G.type(case_9_) == "table") and (nil ~= case_9_.current) and (nil ~= case_9_.total))) then
-      local current = case_9_.current
-      local total = case_9_.total
+    local case_9_, case_10_ = pcall(vim.fn.searchcount, {recompute = true, maxcount = 999})
+    if ((case_9_ == true) and ((_G.type(case_10_) == "table") and (nil ~= case_10_.current) and (nil ~= case_10_.total))) then
+      local current = case_10_.current
+      local total = case_10_.total
       return layout.search_segment(current, total)
     else
-      local _ = case_8_
+      local _ = case_9_
       return ""
     end
   else
@@ -117,9 +126,9 @@ local function special_info(buf, win)
     return nil
   end
 end
-local statusline = vim.tbl_extend("error", layout, style, {path_max_width = 40, parse_head = git.parse_head, detect_branch = detect_branch, progress = progress, track_progress = track_progress, forget_client = forget_client, progress_entries = progress_entries, search_count = search_count, special_info = special_info})
+local statusline = vim.tbl_extend("error", layout, style, {parse_head = parse_head, detect_branch = detect_branch, progress = progress, track_progress = track_progress, forget_client = forget_client, progress_entries = progress_entries, search_count = search_count, special_info = special_info})
 local function build(snapshot)
-  return layout.build(snapshot, crumbs.separator, statusline.path_max_width)
+  return layout.build(snapshot, (crumbs and crumbs.separator), statusline.path_max_width)
 end
 local function file_state(buf, win, active)
   local name = api.nvim_buf_get_name(buf)
@@ -127,7 +136,8 @@ local function file_state(buf, win, active)
   local vars = vim.b[buf]
   local counts = vim.diagnostic.count(buf)
   local workspace = vim.diagnostic.count(nil)
-  return {branch = (active and vars.config_branch), worktree = (active and vars.config_worktree), diff = (active and vars.minidiff_summary), file = layout.file_label(name), dependency = layout.dependency_hint(name), modified = opts.modified, readonly = opts.readonly, crumbs = (active and crumbs.trail()), ws_errors = workspace[severity.ERROR], ws_warnings = workspace[severity.WARN], errors = counts[severity.ERROR], warnings = counts[severity.WARN], line = api.nvim_win_get_cursor(win)[1], col = vim.fn.virtcol(".", false, win), encoding = layout.encoding_label(opts.fileencoding, vim.o.encoding), line_ending = endings[opts.fileformat], filetype = opts.filetype, search = (active and search_count()), progress = (active and progress_text)}
+  local show_git = (active and features.git)
+  return {branch = (show_git and vars.config_branch), worktree = (show_git and vars.config_worktree), diff = (show_git and vars.minidiff_summary), file = layout.file_label(name), dependency = layout.dependency_hint(name), modified = opts.modified, readonly = opts.readonly, crumbs = (active and crumbs and crumbs.trail()), ws_errors = workspace[severity.ERROR], ws_warnings = workspace[severity.WARN], errors = counts[severity.ERROR], warnings = counts[severity.WARN], line = api.nvim_win_get_cursor(win)[1], col = vim.fn.virtcol(".", false, win), encoding = layout.encoding_label(opts.fileencoding, vim.o.encoding), line_ending = endings[opts.fileformat], filetype = opts.filetype, search = (active and search_count()), progress = (active and progress_text)}
 end
 local function render()
   local win = api.nvim_get_current_win()
@@ -154,40 +164,52 @@ local function render()
   end
   return build(snapshot)
 end
-local function setup()
+local function setup(opts)
+  if opts then
+    features = vim.tbl_extend("force", features, opts)
+  else
+  end
+  crumbs = (features.breadcrumbs and require("config.breadcrumbs"))
   style.paint()
   do
-    local group_18_ = vim.api.nvim_create_augroup("config.statusline.modes", {clear = true})
-    local function _19_()
+    local group_20_ = vim.api.nvim_create_augroup("config.statusline.modes", {clear = true})
+    local function _21_()
       style.paint()
       return nil
     end
-    vim.api.nvim_create_autocmd("ColorScheme", {callback = _19_, group = group_18_})
+    vim.api.nvim_create_autocmd("ColorScheme", {callback = _21_, group = group_20_})
   end
   do
-    local group_20_ = vim.api.nvim_create_augroup("config.statusline", {clear = true})
-    local function _21_(ev)
-      update_branch(ev.buf)
-      return nil
+    local group_22_ = vim.api.nvim_create_augroup("config.statusline", {clear = true})
+    if features.git then
+      local function _23_(ev)
+        update_branch(ev.buf)
+        return nil
+      end
+      vim.api.nvim_create_autocmd({"BufEnter", "FocusGained", "DirChanged", "BufFilePost"}, {callback = _23_, group = group_22_})
+    else
     end
-    vim.api.nvim_create_autocmd({"BufEnter", "FocusGained", "DirChanged", "BufFilePost"}, {callback = _21_, group = group_20_})
+  end
+  if features.git then
+    update_branch(api.nvim_get_current_buf())
+  else
   end
   do
-    local group_22_ = vim.api.nvim_create_augroup("config.statusline.redraw", {clear = true})
-    local function _23_(ev)
+    local group_26_ = vim.api.nvim_create_augroup("config.statusline.redraw", {clear = true})
+    local function _27_(ev)
       track_progress(ev.data)
       vim.cmd.redrawstatus()
       return nil
     end
-    vim.api.nvim_create_autocmd("LspProgress", {callback = _23_, group = group_22_})
-    local function _24_(ev)
+    vim.api.nvim_create_autocmd("LspProgress", {callback = _27_, group = group_26_})
+    local function _28_(ev)
       forget_client(ev.data.client_id)
       vim.cmd.redrawstatus()
       return nil
     end
-    vim.api.nvim_create_autocmd("LspDetach", {callback = _24_, group = group_22_})
-    vim.api.nvim_create_autocmd("User", {pattern = "MiniDiffUpdated", command = "redrawstatus", group = group_22_})
-    local function _25_(ev)
+    vim.api.nvim_create_autocmd("LspDetach", {callback = _28_, group = group_26_})
+    vim.api.nvim_create_autocmd("User", {pattern = "MiniDiffUpdated", command = "redrawstatus", group = group_26_})
+    local function _29_(ev)
       if api.nvim_tabpage_is_valid(ev.data.tab) then
         vim.t[ev.data.tab]["statusline_zoom"] = (ev.data.zoomed or nil)
       else
@@ -195,7 +217,7 @@ local function setup()
       vim.cmd.redrawstatus()
       return nil
     end
-    vim.api.nvim_create_autocmd("User", {pattern = "WindowZoom", callback = _25_, group = group_22_})
+    vim.api.nvim_create_autocmd("User", {pattern = "WindowZoom", callback = _29_, group = group_26_})
   end
   vim.g.qf_disable_statusline = 1
   vim.o.statusline = "%{%v:lua.require'config.statusline'.render()%}"

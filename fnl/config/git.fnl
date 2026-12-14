@@ -1,8 +1,7 @@
 ;; Share Git queries and worktree discovery across editor features.
-(local async (require :config.async))
-
 (fn run [root ...]
   "Yield inside a task and return trimmed Git output. Command failures raise an error."
+  (local async (require :config.async))
   (async.command [:git ...] root))
 
 (fn execute [root {: env : stdin : timeout} ...]

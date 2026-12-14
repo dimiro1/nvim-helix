@@ -1,6 +1,6 @@
 -- Generated from fnl/config/git.fnl by make fennel. Edit the Fennel source.
-local async = require("config.async")
 local function run(root, ...)
+  local async = require("config.async")
   return async.command({"git", ...}, root)
 end
 local function execute(root, _1_, ...)
