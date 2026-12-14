@@ -64,33 +64,34 @@ function M.explorer(dir)
   end)
 end
 
--- Recursive directory list for the whole workspace, derived from rg's
--- gitignore-respecting file walk ('.' = the root itself; empty dirs and
--- dirs with only ignored files don't appear).
-function M.directory_entries(root)
-  local files = vim.system({ 'rg', '--files', '--hidden', '-g', '!.git', '-0' }, { cwd = root }):wait()
-  local dirs = {}
-  for path in vim.gsplit(files.stdout or '', '\0', { plain = true, trimempty = true }) do
-    dirs[vim.fs.dirname(path)] = true
-  end
-  local entries = vim.tbl_keys(dirs)
-  table.sort(entries)
-  return entries
-end
+-- The workspace-wide scan can outlive its originating window or workspace.
+M.directory_entries = require('config.workflows').directory_entries
+local scan
 
--- Space-e: fuzzy search over every directory under the workspace root;
--- Enter lands in the level explorer at the chosen directory.
+-- Space-e: only the latest request may open a directory picker.
 function M.directories()
-  local root = require('config.worktrees').workspace_root()
-  local entries = M.directory_entries(root)
-  if #entries == 0 then return end
-  vim.ui.select(entries, {
-    prompt = vim.fn.fnamemodify(root, ':~') .. '/**/',
-    kind = 'directories',
-    format_item = vim.fn.strtrans,
-  }, function(dir)
-    if dir then M.explorer(vim.fs.joinpath(root, dir)) end
+  local worktrees = require('config.worktrees')
+  local root = worktrees.workspace_root()
+  local win = vim.api.nvim_get_current_win()
+  local previous = scan
+  local task = M.directory_entries(root)
+  scan = task
+  if previous then previous:close() end
+  task:on_complete(function(err, entries)
+    if scan ~= task then return end
+    scan = nil
+    if win ~= vim.api.nvim_get_current_win() or root ~= worktrees.workspace_root() then return end
+    if err then return vim.notify(tostring(err), vim.log.levels.ERROR) end
+    if #entries == 0 then return end
+    vim.ui.select(entries, {
+      prompt = vim.fn.fnamemodify(root, ':~') .. '/**/',
+      kind = 'directories',
+      format_item = vim.fn.strtrans,
+    }, function(dir)
+      if dir then M.explorer(vim.fs.joinpath(root, dir)) end
+    end)
   end)
+  return task
 end
 
 function M.explorer_buffer_dir()

@@ -105,9 +105,50 @@ T['directory_entries finds directories recursively, minus .git and ignored'] = f
     vim.fn.writefile({}, tmp .. '/vendor/v.txt')
     vim.fn.writefile({ 'vendor' }, tmp .. '/.gitignore')
     vim.fn.system({ 'git', '-C', tmp, 'init', '-q' })
-    return require('config.explorer').directory_entries(tmp)
+    return require('config.explorer').directory_entries(tmp):wait(5000)
   end)()]])
   eq(result, { '.', 'a', 'b/c' })
+end
+
+T['a new directory scan supersedes the pending picker'] = function()
+  child.lua([[
+    local explorer = require('config.explorer')
+    local shown = 0
+    vim.ui.select = function() shown = shown + 1 end
+    explorer.directory_entries = function()
+      return vim.async.run(function()
+        vim.async.await(vim.schedule)
+        return { 'src' }
+      end)
+    end
+    local first = explorer.directories()
+    local second = explorer.directories()
+    assert(shown == 0)
+    local ok, err = first:pwait(5000)
+    assert(not ok and err == 'closed')
+    second:wait(5000)
+    assert(shown == 1)
+  ]])
+end
+
+T['a scan from another workspace cannot open a picker'] = function()
+  child.lua([[
+    local explorer = require('config.explorer')
+    local worktrees = require('config.worktrees')
+    local root, shown = 'original', false
+    worktrees.workspace_root = function() return root end
+    vim.ui.select = function() shown = true end
+    explorer.directory_entries = function()
+      return vim.async.run(function()
+        vim.async.await(vim.schedule)
+        return { 'src' }
+      end)
+    end
+    local task = explorer.directories()
+    root = 'elsewhere'
+    task:wait(5000)
+    assert(not shown)
+  ]])
 end
 
 T['Space e opens the selected directory and previews and opens a literal path'] = function()
@@ -131,6 +172,7 @@ T['Space e opens the selected directory and previews and opens a literal path'] 
     end
   ]])
   child.type_keys('<Space>e')
+  eq(child.lua_get([[vim.wait(5000, function() return #explorer_choices == 2 end, 10)]]), true)
   eq(child.lua_get([[explorer_choices]]), { { 'directories', 'nested' }, { 'explorer', 'note #2 | draft.txt' } })
   eq(child.lua_get([[explorer_preview]]), { 'directory fixture' })
   eq(child.lua_get([[explorer_preview_disposed]]), true)

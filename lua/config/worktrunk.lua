@@ -26,6 +26,7 @@
 ---@field hooks? boolean Set to false to skip Worktrunk hooks.
 
 local M = {}
+local async = require('config.async')
 
 ---Message for callers that check availability before starting Worktrunk.
 M.missing = 'Worktrunk (wt) is required; install worktrunk and add wt to PATH'
@@ -43,10 +44,10 @@ function M.argv(args)
   return vim.list_extend({ 'wt' }, args)
 end
 
-local function start(root, args, opts, on_exit)
+local function start(root, args, opts)
   if not M.available() then return nil, M.missing end
   local ok, process = pcall(vim.system, M.argv(args),
-    vim.tbl_extend('force', { cwd = root, text = true }, opts), on_exit)
+    vim.tbl_extend('force', { cwd = root, text = true }, opts))
   if not ok then return nil, 'cannot start Worktrunk: ' .. tostring(process) end
   return process
 end
@@ -56,18 +57,10 @@ end
 ---@return vim.SystemCompleted? result
 ---@return string? err
 local function await(root, args)
-  ---@type vim.SystemCompleted?, string?
-  local result, err
-  vim.async.await(function(done)
-    local process
-    process, err = start(root, args, {}, vim.schedule_wrap(function(out)
-      result = out
-      done()
-    end))
-    if not process then done() end
-    return process --[[@as vim.async.Closable?]]
-  end)
-  return result, err
+  if not M.available() then return nil, M.missing end
+  local out, err = async.system(M.argv(args), { cwd = root, text = true })
+  if not out then return nil, 'cannot start Worktrunk: ' .. tostring(err) end
+  return out
 end
 
 local function failure(out)

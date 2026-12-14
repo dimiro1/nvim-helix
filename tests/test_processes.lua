@@ -49,7 +49,7 @@ local LISTENER = FREE_PORT
     vim.v.progpath, '--clean', '--headless', '--listen', '127.0.0.1:' .. port,
   })
   local appeared = vim.wait(10000, function()
-    return #processes.processes_on_port(port) > 0
+    return #processes.processes_on_port(port):wait(5000) > 0
   end, 100)
   if not appeared then
     vim.fn.jobstop(job)
@@ -71,26 +71,58 @@ T['in a live instance'] = MiniTest.new_set({
 })
 
 T['in a live instance'][':KillPort command is registered'] = function()
+  child.lua([[require('config.processes').setup()]])
   eq(child.lua_get("vim.api.nvim_get_commands({})['KillPort'] ~= nil"), true)
   eq(child.lua_get("vim.api.nvim_get_commands({})['KillPort'].nargs"), '?')
+  eq(child.lua_get("vim.api.nvim_get_commands({}).KillPort.desc"),
+    'Kill the process listening on a TCP port')
+end
+
+T['in a live instance']['typed, prompted and Lua arguments share validation'] = function()
+  local result = in_child([[
+    local processes = require('config.processes')
+    local notices, ports = {}, {}
+    vim.notify = function(msg, level)
+      assert(level == vim.log.levels.ERROR)
+      table.insert(notices, msg)
+    end
+    local task = { on_complete = function() end }
+    require('config.workflows').listeners = function(port)
+      table.insert(ports, port)
+      return task
+    end
+    local reply
+    vim.ui.input = function(_, callback) reply = callback end
+    vim.cmd('KillPort 1')
+    vim.cmd('KillPort 65536')
+    assert(reply == nil)
+    for _, value in ipairs({ '65535', '-1', '', false }) do
+      vim.cmd.KillPort()
+      reply(value or nil)
+    end
+    assert(processes.kill('1234') == task)
+    processes.kill('bad')
+    return { ports, notices }
+  ]])
+  eq(result, { { 1, 65535, 1234 }, { 'invalid port: 65536', 'invalid port: -1', 'invalid port: bad' } })
 end
 
 T['in a live instance']['kills the listener after confirmation'] = function()
   local result = in_child(LISTENER .. [[
-    local proc = processes.processes_on_port(port)[1]
+    local proc = processes.processes_on_port(port):wait(5000)[1]
     local confirmed = {}
-    processes.confirm = function(label)
-      confirmed[#confirmed + 1] = label
-      return true
+    vim.fn.confirm = function(prompt, choices, default)
+      confirmed[#confirmed + 1] = { prompt, choices, default }
+      return 1
     end
     local notices = {}
     vim.notify = function(msg)
       notices[#notices + 1] = msg
     end
 
-    processes.kill(port)
+    processes.kill(port):wait(5000)
     local gone = vim.wait(10000, function()
-      return #processes.processes_on_port(port) == 0
+      return #processes.processes_on_port(port):wait(5000) == 0
     end, 100)
     vim.fn.jobstop(job)
     return {
@@ -104,23 +136,23 @@ T['in a live instance']['kills the listener after confirmation'] = function()
   eq(result.appeared, true)
   eq(result.proc.name, 'nvim')
   local label = ('nvim (PID %d)'):format(result.proc.pid)
-  eq(result.confirmed, { label })
+  eq(result.confirmed, { { 'Kill ' .. label .. '?', '&Yes\n&No', 2 } })
   eq(result.gone, true)
   eq(result.notices, { ('killed %s on port %d'):format(label, result.port) })
 end
 
 T['in a live instance']['declining the confirmation leaves it running'] = function()
   local result = in_child(LISTENER .. [[
-    processes.confirm = function()
-      return false
+    vim.fn.confirm = function()
+      return 2
     end
     local notice_count = 0
     vim.notify = function()
       notice_count = notice_count + 1
     end
 
-    processes.kill(port)
-    local still_listening = #processes.processes_on_port(port) == 1
+    processes.kill(port):wait(5000)
+    local still_listening = #processes.processes_on_port(port):wait(5000) == 1
     local job_running = vim.fn.jobwait({ job }, 0)[1] == -1
     vim.fn.jobstop(job)
     return {
@@ -137,13 +169,16 @@ end
 
 T['in a live instance']['several listeners go through vim.ui.select'] = function()
   local result = in_child(LISTENER .. [[
-    local proc = processes.processes_on_port(port)[1]
-    local lookup = processes.processes_on_port
-    processes.processes_on_port = function()
-      return {
-        { pid = proc.pid, name = 'first' },
-        { pid = proc.pid, name = 'second' },
-      }
+    local proc = processes.processes_on_port(port):wait(5000)[1]
+    local workflows = require('config.workflows')
+    local lookup = workflows.listeners
+    workflows.listeners = function()
+      return vim.async.run(function()
+        return {
+          { pid = proc.pid, name = 'first' },
+          { pid = proc.pid, name = 'second' },
+        }
+      end)
     end
     local offered, prompt
     vim.ui.select = function(items, opts, on_choice)
@@ -151,17 +186,18 @@ T['in a live instance']['several listeners go through vim.ui.select'] = function
       prompt = opts.prompt
       on_choice(items[2])
     end
-    processes.confirm = function()
-      return true
+    vim.fn.confirm = function()
+      return 1
     end
     local notices = {}
     vim.notify = function(msg)
       notices[#notices + 1] = msg
     end
 
-    processes.kill(port)
+    processes.kill(port):wait(5000)
+    workflows.listeners = lookup
     local gone = vim.wait(10000, function()
-      return #lookup(port) == 0
+      return #processes.processes_on_port(port):wait(5000) == 0
     end, 100)
     vim.fn.jobstop(job)
     return {
@@ -192,7 +228,7 @@ T['in a live instance']['reports when nothing listens on the port'] = function()
     vim.notify = function(msg, level)
       notices[#notices + 1] = { msg = msg, level = level }
     end
-    processes.kill(port)
+    processes.kill(port):wait(5000)
     return { port = port, notices = notices }]])
   eq(result.notices, {
     {
@@ -246,6 +282,7 @@ T['in a live instance'][':KillPort takes the port as argument or prompts'] = fun
     end
     vim.cmd('KillPort') -- cancelled prompt: no lookup, no notice
 
+    assert(vim.wait(5000, function() return #notices == 2 end, 10))
     return { port = port, prompt = prompt, notices = notices }]])
   local expected = ('no process listening on port %d'):format(result.port)
   eq(result.notices, { expected, expected })

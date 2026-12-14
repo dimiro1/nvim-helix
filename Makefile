@@ -34,8 +34,9 @@ test: bootstrap
 
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
-FENNEL_MODULES := keymap_actions keymap_specs keymaps autocmds redshift_highlights modus_highlights \
-	document_highlight languages/go
+FENNEL_MODULES := keymap_actions keymap_specs keymaps autocmds workflows redshift_highlights modus_highlights \
+	document_highlight languages/go processes \
+	review/git
 FENNEL_FTPLUGINS := go
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
@@ -63,6 +64,7 @@ fennel test-fennel:
 		$(FENNEL) fnl/test_commands.fnl; \
 		$(FENNEL) fnl/test_highlight_macros.fnl; \
 		nvim --clean -l fnl/test_keymap_specs.lua; \
+		nvim --clean -l fnl/test_workflows.lua; \
 	fi
 
 # Optional real GitHub compatibility check; the default suite mocks gh only.
