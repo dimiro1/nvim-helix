@@ -28,4 +28,9 @@
 (reject "[:a/one {:name :two}] :b/two" "Duplicate plugin name: two")
 (reject "[:owner/repo {:name :bad/path}]" "Invalid plugin name")
 (reject "[:owner/repo {:name false}]" "Invalid plugin name")
+
+;; The package list must be readable before Neovim or any plugins are available.
+(local plugins (dofile "lua/config/plugins.lua"))
+(assert (> (length plugins.specs) 0))
+(assert (= (type plugins.setup) :function))
 (print "Plugin declarations verified")

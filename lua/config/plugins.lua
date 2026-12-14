@@ -81,12 +81,7 @@ local function setup_fzf()
   end
   return configure("fzf-lua", {defaults = {formatter = "path.filename_first"}, ui_select = _14_, keymap = {builtin = {true, ["<C-d>"] = "preview-half-page-down", ["<C-u>"] = "preview-half-page-up"}, fzf = {true, ["ctrl-d"] = "preview-half-page-down", ["ctrl-u"] = "preview-half-page-up"}}})
 end
-local function setup_editing()
-  for _, module in ipairs({"mini.pairs", "mini.splitjoin", "mini.bufremove", "mini.move"}) do
-    configure(module)
-  end
-  configure("mini.align", {mappings = {start = "", start_with_preview = "<Leader>oa"}})
-  configure("mini.operators", {evaluate = {prefix = "<Leader>o="}, exchange = {prefix = "<Leader>ox"}, multiply = {prefix = "<Leader>od"}, replace = {prefix = "<Leader>or"}, sort = {prefix = "<Leader>os"}})
+local function setup_hipatterns()
   local hipatterns = require("mini.hipatterns")
   local highlighters
   do
@@ -101,9 +96,21 @@ local function setup_editing()
     highlighters = tbl_21_
   end
   highlighters.hex_color = hipatterns.gen_highlighter.hex_color({style = "inline"})
-  hipatterns.setup({highlighters = highlighters})
+  return hipatterns.setup({highlighters = highlighters})
+end
+local function setup_indentscope()
   local scope = require("mini.indentscope")
-  scope.setup({symbol = "\226\148\138", draw = {animation = scope.gen_animation.none()}, mappings = {object_scope = "", object_scope_with_border = "", goto_top = "", goto_bottom = ""}})
+  return scope.setup({symbol = "\226\148\138", draw = {animation = scope.gen_animation.none()}, mappings = {object_scope = "", object_scope_with_border = "", goto_top = "", goto_bottom = ""}})
+end
+local function setup_editing()
+  configure("mini.pairs")
+  configure("mini.splitjoin")
+  configure("mini.bufremove")
+  configure("mini.move")
+  configure("mini.align", {mappings = {start = "", start_with_preview = "<Leader>oa"}})
+  configure("mini.operators", {evaluate = {prefix = "<Leader>o="}, exchange = {prefix = "<Leader>ox"}, multiply = {prefix = "<Leader>od"}, replace = {prefix = "<Leader>or"}, sort = {prefix = "<Leader>os"}})
+  setup_hipatterns()
+  setup_indentscope()
   configure("mini.ai", {custom_textobjects = {m = {{"%b()", "%b[]", "%b{}", "%b\"\"", "%b''", "%b``"}, "^.().*().$"}}, mappings = {around = "", inside = "", around_next = "", inside_next = "", around_last = "", inside_last = "", goto_left = "", goto_right = ""}})
   configure("flash", {labels = "arstneiodhgm", label = {uppercase = false}, modes = {char = {enabled = false}, search = {enabled = false}}})
   return configure("mini.diff", {view = {style = "sign", signs = {add = "\226\150\141", change = "\226\150\141", delete = "\226\150\148"}}, mappings = {goto_first = "[G", goto_prev = "[g", goto_next = "]g", goto_last = "]G"}})

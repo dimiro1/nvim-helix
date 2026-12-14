@@ -82,26 +82,36 @@
      :keymap {:builtin {1 true "<C-d>" :preview-half-page-down "<C-u>" :preview-half-page-up}
               :fzf {1 true :ctrl-d :preview-half-page-down :ctrl-u :preview-half-page-up}}}))
 
-(fn setup-editing []
-  "Group text operations under Space o and leave native operators and motions available."
-  (each [_ module (ipairs [:mini.pairs :mini.splitjoin :mini.bufremove :mini.move])]
-    (configure module))
-  (configure :mini.align {:mappings {:start "" :start_with_preview "<Leader>oa"}})
-  (configure :mini.operators
-    {:evaluate {:prefix "<Leader>o="} :exchange {:prefix "<Leader>ox"}
-     :multiply {:prefix "<Leader>od"} :replace {:prefix "<Leader>or"} :sort {:prefix "<Leader>os"}})
-
+(fn setup-hipatterns []
+  "Match whole words such as TODO and preview hex colors inline."
   (local hipatterns (require :mini.hipatterns))
   (local highlighters
     (collect [_ name (ipairs [:Fixme :Hack :Todo :Note])]
       (values (name:lower) {:pattern (.. "%f[%w]()" (name:upper) "()%f[%W]")
                             :group (.. "MiniHipatterns" name)})))
   (set highlighters.hex_color (hipatterns.gen_highlighter.hex_color {:style :inline}))
-  (hipatterns.setup {: highlighters})
+  (hipatterns.setup {: highlighters}))
 
+(fn setup-indentscope []
+  "Draw the current indentation scope without taking over motions or text objects."
   (local scope (require :mini.indentscope))
   (scope.setup {:symbol "┊" :draw {:animation (scope.gen_animation.none)}
-                :mappings {:object_scope "" :object_scope_with_border "" :goto_top "" :goto_bottom ""}})
+                :mappings {:object_scope "" :object_scope_with_border "" :goto_top "" :goto_bottom ""}}))
+
+(fn setup-editing []
+  "Group text operations under Space o and leave native operators and motions available."
+  (configure :mini.pairs)
+  (configure :mini.splitjoin)
+  (configure :mini.bufremove)
+  (configure :mini.move)
+  (configure :mini.align {:mappings {:start "" :start_with_preview "<Leader>oa"}})
+  (configure :mini.operators
+    {:evaluate {:prefix "<Leader>o="} :exchange {:prefix "<Leader>ox"}
+     :multiply {:prefix "<Leader>od"} :replace {:prefix "<Leader>or"} :sort {:prefix "<Leader>os"}})
+
+  (setup-hipatterns)
+  (setup-indentscope)
+
   ;; Only the explicitly mapped quote and pair objects use mini.ai. Angle brackets
   ;; are often comparisons, so leave them out of the closest-pair search.
   (configure :mini.ai
