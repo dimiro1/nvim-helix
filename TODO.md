@@ -35,6 +35,10 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Declare each statusline [field and minimum width](fnl/config/statusline/layout.fnl)
       together. Link [mode labels and highlight sources](fnl/config/statusline/style.fnl)
       once and reject duplicate declarations.
+    - [x] Choose [languages and shared LSP behavior](fnl/init.fnl) at startup.
+      Keep server names, native settings and hooks in each language module.
+    - [ ] Review picker declarations for repeated names, descriptions and
+      actions. Keep a single source where it makes them easier to change.
   - [ ] **Review feature boundaries for standalone plugins.** For each
     feature, ask what it would take to publish it as a Neovim plugin.
     - [x] Map [picker and workspace dependencies](docs/adr/0017-fennel-feature-modules.md#pickers-and-workspace-sessions).
@@ -54,6 +58,9 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Make [statusline integrations](docs/adr/0017-fennel-feature-modules.md#statusline)
       optional. [Verify](fnl/test_statusline.fnl) rendering in clean Neovim,
       width cutoffs and enabling Git and breadcrumbs independently.
+    - [x] Isolate [language servers](docs/adr/0017-fennel-feature-modules.md#language-servers).
+      [Check](fnl/test_lsp.fnl) partial selection, server removal and changing
+      completion and reference highlights in attached buffers.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.

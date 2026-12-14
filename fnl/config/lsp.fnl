@@ -1,18 +1,22 @@
 ;; Start servers and connect hover, completion and reference highlights.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
-(local references (require :config.document_highlight))
+(local servers {})
+(local disabled {:completion false :document_highlight false})
+(var settings {:languages [] :completion true :document_highlight true :hover true})
+(var active nil)
 
-(local languages
-  {:gopls (require :config.languages.go)
-   :ts_ls (require :config.languages.typescript)
-   :pyright (require :config.languages.python)
-   :jdtls (require :config.languages.java)
-   :fennel_ls (require :config.languages.fennel)
-   :lua_ls (require :config.languages.lua)})
-
-(local servers (collect [name language (pairs languages)] (values name language.server)))
-(local names (icollect [name (vim.spairs languages)] name))
+(fn select-languages [languages]
+  "Resolve the full selection before changing any running servers."
+  (assert (vim.islist languages) "Expected a list of LSP languages")
+  (local selected {})
+  (each [_ key (ipairs languages)]
+    (local language (require (.. "config.languages." key)))
+    (local name (assert language.name (.. "Missing server name for " key)))
+    (assert language.server (.. "Missing server config for " key))
+    (assert (not (. selected name)) (.. "Duplicate LSP server " name))
+    (tset selected name language))
+  selected)
 
 (fn dismiss-float [buf]
   "Close the source buffer's documentation preview and report whether it was open."
@@ -43,28 +47,58 @@
   (local buf (api.nvim_get_current_buf))
   (vim.lsp.buf.hover)
   ;; A second request can focus the float, which has its own Escape mapping.
-  (when (= buf (api.nvim_get_current_buf)) (arm-dismiss buf)))
+  (when (and settings.hover (= buf (api.nvim_get_current_buf)))
+    (arm-dismiss buf)))
 
-(fn setup []
-  "Enable servers from PATH and install the editor's LSP integration hooks."
-  (each [_ name (ipairs names)]
-    (local language (. languages name))
-    (vim.lsp.config name language.server)
-    (when language.setup (language.setup name)))
-  (vim.lsp.enable names)
+(fn configure-buffer [client buf previous]
+  "Apply only the integrations that changed, starting from none on LspAttach."
+  (when (and (not= settings.completion previous.completion)
+             (client:supports_method :textDocument/completion buf))
+    (vim.lsp.completion.enable settings.completion client.id buf))
+  (when (and (not= settings.document_highlight previous.document_highlight)
+             (client:supports_method :textDocument/documentHighlight buf))
+    (local references (require :config.document_highlight))
+    (if settings.document_highlight (references.attach buf) (references.detach buf))))
+
+(fn setup-hooks [previous]
+  "Replace shared hooks and apply changed preferences to attached clients."
   (augroup :config.lsp
-    (autocmd :WinEnter {} []
+    (autocmd :WinEnter {:when settings.hover} []
       (when (not= vim.w.lsp_floating_bufnr nil)
         (vim.keymap.set :n "<Esc>" "<Cmd>bdelete<CR>"
                         {:buffer 0 :nowait true :silent true :desc "Close docs"})))
-    (autocmd :LspAttach {} [ev]
+    (autocmd :LspAttach {:when (or settings.completion settings.document_highlight)} [ev]
       (local client (assert (vim.lsp.get_client_by_id ev.data.client_id)))
-      (when (client:supports_method :textDocument/completion)
-        (vim.lsp.completion.enable true client.id ev.buf))
-      (when (client:supports_method :textDocument/documentHighlight ev.buf)
-        (references.attach ev.buf)))))
+      (configure-buffer client ev.buf disabled)))
+  (each [_ client (ipairs (vim.lsp.get_clients))]
+    (each [buf (pairs client.attached_buffers)]
+      (configure-buffer client buf previous))))
 
-{: servers : setup : hover :dismiss_float dismiss-float
- ;; Keep the original Lua entry points for callers outside the language modules.
- :go_format languages.gopls.format :open_jdt_class languages.jdtls.open_jdt_class
- :venv_python languages.pyright.venv_python :use_project_venv languages.pyright.use_project_venv}
+(fn legacy-helper [_ key]
+  "Resolve old Lua helper names from selected languages without importing another module."
+  (accumulate [found nil _ language (pairs (or active {}))]
+    (or found (and language.legacy (. language.legacy key)))))
+
+(fn setup [opts]
+  "Register the requested languages and retain omitted choices on reload."
+  (local options (vim.tbl_extend :force settings (or opts {})))
+  (local selected (select-languages options.languages))
+  (local previous (if active settings disabled))
+  (each [name language (pairs (or active {}))]
+    (when (not (. selected name))
+      (vim.lsp.enable name false)
+      (when language.teardown (language.teardown))
+      (tset servers name nil)))
+  (set settings options)
+  (set active selected)
+  (setup-hooks previous)
+  (local names [])
+  (each [name language (vim.spairs selected)]
+    (table.insert names name)
+    (tset servers name language.server)
+    (vim.lsp.config name language.server)
+    (when language.setup (language.setup)))
+  (when (next names) (vim.lsp.enable names)))
+
+(setmetatable {: servers : setup : hover :dismiss_float dismiss-float}
+              {:__index legacy-helper})

@@ -33,6 +33,7 @@ compiler when rebuilding the configuration.
     Editor options           fnl/config/options.fnl
     Plugin setup             fnl/config/plugins.fnl
     Plugin declarations      fnl/config/pack.fnlm
+    Language selection       fnl/init.fnl
     Shared LSP behavior      fnl/config/lsp.fnl
     Language servers         fnl/config/languages/
     Annotation commands      fnl/config/annotate.fnl
@@ -448,19 +449,31 @@ and mappings so a replacement survives. The buffer keeps its formatting
 preference for the next time it loads.
 
 Language server settings ~
-To change a server, edit its module in fnl/config/languages/. The server
-table goes to vim.lsp.config. Its cmd starts the server, filetypes lists
-the buffers it handles, and root_markers gives the project search order.
-JavaScript and TypeScript share typescript.fnl. Lua settings in lua.fnl
-also drive make check.
+Choose languages in fnl/init.fnl. For example, to start only Pyright and
+fennel-ls and skip automatic reference highlights, use >
+    (setup :config.lsp
+      {:languages [:python :fennel]
+       :document_highlight false})
+<
+Each entry names a file in fnl/config/languages/. Use :typescript for
+both JavaScript and TypeScript. Removing :go leaves Go's filetype commands
+and mappings available. Use :languages [] to disable all managed servers.
 
-For a new server, follow fennel.fnl. Add its module to the languages
-table in fnl/config/lsp.fnl under the server name and add languages/<name>
-to FENNEL_MODULES in the Makefile. Put native callbacks in the server
-table, as Python does with :on_init for the project interpreter. Use
-setup for extra work such as registering Java's jdt:// class reader.
-The core registers servers alphabetically, then enables them together.
-Completion, reference highlights and hover stay in the shared LSP setup.
+The three switches start on. :completion enables native LSP completion
+and :document_highlight adds reference highlights and the buffer toggle.
+With :hover false, Space k opens ordinary Neovim hover help without the
+extra Escape mappings. Calling setup again keeps omitted settings and
+replaces the language list when you supply one.
+
+To add a server, follow fennel.fnl. Set :name to the Neovim server name
+and :server to the table for vim.lsp.config. Its cmd starts the server,
+filetypes lists the buffers it handles, and root_markers gives the project
+search order. Add languages/<file> to FENNEL_MODULES in the Makefile and
+the file stem to :languages in fnl/init.fnl. Run make fennel and restart.
+
+Put native callbacks in :server, as Python does with :on_init for the
+project interpreter. Use setup and teardown for extra hooks such as
+Java's jdt:// class reader. Lua settings in lua.fnl also drive make check.
 
 ==============================================================================
 Run a task without blocking the editor                      *config-fnl-async*

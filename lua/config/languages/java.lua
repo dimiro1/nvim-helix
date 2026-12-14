@@ -1,12 +1,13 @@
 -- Generated from fnl/config/languages/java.fnl by make fennel. Edit the Fennel source.
 local api = vim.api
-local server = {cmd = {"jdtls"}, filetypes = {"java"}, root_markers = {"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "pom.xml", "mvnw", "gradlew", ".git"}, init_options = {extendedClientCapabilities = {classFileContentsSupport = true}}}
+local name = "jdtls"
+local server = {cmd = {name}, filetypes = {"java"}, root_markers = {"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "pom.xml", "mvnw", "gradlew", ".git"}, init_options = {extendedClientCapabilities = {classFileContentsSupport = true}}}
 local function class_contents(client, uri, buf)
   local reply = client:request_sync("java/classFileContents", {uri = uri}, 5000, buf)
   return ((reply and reply.result) or "")
 end
 local function open_jdt_class(buf, uri)
-  local client = vim.lsp.get_clients({name = "jdtls"})[1]
+  local client = vim.lsp.get_clients({name = name})[1]
   if client then
     local lines = vim.split(class_contents(client, uri, buf), "\n", {plain = true})
     local opts = vim.bo[buf]
@@ -29,4 +30,11 @@ local function setup()
   vim.api.nvim_create_autocmd("BufReadCmd", {pattern = "jdt://*", callback = _3_, group = group_2_})
   return nil
 end
-return {server = server, setup = setup, open_jdt_class = open_jdt_class}
+local function teardown()
+  if (1 == vim.fn.exists("#config.lsp.java")) then
+    return api.nvim_del_augroup_by_name("config.lsp.java")
+  else
+    return nil
+  end
+end
+return {name = name, server = server, setup = setup, teardown = teardown, open_jdt_class = open_jdt_class, legacy = {open_jdt_class = open_jdt_class}}

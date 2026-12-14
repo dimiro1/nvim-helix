@@ -1,9 +1,10 @@
 ;; Configure gopls and manage formatting and source/test navigation per buffer.
 (import-macros {: augroup : command!} :fnl.config.macros)
 (local api vim.api)
+(local name :gopls)
 
 (local server
-  {:cmd [:gopls]
+  {:cmd [name]
    :filetypes [:go :gomod :gowork :gotmpl]
    :root_markers ["go.work" "go.mod" ".git"]})
 
@@ -20,7 +21,7 @@
 (fn format [target]
   "Organize imports before formatting the target buffer, defaulting to the current buffer."
   (local buf (or target (api.nvim_get_current_buf)))
-  (each [_ client (ipairs (vim.lsp.get_clients {:bufnr buf :name :gopls}))]
+  (each [_ client (ipairs (vim.lsp.get_clients {:bufnr buf : name}))]
     (organize-imports client buf))
   (when (next (vim.lsp.get_clients {:bufnr buf :method :textDocument/formatting}))
     (vim.lsp.buf.format {:bufnr buf :timeout_ms 2000})))
@@ -99,5 +100,6 @@
     (set vars.config_go_cleanup
          (api.nvim_create_autocmd :BufUnload {: buf :callback (fn [] (undo buf))}))))
 
-{: server : format :setup_format setup-format :toggle_format toggle-format :alternate_path alternate-path
+{: name : server :legacy {:go_format format}
+ : format :setup_format setup-format :toggle_format toggle-format :alternate_path alternate-path
  : alternate : attach : undo}

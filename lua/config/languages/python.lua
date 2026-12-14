@@ -20,4 +20,5 @@ local function use_project_venv(client)
   end
   return nil
 end
-return {server = {cmd = {"pyright-langserver", "--stdio"}, filetypes = {"python"}, root_markers = {"pyproject.toml", "pyrightconfig.json", "setup.py", "requirements.txt", ".git"}, on_init = use_project_venv}, venv_python = venv_python, use_project_venv = use_project_venv}
+local helpers = {venv_python = venv_python, use_project_venv = use_project_venv}
+return {name = "pyright", server = {cmd = {"pyright-langserver", "--stdio"}, filetypes = {"python"}, root_markers = {"pyproject.toml", "pyrightconfig.json", "setup.py", "requirements.txt", ".git"}, on_init = use_project_venv}, legacy = helpers, venv_python = venv_python, use_project_venv = use_project_venv}

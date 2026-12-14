@@ -85,7 +85,7 @@ fennel test-fennel:
 		$(FENNEL) fnl/test_commands.fnl; \
 		$(FENNEL) fnl/test_pack.fnl; \
 		$(FENNEL) fnl/test_highlight_macros.fnl; \
-		for check in test_keymap_specs test_autocmds test_workflows test_picker_dependencies test_statusline; do \
+		for check in test_keymap_specs test_autocmds test_workflows test_picker_dependencies test_statusline test_lsp; do \
 			compile "fnl/$$check.fnl" "$$check.lua"; \
 			nvim --clean -l "$$tmp/$$check.lua"; \
 		done; \

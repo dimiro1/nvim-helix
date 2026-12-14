@@ -15,7 +15,7 @@ local function setup(name, ...)
   return feature
 end
 setup("config.plugins")
-setup("config.lsp")
+setup("config.lsp", {languages = {"go", "typescript", "python", "java", "fennel", "lua"}, completion = true, document_highlight = true, hover = true})
 setup("config.annotate")
 setup("config.keymaps")
 local pickers = setup("config.pickers")

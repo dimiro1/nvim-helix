@@ -1,8 +1,9 @@
 ;; Configure jdtls so definitions inside JARs open as readable source.
 (import-macros {: augroup} :fnl.config.macros)
 (local api vim.api)
+(local name :jdtls)
 (local server
-  {:cmd [:jdtls]
+  {:cmd [name]
    :filetypes [:java]
    :root_markers ["settings.gradle" "settings.gradle.kts" "build.gradle" "build.gradle.kts"
                   "pom.xml" "mvnw" "gradlew" ".git"]
@@ -16,7 +17,7 @@
 
 (fn open-jdt-class [buf uri]
   "Fill a read-only jdt:// buffer and attach the server for further navigation."
-  (local client (. (vim.lsp.get_clients {:name :jdtls}) 1))
+  (local client (. (vim.lsp.get_clients {: name}) 1))
   (when client
     (local lines (vim.split (class-contents client uri buf) "\n" {:plain true}))
     (local opts (. vim.bo buf))
@@ -33,4 +34,10 @@
     (autocmd :BufReadCmd {:pattern "jdt://*"} [ev]
       (open-jdt-class ev.buf ev.match))))
 
-{: server : setup :open_jdt_class open-jdt-class}
+(fn teardown []
+  "Release the class reader when Java leaves the server selection."
+  (when (= 1 (vim.fn.exists "#config.lsp.java"))
+    (api.nvim_del_augroup_by_name :config.lsp.java)))
+
+{: name : server : setup : teardown :open_jdt_class open-jdt-class
+ :legacy {:open_jdt_class open-jdt-class}}

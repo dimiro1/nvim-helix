@@ -1,6 +1,7 @@
 -- Generated from fnl/config/languages/go.fnl by make fennel. Edit the Fennel source.
 local api = vim.api
-local server = {cmd = {"gopls"}, filetypes = {"go", "gomod", "gowork", "gotmpl"}, root_markers = {"go.work", "go.mod", ".git"}}
+local name = "gopls"
+local server = {cmd = {name}, filetypes = {"go", "gomod", "gowork", "gotmpl"}, root_markers = {"go.work", "go.mod", ".git"}}
 local function organize_imports(client, buf)
   local params = vim.tbl_extend("force", vim.lsp.util.make_range_params(0, client.offset_encoding), {context = {only = {"source.organizeImports"}, diagnostics = {}}})
   local reply = client:request_sync("textDocument/codeAction", params, 2000, buf)
@@ -14,7 +15,7 @@ local function organize_imports(client, buf)
 end
 local function format(target)
   local buf = (target or api.nvim_get_current_buf())
-  for _, client in ipairs(vim.lsp.get_clients({bufnr = buf, name = "gopls"})) do
+  for _, client in ipairs(vim.lsp.get_clients({bufnr = buf, name = name})) do
     organize_imports(client, buf)
   end
   if next(vim.lsp.get_clients({bufnr = buf, method = "textDocument/formatting"})) then
@@ -136,4 +137,4 @@ local function attach(buf)
     return nil
   end
 end
-return {server = server, format = format, setup_format = setup_format, toggle_format = toggle_format, alternate_path = alternate_path, alternate = alternate, attach = attach, undo = undo}
+return {name = name, server = server, legacy = {go_format = format}, format = format, setup_format = setup_format, toggle_format = toggle_format, alternate_path = alternate_path, alternate = alternate, attach = attach, undo = undo}

@@ -135,6 +135,26 @@ The [standalone check](../../fnl/test_statusline.fnl) runs in clean Neovim
 with an empty tool path. It checks the width cutoffs, renders the installed
 statusline and switches the two integrations independently.
 
+## Language servers
+
+[Startup](../../fnl/init.fnl) selects modules by file stem. Each
+[language](../../fnl/config/languages/) owns its server name, native
+configuration and any setup and teardown hooks. The [LSP core](../../fnl/config/lsp.fnl)
+resolves the whole list and checks for duplicate names before disabling
+removed servers. It registers the selection alphabetically and enables
+the servers together. A standalone caller starts with an empty selection.
+Old Lua helper names resolve through the selected modules' `legacy` tables.
+New callers can require a language directly without enabling its server.
+
+Completion and reference highlighting apply to capable clients, including
+those attached by other plugins. Changing either setting updates existing
+buffers. The [highlight module](../../fnl/config/document_highlight.fnl)
+loads on demand and preserves each buffer's opt-out. Hover uses Neovim's
+own request with optional Escape mappings.
+
+The [standalone check](../../fnl/test_lsp.fnl) exercises partial setup,
+selection changes and live buffers without launching external servers.
+
 ## Annotations
 
 The [controller](../../fnl/config/annotate.fnl) owns one request per buffer.

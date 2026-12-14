@@ -14,9 +14,13 @@
     (client:notify :workspace/didChangeConfiguration {:settings client.settings}))
   nil)
 
-{:server {:cmd [:pyright-langserver "--stdio"]
+(local helpers {:venv_python venv-python :use_project_venv use-project-venv})
+
+{:name :pyright
+ :server {:cmd [:pyright-langserver "--stdio"]
           :filetypes [:python]
           :root_markers ["pyproject.toml" "pyrightconfig.json" "setup.py" "requirements.txt" ".git"]
           ;; Neovim copies client settings before before_init runs.
           :on_init use-project-venv}
+ :legacy helpers
  :venv_python venv-python :use_project_venv use-project-venv}
