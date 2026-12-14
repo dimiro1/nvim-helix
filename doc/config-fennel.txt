@@ -35,6 +35,7 @@ to the source that will survive the next build.
     Shared LSP behavior      fnl/config/lsp.fnl
     Language servers         fnl/config/languages/
     Annotation cache         fnl/config/annotate/cache.fnl
+    Annotation backends      fnl/config/annotate/stream.fnl
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
@@ -120,6 +121,12 @@ Read (each [_ item (ipairs items)] ...) as a loop for side effects.
 Use icollect to build a list from the loop's results. It skips nil, which
 lets a when expression filter items. In fnl/config/processes.fnl this
 keeps one entry per process even when it has several listening sockets.
+
+Use case to match a table's shape. In fnl/config/annotate/stream.fnl,
+parse-codex matches {:type :error : message}. The type must be "error"
+and the message field is bound to the local name message. The surrounding
+where checks that message is a string. If a check fails, case tries the
+next pattern. An event that matches no pattern returns nil.
 
 Pass a function by name when a step varies between callers. In
 fnl/config/worktrees.fnl, switch passes save-session to enter and evacuate

@@ -14,6 +14,15 @@ end
 
 M.highlights()
 
+---@class AnnotateNote
+---@field line integer
+---@field symbol string
+---@field summary string
+---@field detail string
+---@field scope? 'file'|'deep'
+---@field stale? boolean
+---@field end_line? integer
+
 ---@class AnnotateRenderState
 ---@field notes table<integer, AnnotateNote>
 ---@field provisional table<integer, true>

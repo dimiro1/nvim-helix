@@ -543,6 +543,8 @@ For a specific task, jump to a section in Neovim or open a working example.
 | I want to… | Help | Example |
 |---|---|---|
 | Understand the syntax and exports | `:help config-fnl-idioms` | [Floating terminal](fnl/config/terminal.fnl) |
+| Match incoming events by shape | `:help config-fnl-idioms` | [Annotation streams](fnl/config/annotate/stream.fnl) |
+| Add or configure a plugin | `:help config-fnl-plugins` | [Plugin declarations](fnl/config/plugins.fnl) |
 | Define a command with input | `:help config-fnl-command` | [KillPort](fnl/config/processes.fnl) |
 | Handle a bang or custom completion | `:help config-fnl-command` | [Worktrunk](fnl/config/worktrunk_command.fnl) |
 | Add a key or text object | `:help config-fnl-keys` | [Keymaps](fnl/config/keymap_specs.fnl) |

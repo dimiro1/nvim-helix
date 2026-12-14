@@ -39,7 +39,7 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps autocm
 	terminal termbg document_highlight processes zoxide zoom claude git github \
 	languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
 	worktrunk worktrunk_command worktrees explorer permalink pickers commands \
-	annotate/cache annotate_cache \
+	annotate/cache annotate/stream annotate_cache annotate_stream \
 	review/git review/state review/github review/worktree review/refresh review
 FENNEL_FTPLUGINS := go
 fennel test-fennel:

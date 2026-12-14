@@ -1,8 +1,12 @@
-local S = require('config.annotate_stream')
+local S = require('config.annotate.stream')
 
 local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set()
+
+T['the original Lua path resolves to the same module'] = function()
+  eq(require('config.annotate_stream') == S, true)
+end
 
 T['splitter'] = MiniTest.new_set()
 
@@ -17,6 +21,19 @@ T['splitter']['returns several lines from one chunk'] = function()
   local split = S.splitter()
   eq(split('a\nb\nc'), { 'a', 'b' })
   eq(split('\n'), { 'c' })
+end
+
+T['splitter']['keeps separate byte fragments per stream and preserves blank lines'] = function()
+  local first, second = S.splitter(), S.splitter()
+  local text = 'λ 🦊'
+  eq(second('pending'), {})
+  for i = 1, #text do
+    eq(first(text:sub(i, i)), {})
+  end
+  eq(first(''), {})
+  eq(first('\n\nlast'), { text, '' })
+  eq(second(' work\n'), { 'pending work' })
+  eq(first('\n'), { 'last' })
 end
 
 T['parse_note'] = MiniTest.new_set()
@@ -50,6 +67,8 @@ T['parse_note']['rejects malformed input'] = function()
     '{"line":1,"symbol":"x","summary":"s"}',
     '{"line":"1","symbol":"x","summary":"s","detail":"d"}',
     '{"line":1,"symbol":5,"summary":"s","detail":"d"}',
+    '{"line":1,"symbol":"x","summary":null,"detail":"d"}',
+    '{"line":1,"symbol":"x","summary":"s","detail":false}',
     '[1,2]',
     '42',
   }
@@ -70,6 +89,11 @@ T['parse_note']['trims and truncates the summary to 80 characters'] = function()
 
   local exact = S.parse_note(vim.json.encode({ line = 1, symbol = 'x', summary = string.rep('a', 80), detail = 'd' }))
   eq(exact and exact.summary, string.rep('a', 80))
+
+  local unicode = S.parse_note(vim.json.encode({
+    line = 1, symbol = 'x', summary = string.rep('λ', 81), detail = 'd',
+  }))
+  eq(unicode and unicode.summary, string.rep('λ', 79) .. '…')
 end
 
 T['backends.claude'] = MiniTest.new_set()
@@ -91,11 +115,26 @@ T['backends.claude']['parses recorded event shapes'] = function()
   eq(B.parse('{"type":"assistant","message":{}}'), nil)
   eq(B.parse('{"type":"stream_event","event":{"type":"content_block_start"}}'), nil)
   eq(B.parse('{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"input_json_delta"}}}'), nil)
+  eq(B.parse('{"type":"stream_event","event":{"type":"content_block_delta","delta":null}}'), nil)
+  eq(B.parse('{"type":"result","is_error":"false"}'), nil)
   eq(B.parse('not json'), nil)
   eq(B.parse(''), nil)
 end
 
 T['backends.codex'] = MiniTest.new_set()
+
+T['backends.codex']['runs in an isolated directory and keeps the prompt in a single argument'] = function()
+  local codex = S.backends.codex
+  eq(codex.isolated, true)
+  eq(codex.argv('model', 'first\nsecond'), {
+    'codex', 'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules',
+    '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never',
+    '--disable', 'shell_tool', '--disable', 'plugins', '--disable', 'multi_agent', '--disable', 'multi_agent_v2',
+    '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
+    '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"',
+    '--model', 'model', 'Use only the supplied context and source. Do not use tools.\n\nfirst\nsecond',
+  })
+end
 
 T['backends.codex']['parses final messages and terminal events'] = function()
   local parse = S.backends.codex.parse
@@ -103,6 +142,9 @@ T['backends.codex']['parses final messages and terminal events'] = function()
   eq(parse('{"type":"item.completed","item":{"type":"agent_message","text":"old CLI"}}'), { text = 'old CLI\n' })
   eq(parse('{"type":"turn.completed","usage":{}}'), { done = true })
   eq(parse('{"type":"turn.failed","error":{"message":"failed"}}'), { error = 'failed' })
+  eq(parse('{"type":"turn.failed","error":null}'), { error = 'codex turn failed' })
+  eq(parse('{"type":"turn.failed","error":{"message":false}}'), { error = 'codex turn failed' })
+  eq(parse('{"type":"item.completed","item":false}'), nil)
   eq(parse('{"type":"error","message":"no credentials"}'), { error = 'no credentials' })
   eq(parse('{"type":"item.completed","item":{"type":"agent_message","phase":"commentary","text":"working"}}'), nil)
   eq(parse('{"type":"item.completed","item":{"type":"reasoning","text":"thinking"}}'), nil)

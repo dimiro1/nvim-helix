@@ -1,7 +1,7 @@
 local cache = require('config.annotate.cache')
 local context = require('config.annotate_context')
 local render = require('config.annotate_render')
-local stream = require('config.annotate_stream')
+local stream = require('config.annotate.stream')
 
 local M = {}
 
