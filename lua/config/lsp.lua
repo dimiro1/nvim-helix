@@ -1,49 +1,18 @@
 -- Generated from fnl/config/lsp.fnl by make fennel. Edit the Fennel source.
 local api = vim.api
 local references = require("config.document_highlight")
-local servers = {gopls = {cmd = {"gopls"}, filetypes = {"go", "gomod", "gowork", "gotmpl"}, root_markers = {"go.work", "go.mod", ".git"}}, ts_ls = {cmd = {"typescript-language-server", "--stdio"}, filetypes = {"javascript", "javascriptreact", "typescript", "typescriptreact"}, root_markers = {"tsconfig.json", "jsconfig.json", "package.json", ".git"}}, pyright = {cmd = {"pyright-langserver", "--stdio"}, filetypes = {"python"}, root_markers = {"pyproject.toml", "pyrightconfig.json", "setup.py", "requirements.txt", ".git"}}, jdtls = {cmd = {"jdtls"}, filetypes = {"java"}, root_markers = {"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "pom.xml", "mvnw", "gradlew", ".git"}, init_options = {extendedClientCapabilities = {classFileContentsSupport = true}}}, fennel_ls = {cmd = {"fennel-ls"}, filetypes = {"fennel"}, root_markers = {"flsproject.fnl", ".git"}}, lua_ls = {cmd = {"lua-language-server"}, filetypes = {"lua"}, root_markers = {".luarc.json", ".luarc.jsonc", ".git"}, settings = {Lua = {runtime = {version = "LuaJIT"}, workspace = {library = {vim.env.VIMRUNTIME, "${3rd}/luv/library"}, checkThirdParty = false}, diagnostics = {globals = {"MiniTest"}}}}}}
-local function venv_python(root)
-  if root then
-    local python = vim.fs.joinpath(root, ".venv", "bin", "python")
-    if (1 == vim.fn.executable(python)) then
-      return python
+local languages = {gopls = require("config.languages.go"), ts_ls = require("config.languages.typescript"), pyright = require("config.languages.python"), jdtls = require("config.languages.java"), fennel_ls = require("config.languages.fennel"), lua_ls = require("config.languages.lua")}
+local servers
+do
+  local tbl_21_ = {}
+  for name, language in pairs(languages) do
+    local k_22_, v_23_ = name, language.server
+    if ((k_22_ ~= nil) and (v_23_ ~= nil)) then
+      tbl_21_[k_22_] = v_23_
     else
-      return nil
     end
-  else
-    return nil
   end
-end
-local function use_project_venv(client)
-  local python = venv_python(client.root_dir)
-  if python then
-    client.settings = vim.tbl_deep_extend("force", client.settings, {python = {pythonPath = python}})
-    client:notify("workspace/didChangeConfiguration", {settings = client.settings})
-  else
-  end
-  return nil
-end
-local function go_format(buf)
-  return require("config.languages.go").format((buf or api.nvim_get_current_buf()))
-end
-local function class_contents(client, uri, buf)
-  local reply = client:request_sync("java/classFileContents", {uri = uri}, 5000, buf)
-  return ((reply and reply.result) or "")
-end
-local function open_jdt_class(buf, uri)
-  local client = vim.lsp.get_clients({name = "jdtls"})[1]
-  if client then
-    local lines = vim.split(class_contents(client, uri, buf), "\n", {plain = true})
-    local opts = vim.bo[buf]
-    opts.modifiable = true
-    api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    opts.filetype = "java"
-    opts.modifiable = false
-    opts.modified = false
-    return vim.lsp.buf_attach_client(buf, client.id)
-  else
-    return nil
-  end
+  servers = tbl_21_
 end
 local function dismiss_float(buf)
   local win = vim.b[(buf or api.nvim_get_current_buf())].lsp_floating_preview
@@ -73,12 +42,12 @@ local function arm_dismiss(buf)
     end
   end
   vim.keymap.set("n", "<Esc>", dismiss, {buffer = buf, nowait = true, desc = "Dismiss hover docs"})
-  local group_8_ = vim.api.nvim_create_augroup(group, {clear = true})
-  local function _9_()
+  local group_5_ = vim.api.nvim_create_augroup(group, {clear = true})
+  local function _6_()
     clear(dismiss)
     return nil
   end
-  vim.api.nvim_create_autocmd({"CursorMoved", "CursorMovedI", "BufLeave", "BufWipeout"}, {buf = buf, callback = _9_, group = group_8_})
+  vim.api.nvim_create_autocmd({"CursorMoved", "CursorMovedI", "BufLeave", "BufWipeout"}, {buf = buf, callback = _6_, group = group_5_})
   return nil
 end
 local function hover()
@@ -91,21 +60,24 @@ local function hover()
   end
 end
 local function setup()
-  for name, config in pairs(servers) do
-    vim.lsp.config(name, config)
+  for name, language in pairs(languages) do
+    vim.lsp.config(name, language.server)
+    if language.setup then
+      language.setup(name)
+    else
+    end
   end
-  vim.lsp.config("pyright", {on_init = use_project_venv})
   vim.lsp.enable(vim.tbl_keys(servers))
-  local group_11_ = vim.api.nvim_create_augroup("config.lsp", {clear = true})
-  local function _12_()
+  local group_9_ = vim.api.nvim_create_augroup("config.lsp", {clear = true})
+  local function _10_()
     if (vim.w.lsp_floating_bufnr ~= nil) then
       vim.keymap.set("n", "<Esc>", "<Cmd>bdelete<CR>", {buffer = 0, nowait = true, silent = true, desc = "Close docs"})
     else
     end
     return nil
   end
-  vim.api.nvim_create_autocmd("WinEnter", {callback = _12_, group = group_11_})
-  local function _14_(ev)
+  vim.api.nvim_create_autocmd("WinEnter", {callback = _10_, group = group_9_})
+  local function _12_(ev)
     local client = assert(vim.lsp.get_client_by_id(ev.data.client_id))
     if client:supports_method("textDocument/completion") then
       vim.lsp.completion.enable(true, client.id, ev.buf)
@@ -117,12 +89,7 @@ local function setup()
     end
     return nil
   end
-  vim.api.nvim_create_autocmd("LspAttach", {callback = _14_, group = group_11_})
-  local function _17_(ev)
-    open_jdt_class(ev.buf, ev.match)
-    return nil
-  end
-  vim.api.nvim_create_autocmd("BufReadCmd", {pattern = "jdt://*", callback = _17_, group = group_11_})
+  vim.api.nvim_create_autocmd("LspAttach", {callback = _12_, group = group_9_})
   return nil
 end
-return {servers = servers, setup = setup, hover = hover, dismiss_float = dismiss_float, go_format = go_format, venv_python = venv_python, use_project_venv = use_project_venv, open_jdt_class = open_jdt_class}
+return {servers = servers, setup = setup, hover = hover, dismiss_float = dismiss_float, go_format = languages.gopls.format, open_jdt_class = languages.jdtls.open_jdt_class, venv_python = languages.pyright.venv_python, use_project_venv = languages.pyright.use_project_venv}

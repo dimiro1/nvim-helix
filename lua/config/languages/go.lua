@@ -1,4 +1,5 @@
 -- Generated from fnl/config/languages/go.fnl by make fennel. Edit the Fennel source.
+local server = {cmd = {"gopls"}, filetypes = {"go", "gomod", "gowork", "gotmpl"}, root_markers = {"go.work", "go.mod", ".git"}}
 local function organize_imports(client, buf)
   local params = vim.tbl_extend("force", vim.lsp.util.make_range_params(0, client.offset_encoding), {context = {only = {"source.organizeImports"}, diagnostics = {}}})
   local reply = client:request_sync("textDocument/codeAction", params, 2000, buf)
@@ -10,7 +11,8 @@ local function organize_imports(client, buf)
   end
   return nil
 end
-local function format(buf)
+local function format(target)
+  local buf = (target or vim.api.nvim_get_current_buf())
   for _, client in ipairs(vim.lsp.get_clients({bufnr = buf, name = "gopls"})) do
     organize_imports(client, buf)
   end
@@ -80,4 +82,4 @@ local function undo(buf)
     return nil
   end
 end
-return {format = format, setup_format = setup_format, toggle_format = toggle_format, alternate_path = alternate_path, alternate = alternate, undo = undo}
+return {server = server, format = format, setup_format = setup_format, toggle_format = toggle_format, alternate_path = alternate_path, alternate = alternate, undo = undo}

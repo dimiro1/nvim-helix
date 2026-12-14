@@ -32,7 +32,8 @@ to the source that will survive the next build.
     Editor options           fnl/config/options.fnl
     Plugin setup             fnl/config/plugins.fnl
     Plugin declarations      fnl/config/pack.fnlm
-    Language servers         fnl/config/lsp.fnl
+    Shared LSP behavior      fnl/config/lsp.fnl
+    Language servers         fnl/config/languages/
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl
@@ -310,6 +311,20 @@ own defaults. No init.lua call is needed. Follow fnl/ftplugin/go.fnl and
 fnl/config/languages/go.fnl for buffer-local commands, maps and cleanup.
 Append to b:undo_ftplugin so changing filetype undoes just your additions.
 Go also cleans up on BufUnload.
+
+Language server settings ~
+To change a server, edit its module in fnl/config/languages/. The server
+table goes to vim.lsp.config. Its cmd starts the server, filetypes lists
+the buffers it handles, and root_markers gives the project search order.
+JavaScript and TypeScript share typescript.fnl. Lua settings in lua.fnl
+also drive make check.
+
+For a new server, follow fennel.fnl. Add its module to the languages
+table in fnl/config/lsp.fnl under the server name and add languages/<name>
+to FENNEL_MODULES in the Makefile. A module can export setup for extra
+work before servers are enabled. Python uses it to register the project
+interpreter callback. Java registers the jdt:// class reader. Completion,
+reference highlights and hover stay in the shared LSP setup.
 
 ==============================================================================
 Run a task without blocking the editor                      *config-fnl-async*

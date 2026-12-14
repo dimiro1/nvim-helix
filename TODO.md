@@ -92,6 +92,9 @@ sources or palette generator instead of migrating these outputs.
 - [x] Move [LSP setup](fnl/config/lsp.fnl) and its hooks together. Verify
   server attachment, completion, hover cleanup, Python environments and
   Java class navigation.
+- [x] Split server settings and language-specific helpers into
+  [language modules](fnl/config/languages/). Use the same Lua settings
+  for the editor and `make check`.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and

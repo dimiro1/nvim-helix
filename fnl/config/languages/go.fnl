@@ -1,5 +1,10 @@
 (import-macros {: augroup} :fnl.config.macros)
 
+(local server
+  {:cmd [:gopls]
+   :filetypes [:go :gomod :gowork :gotmpl]
+   :root_markers ["go.work" "go.mod" ".git"]})
+
 (fn organize-imports [client buf]
   "Request and apply gopls import edits synchronously."
   (local params (vim.tbl_extend :force
@@ -10,8 +15,9 @@
     (when action.edit
       (vim.lsp.util.apply_workspace_edit action.edit client.offset_encoding))))
 
-(fn format [buf]
-  "Organize imports before formatting so both edits land in the same write."
+(fn format [target]
+  "Organize imports before formatting the target buffer, defaulting to the current buffer."
+  (local buf (or target (vim.api.nvim_get_current_buf)))
   (each [_ client (ipairs (vim.lsp.get_clients {:bufnr buf :name :gopls}))]
     (organize-imports client buf))
   (when (next (vim.lsp.get_clients {:bufnr buf :method :textDocument/formatting}))
@@ -63,5 +69,5 @@
     (vim.api.nvim_buf_del_user_command buf :GoAlternate)
     (vim.keymap.del :n "<LocalLeader>t" {:buffer buf})))
 
-{: format :setup_format setup-format :toggle_format toggle-format :alternate_path alternate-path
+{: server : format :setup_format setup-format :toggle_format toggle-format :alternate_path alternate-path
  : alternate : undo}

@@ -38,6 +38,29 @@ T['servers are enabled'] = function()
   end
 end
 
+T['the core registers each language module and keeps the original helper entry points'] = function()
+  child.lua([[
+    local lsp = require('config.lsp')
+    local modules = {
+      gopls = 'go', pyright = 'python', ts_ls = 'typescript',
+      jdtls = 'java', lua_ls = 'lua', fennel_ls = 'fennel',
+    }
+    for name, language in pairs(modules) do
+      local server = require('config.languages.' .. language).server
+      assert(server == lsp.servers[name])
+      assert(vim.deep_equal(server.cmd, vim.lsp.config[name].cmd))
+      assert(vim.deep_equal(server.filetypes, vim.lsp.config[name].filetypes))
+      assert(vim.deep_equal(server.root_markers, vim.lsp.config[name].root_markers))
+    end
+    local python = require('config.languages.python')
+    assert(lsp.venv_python == python.venv_python and lsp.use_project_venv == python.use_project_venv)
+    assert(lsp.open_jdt_class == require('config.languages.java').open_jdt_class)
+    assert(lsp.go_format == require('config.languages.go').format)
+  ]])
+  eq(child.lua_get([[vim.lsp.config.ts_ls.filetypes]]),
+    { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' })
+end
+
 T['lua_ls knows the neovim runtime'] = function()
   local lua_settings = child.lua_get([[vim.lsp.config['lua_ls'].settings.Lua]])
   eq(lua_settings.runtime.version, 'LuaJIT')
@@ -156,9 +179,10 @@ end
 T['jdt:// class files route through the jdtls reader'] = function()
   -- gotos into the JDK / Maven deps open jdt:// URIs; a BufReadCmd is the
   -- only way Neovim can fill a buffer for a scheme it cannot read from disk
+  child.lua([[require('config.lsp').setup()]])
   local patterns = child.lua_get([[vim.tbl_map(
     function(a) return a.pattern end,
-    vim.api.nvim_get_autocmds({ group = 'config.lsp', event = 'BufReadCmd' })
+    vim.api.nvim_get_autocmds({ group = 'config.lsp.java', event = 'BufReadCmd' })
   )]])
   eq(patterns, { 'jdt://*' })
 end
@@ -194,7 +218,8 @@ T['the Java reader requests class contents and reattaches to the read-only buffe
     vim.lsp.buf_attach_client = function(target, id)
       attached = target == buf and id == client.id
     end
-    require('config.lsp').open_jdt_class(buf, uri)
+    local reader = vim.api.nvim_get_autocmds({ group = 'config.lsp.java', event = 'BufReadCmd' })[1]
+    reader.callback({ buf = buf, match = uri })
     assert(attached and vim.bo[buf].filetype == 'java')
     assert(not vim.bo[buf].modifiable and not vim.bo[buf].modified)
     assert(vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), { 'class String {', '}' }))
@@ -321,7 +346,8 @@ T['reattaching replaces only the current buffer highlight group'] = function()
         assert(hook.buf == buf)
       end
     end
-    assert(#api.nvim_get_autocmds({ group = 'config.lsp' }) == 3)
+    assert(#api.nvim_get_autocmds({ group = 'config.lsp' }) == 2)
+    assert(#api.nvim_get_autocmds({ group = 'config.lsp.java' }) == 1)
   ]])
 end
 
