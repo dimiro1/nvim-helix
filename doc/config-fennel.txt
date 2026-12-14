@@ -52,6 +52,7 @@ to the source that will survive the next build.
     Git permalinks           fnl/config/permalink.fnl
     Commands and events      The feature's own module, e.g.
                              fnl/config/review.fnl
+    Statusline breadcrumbs   fnl/config/breadcrumbs.fnl
     Statusline hooks         fnl/config/autocmds.fnl
     Go buffer setup          fnl/ftplugin/go.fnl
     Async process helpers    fnl/config/async.fnl
@@ -75,6 +76,12 @@ To change the prefix or spacing above annotated lines, edit virt-lines
 in render.fnl. The highlights function sets default colorscheme links for
 AnnotateNote, AnnotateOverview and AnnotateStale. A theme can override
 any of these groups.
+
+To change the separator between the file and its enclosing scopes, edit
+crumbs.separator in breadcrumbs.fnl. The same separator joins nested
+names. Tree-sitter treats async-fn, defcommand and command! as ordinary
+lists. The declaration function tells the statusline where to find their
+names. Extend it when a new macro introduces a named scope.
 
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. If you want it everywhere, set

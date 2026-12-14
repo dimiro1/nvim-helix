@@ -35,7 +35,7 @@ test: bootstrap
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
 FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps autocmds async workflows \
-	redshift_highlights modus_highlights \
+	redshift_highlights modus_highlights breadcrumbs \
 	terminal termbg document_highlight processes zoxide zoom claude git github \
 	languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
 	worktrunk worktrunk_command worktrees explorer permalink pickers commands \

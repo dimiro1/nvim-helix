@@ -51,6 +51,11 @@ To skim a long file, use Space s to find a function by name. Use ]f and [f
 to move to the next and previous functions. Space S searches for a symbol
 across the project.
 
+Check the center of the status bar to see where you are. A trail such
+as worktrunk_command.fnl › setup › WtCreate means the cursor is inside
+the WtCreate command in the setup function. This works as soon as the
+Tree-sitter parser is available, even while the language server starts.
+
 Symbol lookup needs a language server for the file you're reading. If it's
 still starting, watch the progress on the right of the status bar. You can
 always search for the function name as text with Space /.

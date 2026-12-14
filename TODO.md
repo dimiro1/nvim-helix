@@ -33,7 +33,7 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Statusline** — `breadcrumbs` and `statusline`. Separate rendering
+- [ ] **Statusline** — `statusline`. Separate rendering
   from state updates and keep file and process access out of redraws.
 - [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
   the 17 native `colors/*.lua` entry points from the theme declarations.
@@ -121,6 +121,10 @@ sources or palette generator instead of migrating these outputs.
   controller loads only its own package. Creating notes requires a model
   CLI. Cache recovery works without one. A standalone source build still
   needs the shared `command!` and `augroup` macros.
+- [x] Migrate [breadcrumbs](fnl/config/breadcrumbs.fnl). Recognize named
+  Fennel forms, tasks and commands. Reuse the last successful lookup
+  across redraws. The module needs only Neovim and a Tree-sitter parser
+  for the current language. A missing parser leaves the trail empty.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and
