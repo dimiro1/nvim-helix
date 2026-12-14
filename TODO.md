@@ -24,8 +24,6 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Navigation** — `commands`. Verify command help, previews and
-  command-line prefill.
 - [ ] **Editor setup** — `options`, `plugins` and `lsp`. Keep the initial
   load order and isolated test startup working.
 - [ ] **Annotations** — `annotate_cache`, `annotate_context`, `annotate_stream`,
@@ -86,6 +84,8 @@ sources or palette generator instead of migrating these outputs.
   ranges, filename escaping, completion and browser errors.
 - [x] Migrate [pickers](fnl/config/pickers.fnl). Check workspace roots,
   binary file handling and scratch buffer cleanup.
+- [x] Migrate the [command palette](fnl/config/commands.fnl). Share picker
+  preview cleanup and verify command help, cancellation and prefill.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and

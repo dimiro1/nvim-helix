@@ -47,6 +47,9 @@ T['the command palette previews help and prefills the chosen command'] = functio
       displayed = opts.format_item(items[1])
       preview = opts.preview_item(items[1]).buf
       text = vim.api.nvim_buf_get_lines(preview, 0, -1, false)
+      assert(opts.preview_item(items[2]).buf == preview)
+      assert(vim.bo[preview].filetype == 'help')
+      assert(vim.api.nvim_buf_get_lines(preview, 0, 1, false)[1] == 'Zulu body')
       on_choice(items[2])
     end
     commands.pick()
@@ -134,6 +137,15 @@ T['extract_help stops at a section rule'] = function()
     'A new section heading',
   }, ':restart')]])
   eq(got, { ':restart', 'Restarts Nvim.' })
+end
+
+T['extract_help preserves a paragraph break and caps long entries at 25 lines'] = function()
+  child.lua([[
+    local lines = { '*:Demo*', 'First paragraph', '' }
+    for n = 1, 50 do lines[#lines + 1] = 'Line ' .. n end
+    local result = require('config.commands').extract_help(lines, ':Demo')
+    assert(#result == 25 and result[2] == '' and result[25] == 'Line 23')
+  ]])
 end
 
 T['docs resolves a real built-in command via :help'] = function()

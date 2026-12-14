@@ -35,6 +35,7 @@ to the source that will survive the next build.
     Mapping registration     fnl/config/keymaps.fnl
     Directory explorer       fnl/config/explorer.fnl
     Pickers and previews     fnl/config/pickers.fnl
+    Command palette          fnl/config/commands.fnl
     Git permalinks           fnl/config/permalink.fnl
     Commands and events      The feature's own module, e.g.
                              fnl/config/review.fnl

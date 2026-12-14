@@ -1,168 +1,150 @@
--- The command palette (Space ?) previews a command's help entry or definition.
--- Help is resolved on demand and cached.
-local M = {}
-
-M._help_cache = {} -- { [name] = lines | false }
--- M._tag_index is built once on first help lookup: { [':cmd'] = doc file }
-
--- Drop *tag* anchors and trailing whitespace; |links| stay as readable text.
-local function strip_tags(line)
-  return (line:gsub('%*[^*%s]-%*', ''):gsub('%s+$', ''))
-end
-
--- The help block documenting `tag` (e.g. ':restart') from a doc file's `lines`:
--- start at the *tag* anchor, skip the leading anchor/error-tag lines, then take
--- prose until a double blank or a line cap so a sprawling entry can't flood the
--- pane.
-function M.extract_help(lines, tag)
-  local anchor = '*' .. tag .. '*'
-  local start
-  for i, line in ipairs(lines) do
-    if line:find(anchor, 1, true) then
-      start = i
-      break
+-- Generated from fnl/config/commands.fnl by make fennel. Edit the Fennel source.
+local pickers = require("config.pickers")
+local api = vim.api
+local help_cache = {}
+local index = nil
+local function extract_help(lines, tag)
+  local anchor = ("*" .. tag .. "*")
+  local out = {}
+  local found_3f = false
+  local done_3f = false
+  for _, line in ipairs(lines) do
+    if (done_3f or (#out >= 25)) then break end
+    if (found_3f or line:find(anchor, 1, true)) then
+      found_3f = true
+      local text = string.gsub(string.gsub(line, "%*[^*%s]-%*", ""), "%s+$", "")
+      local last = out[#out]
+      if (text == "") then
+        if (last == "") then
+          done_3f = true
+        elseif last then
+          table.insert(out, "")
+        else
+        end
+      elseif (last and text:match("^[%-=][%-=][%-=]")) then
+        done_3f = true
+      else
+        table.insert(out, text)
+      end
+    else
     end
   end
-  if not start then
+  if ("" == out[#out]) then
+    table.remove(out)
+  else
+  end
+  if (#out > 0) then
+    return out
+  else
     return nil
   end
-  local out, blanks, seen = {}, 0, false
-  for i = start, #lines do
-    local stripped = strip_tags(lines[i])
-    if stripped:match('^%s*$') then
-      if seen then
-        blanks = blanks + 1
-        if blanks >= 2 then
-          break
-        end
-        out[#out + 1] = ''
-      end
-    elseif seen and stripped:match('^[%-=][%-=][%-=]') then
-      -- a section rule (---- or ====) ends the entry
-      break
-    else
-      seen = true
-      blanks = 0
-      out[#out + 1] = stripped
-      if #out >= 25 then
-        break
-      end
-    end
-  end
-  while #out > 0 and out[#out] == '' do
-    out[#out] = nil
-  end
-  return #out > 0 and out or nil
 end
-
--- Map every help tag to its doc file, once. doc/tags lines are `tag\tfile\tcmd`.
 local function tag_index()
-  if M._tag_index then
-    return M._tag_index
-  end
-  local index = {}
-  for _, tagsfile in ipairs(vim.api.nvim_get_runtime_file('doc/tags', true)) do
-    local dir = vim.fn.fnamemodify(tagsfile, ':h')
-    for _, line in ipairs(vim.fn.readfile(tagsfile)) do
-      local tag, file = line:match('^([^\t]+)\t([^\t]+)\t')
-      if tag and not index[tag] then
-        index[tag] = dir .. '/' .. file
+  if not index then
+    local files = {}
+    for _, path in ipairs(api.nvim_get_runtime_file("doc/tags", true)) do
+      local dir = vim.fn.fnamemodify(path, ":h")
+      for _0, line in ipairs(vim.fn.readfile(path)) do
+        local tag, file = line:match("^([^\t]+)\t([^\t]+)\t")
+        if (tag and not files[tag]) then
+          files[tag] = vim.fs.joinpath(dir, file)
+        else
+        end
       end
     end
+    index = files
+  else
   end
-  M._tag_index = index
   return index
 end
-
--- The :help text for a command name, or nil when it isn't documented. Cached.
-function M.help_text(name)
-  local cached = M._help_cache[name]
-  if cached ~= nil then
-    return cached or nil
-  end
-  local lines
-  local docfile = tag_index()[':' .. name]
-  if docfile then
-    local ok, content = pcall(vim.fn.readfile, docfile)
-    if ok then
-      lines = M.extract_help(content, ':' .. name)
+local function help_text(name)
+  if (nil == help_cache[name]) then
+    local tag = (":" .. name)
+    local file = tag_index()[tag]
+    local lines
+    if file then
+      local case_8_, case_9_ = pcall(vim.fn.readfile, file)
+      if ((case_8_ == true) and (nil ~= case_9_)) then
+        local content = case_9_
+        lines = extract_help(content, tag)
+      else
+        lines = nil
+      end
+    else
+      lines = nil
     end
+    help_cache[name] = (lines or false)
+  else
   end
-  M._help_cache[name] = lines or false
-  return lines
+  return (help_cache[name] or nil)
 end
-
--- Documentation lines for a command: its :help entry, else its definition
--- (the desc for Lua user commands), else empty.
-function M.docs(name, definition)
-  return M.help_text(name) or (definition and vim.split(definition, '\n')) or {}
+local function docs(name, definition)
+  return (help_text(name) or (definition and vim.split(definition, "\n")) or {})
 end
-
--- Command records from command dictionaries (nvim_get_commands shape) followed
--- by bare command names (completion output). First occurrence wins, so a
--- defined command keeps its definition over a bare built-in of the same name.
-function M.normalize(dicts, names)
-  local out, seen = {}, {}
+local function normalize(dicts, names)
+  local seen = {}
+  local items = {}
   local function add(name, definition)
-    if name == '' or seen[name] then
-      return
+    if ((name ~= "") and not seen[name]) then
+      seen[name] = true
+      return table.insert(items, {kind = "command", name = name, cmd_name = name, definition = definition})
+    else
+      return nil
     end
-    seen[name] = true
-    out[#out + 1] = { kind = 'command', name = name, cmd_name = name, definition = definition }
   end
-  for _, dict in ipairs(dicts or {}) do
-    for name, def in pairs(dict) do
-      if type(def) == 'table' then
-        -- Lua callbacks can have an empty definition and a separate description.
-        add(name, def.desc and def.desc ~= '' and def.desc or def.definition)
+  for _, dict in ipairs((dicts or {})) do
+    for name, spec in pairs(dict) do
+      if ("table" == type(spec)) then
+        local function _14_()
+          if (spec.desc and (spec.desc ~= "")) then
+            return spec.desc
+          else
+            return spec.definition
+          end
+        end
+        add(name, _14_())
+      else
       end
     end
   end
-  for _, name in ipairs(names or {}) do
+  for _, name in ipairs((names or {})) do
     add(name, nil)
   end
-  return out
+  return items
 end
-
--- Every command as a record: user, buffer-local, then built-in names.
-function M.list()
-  return M.normalize(
-    { vim.api.nvim_get_commands({}), vim.api.nvim_buf_get_commands(0, {}) },
-    vim.fn.getcompletion('', 'command')
-  )
+local function list()
+  return normalize({api.nvim_get_commands({}), api.nvim_buf_get_commands(0, {})}, vim.fn.getcompletion("", "command"))
 end
-
--- Put `:name` on the cmdline without running it, so an argument-taking
--- command can be finished by hand.
-function M.prefill(name)
-  vim.cmd('stopinsert')
-  vim.fn.feedkeys(':' .. name, 'nt')
+local function prefill(name)
+  vim.cmd("stopinsert")
+  return vim.fn.feedkeys((":" .. name), "nt")
 end
-
--- Command palette (Space ?): a name list with a docs preview; Enter prefills
--- the cmdline.
-function M.pick()
-  local items = M.list()
-  table.sort(items, function(a, b) return a.name < b.name end)
-  local preview
-  vim.ui.select(items, {
-    kind = 'command',
-    prompt = require('config.pickers').PROMPTS.command_palette,
-    format_item = function(item) return item.name end,
-    preview_item = function(item)
-      if not preview or not vim.api.nvim_buf_is_valid(preview) then
-        preview = vim.api.nvim_create_buf(false, true)
-        vim.bo[preview].filetype = 'help'
-      end
-      vim.api.nvim_buf_set_lines(preview, 0, -1, false, M.docs(item.name, item.definition))
-      return { buf = preview }
-    end,
-  }, function(item)
-    if preview and vim.api.nvim_buf_is_valid(preview) then
-      vim.api.nvim_buf_delete(preview, { force = true })
+local palette = {list = list, prefill = prefill, docs = docs, normalize = normalize, extract_help = extract_help, help_text = help_text}
+local function pick()
+  local items = palette.list()
+  local function _16_(_241, _242)
+    return (_241.name < _242.name)
+  end
+  table.sort(items, _16_)
+  local preview, close_preview
+  local function _18_(_17_)
+    local name = _17_.name
+    local definition = _17_.definition
+    return docs(name, definition), "help"
+  end
+  preview, close_preview = pickers.preview_buffer(_18_)
+  local function _19_(_241)
+    return _241.name
+  end
+  local function _20_(item)
+    close_preview()
+    if item then
+      return palette.prefill(item.name)
+    else
+      return nil
     end
-    if item then M.prefill(item.name) end
-  end)
+  end
+  return vim.ui.select(items, {kind = "command", prompt = pickers.PROMPTS.command_palette, format_item = _19_, preview_item = preview}, _20_)
 end
-
-return M
+palette["pick"] = pick
+return palette
