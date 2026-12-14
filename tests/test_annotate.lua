@@ -91,6 +91,42 @@ end
 
 T['run'] = MiniTest.new_set({ hooks = { pre_case = boot, post_once = child.stop } })
 
+T['run']['an invalid selection leaves the pending request and snapshot intact'] = function()
+  child.lua([[
+    local cancelled = false
+    require('config.annotate.context').gather = function()
+      return function() cancelled = true end
+    end
+    A.run(0, 'file')
+    local track = vim.api.nvim_get_namespaces().annotate_track
+    local count = vim.api.nvim_buf_line_count(buf)
+    for _, opts in ipairs({ {}, { range = { 2, 1 } }, { range = { 1, count + 1 } }, { range = { 1, 2.5 } } }) do
+      A.run(0, 'region', opts)
+      assert(last().msg == 'Annotate: invalid line range')
+      assert(A.busy(0) and not cancelled and marks(track) == count)
+    end
+    A.clear(0)
+    assert(cancelled and not A.busy() and marks(track) == 0)
+  ]])
+end
+
+T['run']['tracks the matching symbol across edits before releasing only its own marks'] = function()
+  child.lua([[
+    local ranges = require('config.annotate.ranges')
+    local source = ranges.snapshot(buf)
+    local symbols = {
+      { name = 'other', start_row = 0, sel_row = 0, end_row = 5 },
+      { name = 'charge', start_row = 0, sel_row = 0, end_row = 1 },
+    }
+    R.place(buf, { line = 1, summary = 'note', detail = 'detail' }, { start_row = 0, end_row = 1 })
+    vim.api.nvim_buf_set_lines(buf, 0, 0, false, { '# inserted' })
+    local range = ranges.symbol(source, symbols, 'charge', 0)
+    assert(range.start_row == 1 and range.end_row == 2)
+    source.release()
+    assert(marks(vim.api.nvim_get_namespaces().annotate_track) == 0 and marks() == 1)
+  ]])
+end
+
 T['run']['streams notes in while the process runs'] = function()
   child.lua([[
     vim.env.NVIM_ANNOTATE_DELAY = '0.3'
@@ -433,6 +469,25 @@ T['refuse']['claude missing from PATH'] = function()
 end
 
 T['errors'] = MiniTest.new_set({ hooks = { pre_case = boot, post_once = child.stop } })
+
+T['errors']['launch failure releases tracking marks and the isolated Codex directory'] = function()
+  child.lua([[
+    local system = vim.system
+    vim.system = function(argv, opts, callback)
+      if argv[1] ~= 'codex' then return system(argv, opts, callback) end
+      _G.workdir = opts.cwd
+      assert(vim.fn.isdirectory(workdir) == 1)
+      error('launch failed', 0)
+    end
+    vim.cmd('AnnotateBackend codex')
+    vim.cmd('1,2Annotate')
+    assert(wait_idle())
+    assert(last().msg == 'Annotate: launch failed')
+    assert(vim.fn.isdirectory(workdir) == 0)
+    assert(A.jobs[buf] == nil and entries() == 0)
+    assert(marks(vim.api.nvim_get_namespaces().annotate_track) == 0)
+  ]])
+end
 
 T['errors']['an error result is reported'] = function()
   child.lua([[
@@ -826,6 +881,9 @@ T['cache']['notes past the end of the file or malformed are skipped on restore']
         { line = 1, end_line = 2, symbol = 'charge', summary = 's', detail = 'd', scope = 'file' },
         { line = 40, end_line = 41, symbol = 'gone', summary = 's', detail = 'd', scope = 'file' },
         { line = 5, end_line = 6, symbol = 'place_order', summary = 5, detail = 'd', scope = 'file' },
+        { line = -1, summary = 'negative', detail = 'd' },
+        { line = 1.5, summary = 'fractional', detail = 'd' },
+        { line = 2, end_line = 3.5, summary = 'fractional end', detail = 'd' },
         'junk',
       },
     })
@@ -1006,6 +1064,35 @@ T['cache']['runs in different buffers finish independently'] = function()
 end
 
 T['command'] = MiniTest.new_set({ hooks = { pre_case = boot, post_once = child.stop } })
+
+T['command']['standalone setup owns its hooks and restores notes without a backend'] = function()
+  child.restart({ '-u', 'NONE', '-n' })
+  child.lua([[
+    vim.opt.runtimepath:prepend('.')
+    vim.env.XDG_CACHE_HOME = vim.fn.tempname()
+    vim.g.annotate_backend = 'codex'
+    vim.g.annotate_models = { codex = 'local-test' }
+    local annotate = require('config.annotate')
+    annotate.setup()
+    annotate.setup()
+    assert(#vim.api.nvim_get_autocmds({ group = 'config.annotate' }) == 7)
+    local cache = require('config.annotate.cache')
+    local render = require('config.annotate.render')
+    vim.cmd.edit('tests/test_annotate.lua')
+    local key = cache.key(0, 'codex', 'local-test')
+    assert(cache.write(key, { version = 1, file_done = true,
+      notes = { { line = 1, summary = 'cached', detail = 'detail' } } }))
+    vim.cmd('edit!')
+    assert(render.notes(0)[1].summary == 'cached')
+    vim.cmd('Annotate clear')
+    assert(#render.notes(0) == 0 and not cache.read(key))
+    for name in pairs(package.loaded) do
+      if name:match('^config%.') then
+        assert(name == 'config.annotate' or name:match('^config%.annotate%.'), name)
+      end
+    end
+  ]])
+end
 
 T['command']['dispatches scopes from the arguments and the range'] = function()
   child.lua([[

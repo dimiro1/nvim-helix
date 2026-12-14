@@ -55,9 +55,16 @@ Symbol lookup needs a language server for the file you're reading. If it's
 still starting, watch the progress on the right of the status bar. You can
 always search for the function name as text with Space /.
 
-For a second explanation, :Annotate function asks your configured AI tool
-about the function under the cursor. This is optional and sends code to
-that tool. Use :AnnotateBackend to see which tool and model are selected.
+Use :AnnotateBackend to see which AI tool and model will receive your
+code. Both :Annotate and :Annotate function send the full file and any
+caller or reference context collected from the language server. The first
+asks for an overview and the second focuses on the current function.
+To send just an excerpt, select lines with V and type :Annotate. Keep
+the range that Neovim inserts for you.
+
+Move into a function to expand its note. Edits dim affected notes. Use
+:Annotate! to refresh the file or :Annotate clear to cancel a request
+and remove the displayed notes and their cache entry.
 
 ==============================================================================
 3. Edit, save and check your change                             *config-edit*

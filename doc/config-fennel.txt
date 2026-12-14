@@ -34,8 +34,11 @@ to the source that will survive the next build.
     Plugin declarations      fnl/config/pack.fnlm
     Shared LSP behavior      fnl/config/lsp.fnl
     Language servers         fnl/config/languages/
+    Annotation commands      fnl/config/annotate.fnl
     Annotation cache         fnl/config/annotate/cache.fnl
     Annotation backends      fnl/config/annotate/stream.fnl
+    Annotation processes     fnl/config/annotate/process.fnl
+    Annotation ranges        fnl/config/annotate/ranges.fnl
     Annotation prompts       fnl/config/annotate/prompt.fnl
     Annotation display       fnl/config/annotate/render.fnl
     Callers and references   fnl/config/annotate/context.fnl
@@ -49,7 +52,7 @@ to the source that will survive the next build.
     Git permalinks           fnl/config/permalink.fnl
     Commands and events      The feature's own module, e.g.
                              fnl/config/review.fnl
-    Hooks for Lua features   fnl/config/autocmds.fnl
+    Statusline hooks         fnl/config/autocmds.fnl
     Go buffer setup          fnl/ftplugin/go.fnl
     Async process helpers    fnl/config/async.fnl
     Git operations           fnl/config/git.fnl
@@ -58,6 +61,10 @@ to the source that will survive the next build.
     Workspace sessions       fnl/config/worktrees.fnl
     Shared macros            fnl/config/macros.fnlm
     Theme macros             fnl/config/highlights.fnlm
+
+To change the default model for :Annotate, edit models in annotate.fnl.
+You can also set vim.g.annotate_models before the module loads. Each key
+is a backend name (claude or codex) and its value is a model name.
 
 To change the instructions for :Annotate, edit prompt.fnl. Increase its
 version when existing notes should be regenerated. The cache uses that

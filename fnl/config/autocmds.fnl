@@ -1,24 +1,4 @@
-;; Each feature registers its groups at setup time. Repeating setup replaces
-;; only that feature's hooks. Run `make fennel` to rebuild the Lua module.
 (import-macros {: augroup} :fnl.config.macros)
-
-(fn annotate [render unload restore persist]
-  "Refresh visible notes and keep their cache in sync with reads, writes and unloads."
-  (augroup :config.annotate
-    (autocmd :CursorMoved {} [ev]
-      (when (. render.state ev.buf)
-        (render.refresh 0)))
-    (autocmd :WinScrolled {} [ev]
-      (when (and (not= ev.win 0) (vim.api.nvim_win_is_valid ev.win)
-                 (. render.state (vim.api.nvim_win_get_buf ev.win)))
-        (render.refresh ev.win)))
-    (autocmd :ColorScheme {} [] (render.highlights))
-    ;; :bdelete unloads a buffer without wiping it.
-    (autocmd [:BufUnload :BufWipeout] {} [ev] (unload ev.buf))
-    (autocmd :BufReadPost {} [ev]
-      (unload ev.buf)
-      (restore ev.buf))
-    (autocmd :BufWritePost {} [ev] (persist ev.buf))))
 
 (fn statusline [line paint update-branch zoomed-tabs]
   "Update cached branch, progress and zoom state and redraw when those values change."
@@ -39,4 +19,4 @@
       (tset zoomed-tabs ev.data.tab (or ev.data.zoomed nil))
       (vim.cmd.redrawstatus))))
 
-{: annotate : statusline}
+{: statusline}

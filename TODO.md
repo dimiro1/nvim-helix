@@ -33,8 +33,6 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Annotations** — `annotate`. Keep commands and event hooks with
-  the controller. Preserve cancellation and recovery.
 - [ ] **Statusline** — `breadcrumbs` and `statusline`. Separate rendering
   from state updates and keep file and process access out of redraws.
 - [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
@@ -61,9 +59,8 @@ sources or palette generator instead of migrating these outputs.
   installs, compiler availability, CI, review diffs and stale output.
   Record the decision and update the build and contributor instructions
   together. This decision only covers compiler output.
-- [ ] **Feature ownership** — move the remaining groups out of the shared
-  [autocommands module](fnl/config/autocmds.fnl) as their features move.
-  The remaining groups handle annotations and the statusline.
+- [ ] **Feature ownership** — move the statusline groups out of the shared
+  [autocommands module](fnl/config/autocmds.fnl) and retire it once empty.
 - [ ] **Language configuration** — look for language-specific behavior
   that belongs in an after/ftplugin, following [Go](fnl/ftplugin/go.fnl).
   Keep shared LSP behavior in the LSP setup.
@@ -118,6 +115,12 @@ sources or palette generator instead of migrating these outputs.
   Check buffer switching without loading the rest of the configuration,
   restore notes at their edited positions after a failed run and preserve
   deep notes when refreshing a file.
+- [x] Keep annotation commands and events in the [controller](fnl/config/annotate.fnl).
+  Separate [range tracking](fnl/config/annotate/ranges.fnl) and
+  [process handling](fnl/config/annotate/process.fnl). The generated
+  controller loads only its own package. Creating notes requires a model
+  CLI. Cache recovery works without one. A standalone source build still
+  needs the shared `command!` and `augroup` macros.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and
