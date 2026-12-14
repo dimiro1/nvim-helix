@@ -70,7 +70,7 @@ using the configuration. Check an item off after its behavior and tests agree.
       and files outside a repository need no Git module.
     - [x] Keep [command discovery and help](fnl/config/commands.fnl)
       usable without picker UI. Respect buffer-local overrides and
-      [check the preview through Space ?](tests/test_commands.lua).
+      [check the preview through Space ?](fnl/tests/test_commands.fnl).
     - [x] Format [worktree labels and status](fnl/config/worktree_picker.fnl)
       with Neovim alone. Check the current marker through symlinks and
       [exercise Space W](tests/test_worktrees.lua) in a real checkout.
@@ -132,7 +132,10 @@ for changes there.
   - [x] Compile the [editing](fnl/tests/test_editing.fnl) and
     [text object](fnl/tests/test_textobjects.fnl) suites. Use child editor
     APIs for text, keys and registers. Check each parser independently.
-  - [ ] For the 24 remaining suites that send Lua to child editors, use
+  - [x] Compile the [command palette](fnl/tests/test_commands.fnl) suite.
+    Run help extraction and deduplication in the parent and check the
+    preview and command line through `Space ?` in a fresh editor.
+  - [ ] For the 23 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from

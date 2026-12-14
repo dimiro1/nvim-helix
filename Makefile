@@ -50,7 +50,7 @@ FENNEL_FTPLUGINS := go
 # These sources mirror their output paths under fnl/. Install the entry point last.
 FENNEL_FILES := scripts/test_review_live tests/helpers/editor \
 	tests/test_startup tests/test_options tests/test_terminal tests/test_editing tests/test_textobjects \
-	tests/test_async tests/test_git tests/test_annotate_stream tests/test_modus_palettes \
+	tests/test_async tests/test_git tests/test_annotate_stream tests/test_modus_palettes tests/test_commands \
 	init
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \

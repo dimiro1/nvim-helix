@@ -762,6 +762,11 @@ the terminal test uses (child.lua_func echoed? term) to wait for output
 in a specific buffer. Return plain data such as a count or buffer number.
 Finish the suite with T so MiniTest can collect its cases.
 
+For a mix of direct and editor tests, see fnl/tests/test_commands.fnl.
+Its outer test set checks help extraction with sample lines. A nested
+set from tests/helpers/editor.lua starts a fresh editor only for cases
+that need one, such as selecting a command with Space ?.
+
 For fnl/tests/test_example.fnl, add tests/test_example to FENNEL_FILES
 in the Makefile before init. Run make fennel. Pass the compiled Lua path
 to MiniTest, for example make test FILE=tests/test_example.lua. Existing
