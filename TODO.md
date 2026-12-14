@@ -18,6 +18,11 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Backlog
 
+- [ ] **Decide whether to commit generated Lua.** Compare keeping the
+  compiled files in Git with building them on checkout. Consider fresh
+  installs, compiler availability, CI, review diffs and stale output.
+  Record the decision and update the build and contributor instructions
+  together. Handwritten Lua stays in source control either way.
 - [ ] **Feature ownership** — move the remaining groups out of the shared
   [autocommands module](fnl/config/autocmds.fnl) as their features move.
   Track LSP, annotations, statusline, command-line completion, and Tree-sitter.
