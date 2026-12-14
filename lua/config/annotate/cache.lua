@@ -1,20 +1,13 @@
 -- Generated from fnl/config/annotate/cache.fnl by make fennel. Edit the Fennel source.
 local uv = vim.uv
-local prompt_version = 3
+local _local_1_ = require("config.annotate.path")
+local canonical = _local_1_.canonical
+local prompt_version = require("config.annotate.prompt").version
 local function dir()
   return vim.fs.joinpath(vim.fn.stdpath("cache"), "annotate")
 end
 local function content(buf)
   return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
-end
-local function canonical(path)
-  local real = uv.fs_realpath(path)
-  local parent = vim.fs.dirname(path)
-  if (real or not parent or (path == parent)) then
-    return (real or path)
-  else
-    return vim.fs.joinpath(canonical(parent), vim.fs.basename(path))
-  end
 end
 local function key(buf, backend, model)
   local file = vim.api.nvim_buf_get_name(buf)

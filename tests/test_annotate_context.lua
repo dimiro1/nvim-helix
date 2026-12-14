@@ -1,7 +1,17 @@
 local eq = MiniTest.expect.equality
-local ctx_mod = require('config.annotate_context')
+local ctx_mod = require('config.annotate.context')
 
 local T = MiniTest.new_set()
+
+T['the original context import and persisted cache use the current prompt version'] = function()
+  eq(require('config.annotate_context') == ctx_mod, true)
+  local cache = require('config.annotate.cache')
+  local prefix = ('Prompt version %d.\n\n'):format(cache.PROMPT_VERSION)
+  for _, mode in ipairs({ 'file', 'deep', 'region' }) do
+    local prompt = ctx_mod.prompt(mode, { symbol = 'f', line = 1, end_line = 2 })
+    eq(prompt:sub(1, #prefix), prefix)
+  end
+end
 
 local function fixture()
   return {
@@ -217,7 +227,7 @@ T['gather'] = MiniTest.new_set({
     pre_case = function()
       child.restart({ '-u', 'init.lua' })
       child.lua([[
-        _G.ac = require('config.annotate_context')
+        _G.ac = require('config.annotate.context')
 
         _G.open_fixture = function(name, file)
           local dir = vim.fn.tempname()
@@ -348,6 +358,84 @@ T['gather']['symbols: without a client calls back with none'] = function()
     end)
     return got
   end)()]]), {})
+end
+
+T['gather']['a rejected symbol request finishes both APIs without waiting for the timer'] = function()
+  child.lua([[
+    local client = {
+      supports_method = function() return true end,
+      request = function() return false end,
+    }
+    vim.lsp.get_clients = function() return { client } end
+    local listed, gathered = 0, 0
+    ac.symbols(0, function(symbols)
+      assert(#symbols == 0)
+      listed = listed + 1
+    end)
+    local cancel = ac.gather(0, 'file', nil, function(ctx)
+      assert(#ctx.entries == 0 and not ctx.incomplete)
+      gathered = gathered + 1
+    end)
+    cancel()
+    assert(listed == 1 and gathered == 1)
+  ]])
+end
+
+T['gather']['a cancelled region skips LSP and suppresses its scheduled callback'] = function()
+  child.lua([[
+    vim.lsp.get_clients = function() error('region requested LSP context') end
+    local finished, delivered = false, false
+    local cancel = ac.gather(0, 'region', nil, function() delivered = true end)
+    cancel()
+    cancel()
+    vim.schedule(function() finished = true end)
+    assert(vim.wait(1000, function() return finished end, 5))
+    assert(not delivered)
+  ]])
+end
+
+T['gather']['nested replies keep the original buffer and finish after both call directions'] = function()
+  child.lua([[
+    local buf = vim.api.nvim_get_current_buf()
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir .. '/project', 'p')
+    assert(vim.uv.fs_symlink(dir .. '/project', dir .. '/alias'))
+    local file = dir .. '/alias/new.txt'
+    vim.api.nvim_buf_set_name(buf, file)
+    local pos = { line = 0, character = 0 }
+    local range = { start = pos, ['end'] = pos }
+    local item = { name = 'f', kind = 12, range = range, selectionRange = range, uri = vim.uri.from_fname(file) }
+    local deliver, result
+    local client = { root_dir = vim.fs.dirname(file), supports_method = function() return true end }
+    local requests = 0
+    function client:request(method, _, respond, target)
+      assert(target == buf)
+      requests = requests + 1
+      local id = requests
+      if method == 'textDocument/documentSymbol' then
+        deliver = respond
+      elseif method == 'textDocument/prepareCallHierarchy' then
+        respond(nil, { item })
+      elseif method == 'callHierarchy/incomingCalls' then
+        respond(nil, {})
+      elseif method == 'callHierarchy/outgoingCalls' then
+        respond(nil, { { to = item } })
+      end
+      return true, id
+    end
+    local get_clients = vim.lsp.get_clients
+    vim.lsp.get_clients = function() return { client } end
+    local cancel = ac.gather(0, 'file', nil, function(ctx)
+      assert(not result and requests == 4)
+      result = ctx
+    end)
+    vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(false, true))
+    deliver(nil, { item })
+    vim.lsp.get_clients = get_clients
+    assert(result and result.file == 'new.txt' and result.entries[1].symbol == 'f')
+    assert(result.entries[1].outgoing[1].file == 'new.txt')
+    cancel()
+  ]])
 end
 
 T['gather']['pyright: caller chain ends at the decorated route'] = function()

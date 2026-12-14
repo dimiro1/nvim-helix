@@ -1,5 +1,5 @@
 local cache = require('config.annotate.cache')
-local context = require('config.annotate_context')
+local context = require('config.annotate.context')
 local render = require('config.annotate_render')
 local stream = require('config.annotate.stream')
 
@@ -33,6 +33,37 @@ M.jobs = {}
 M.state = {}
 
 local TRACK = vim.api.nvim_create_namespace('annotate_track')
+
+---@class AnnotateRef
+---@field name string
+---@field file string relative to the workspace root
+---@field line integer 1-based
+---@field text? string[] snippet lines; set only on chain roots and references
+---@field text_line? integer 1-based line number of `text[1]`; defaults to `line`
+---@field references? AnnotateRef[] places that reference this root; set only on chain roots
+
+---@class AnnotateSymbol
+---@field name string
+---@field kind integer
+---@field start_row integer 0-based
+---@field sel_row integer 0-based
+---@field sel_col integer 0-based column of the name
+---@field end_row integer 0-based
+
+---@class AnnotateEntry
+---@field symbol string
+---@field line integer
+---@field incoming AnnotateRef[][] each path runs from the nearest caller up to the root
+---@field outgoing AnnotateRef[]
+---@field references AnnotateRef[] references to the entry's own symbol (servers without a call hierarchy)
+---@field incomplete? boolean the LSP budget expired before this symbol's requests finished
+
+---@class AnnotateContext
+---@field root string
+---@field file string
+---@field symbols AnnotateSymbol[]
+---@field entries AnnotateEntry[]
+---@field incomplete? boolean the LSP budget expired
 
 ---@class AnnotateRun
 ---@field bufnr integer

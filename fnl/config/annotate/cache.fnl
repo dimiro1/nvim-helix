@@ -1,5 +1,6 @@
 (local uv vim.uv)
-(local prompt-version 3)
+(local {: canonical} (require :config.annotate.path))
+(local prompt-version (. (require :config.annotate.prompt) :version))
 
 (fn dir []
   "Locate saved annotations under Neovim's cache directory."
@@ -8,13 +9,6 @@
 (fn content [buf]
   "Join the buffer's current lines without adding a trailing newline."
   (table.concat (vim.api.nvim_buf_get_lines buf 0 -1 false) "\n"))
-
-(fn canonical [path]
-  "Resolve symlinks in existing parents even before a new file's first save."
-  (local real (uv.fs_realpath path))
-  (local parent (vim.fs.dirname path))
-  (if (or real (not parent) (= path parent)) (or real path)
-      (vim.fs.joinpath (canonical parent) (vim.fs.basename path))))
 
 (fn key [buf backend model]
   "Hash the prompt, backend, model, worktree, file and current text in cache-key order."
