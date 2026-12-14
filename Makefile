@@ -53,6 +53,7 @@ FENNEL_FILES := scripts/test_review_live tests/helpers/editor \
 	tests/test_async tests/test_git tests/test_annotate_stream tests/test_modus_palettes \
 	tests/test_commands tests/test_pickers \
 	tests/test_explorer tests/test_zoom tests/test_zoxide \
+	tests/test_go tests/test_breadcrumbs tests/test_claude \
 	init
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \

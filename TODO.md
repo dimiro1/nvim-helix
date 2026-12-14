@@ -141,7 +141,10 @@ for changes there.
   - [x] Compile the [explorer](fnl/tests/test_explorer.fnl), [zoom](fnl/tests/test_zoom.fnl)
     and [Zoxide](fnl/tests/test_zoxide.fnl) suites. Exercise delayed scans,
     session restores and isolated directory rankings.
-  - [ ] For the 19 remaining suites that send Lua to child editors, use
+  - [x] Compile the [Go](fnl/tests/test_go.fnl), [breadcrumbs](fnl/tests/test_breadcrumbs.fnl)
+    and [Claude](fnl/tests/test_claude.fnl) suites. Exercise save hooks, parser
+    recovery and terminal restarts across worktrees.
+  - [ ] For the 16 remaining suites that send Lua to child editors, use
     MiniTest's native option, API and function accessors where possible.
     Move repeated child scripts into helpers before converting the suites.
     Keep the child-side review fixture and the contrast helper usable from
