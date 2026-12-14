@@ -69,6 +69,11 @@ end
 
 T['unzoom carries the cursor back to the original window'] = function()
   three_splits()
+  child.lua([[
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.fn['repeat']({ 'cursor target' }, 30))
+    vim.api.nvim_set_current_buf(buf)
+  ]])
   child.type_keys('<C-w>', 'm')
   child.lua([[vim.api.nvim_win_set_cursor(0, { 20, 4 })]])
   child.type_keys('<C-w>', 'm')
