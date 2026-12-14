@@ -28,7 +28,7 @@ handwritten and others are compiled from Fennel before you start Neovim.
 Look at the first line of a Lua file. A "Generated from" comment points
 to the source that will survive the next build.
 
-    Editor options           lua/config/options.lua
+    Editor options           fnl/config/options.fnl
     Plugin setup             lua/config/plugins.lua
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
@@ -51,7 +51,7 @@ to the source that will survive the next build.
 
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. If you want it everywhere, set
-o.colorcolumn = '88' with the other settings in lua/config/options.lua.
+(set vim.o.colorcolumn "88") with the settings in fnl/config/options.fnl.
 Restart Neovim to pick it up. To choose a different column per window,
 follow |config-fnl-command|.
 

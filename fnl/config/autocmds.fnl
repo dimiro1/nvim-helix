@@ -59,11 +59,6 @@
       (tset zoomed-tabs ev.data.tab (or ev.data.zoomed nil))
       (vim.cmd.redrawstatus))))
 
-(fn cmdline []
-  "Trigger completion as the command line or search pattern changes."
-  (augroup :config.cmdlinecomplete
-    (autocmd :CmdlineChanged {:pattern [":" "/" "\\?"]} [] (vim.fn.wildtrigger))))
-
 (fn treesitter [plugins]
   "Start highlighting when a buffer gets a filetype with an installed parser."
   (augroup :config.treesitter
@@ -72,4 +67,4 @@
       (let [lang (plugins.treesitter_lang ev.match)]
         (when lang (pcall vim.treesitter.start ev.buf lang))))))
 
-{: lsp : annotate : statusline : cmdline : treesitter}
+{: lsp : annotate : statusline : treesitter}

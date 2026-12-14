@@ -78,6 +78,20 @@ T['typing a command pops the completion menu unselected'] = function()
   child.type_keys('<Esc>')
 end
 
+T['reloading options preserves one completion hook per prompt and unique flags'] = function()
+  child.lua([[
+    dofile('lua/config/options.lua')
+    local hooks = vim.api.nvim_get_autocmds({ group = 'config.cmdlinecomplete', event = 'CmdlineChanged' })
+    local prompts = {}
+    for _, hook in ipairs(hooks) do prompts[hook.pattern] = true end
+    assert(#hooks == 3 and prompts[':'] and prompts['/'] and prompts['\\?'])
+    for _, flag in ipairs({ 'c', 'S' }) do
+      local _, count = vim.o.shortmess:gsub(flag, '')
+      assert(count == 1)
+    end
+  ]])
+end
+
 T['typing a search pattern pops buffer-word completion'] = function()
   child.lua([[vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'alpha', 'alpine' })]])
   child.type_keys('/', 'alp')
