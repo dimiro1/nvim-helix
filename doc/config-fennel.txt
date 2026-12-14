@@ -145,6 +145,8 @@ its options together in brackets. Here are three existing entries. >fennel
 The compiler supplies :src and checks for duplicate installation names.
 Use :name when two repositories have the same final component. Keep the
 Tree-sitter plugins on main so their parsers and queries stay compatible.
+With fennel-ls attached, press Space k on the github-plugins call to see
+the exact list of package specs the macro generates.
 
 The list controls installation. If a plugin needs setup, call configure
 after setup-packages in the same file. For example, (configure :oshen)
