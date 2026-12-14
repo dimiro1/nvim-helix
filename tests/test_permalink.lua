@@ -1,6 +1,6 @@
 local permalink = require('config.permalink')
 
-local child = MiniTest.new_child_neovim()
+local live, child = dofile('tests/helpers/editor.lua')
 
 local T = MiniTest.new_set()
 
@@ -123,14 +123,7 @@ end
 -- Boots the real init.lua; cases needing a repository build one in a temp
 -- dir with an `origin` pointing at github, plus a fake clipboard provider
 -- (headless instances have none) and a notify recorder.
-T['in a live instance'] = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
+T['in a live instance'] = live
 
 local make_repo = [[
   vim.g.clipboard = {

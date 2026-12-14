@@ -1,15 +1,6 @@
 local termbg = require('config.termbg')
 
-local child = MiniTest.new_child_neovim()
-
-local T = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
+local T, child = dofile('tests/helpers/editor.lua')
 
 local eq = MiniTest.expect.equality
 

@@ -1,4 +1,4 @@
-local child = MiniTest.new_child_neovim()
+local T, child = dofile('tests/helpers/editor.lua')
 
 local go_sample = {
   'package main',
@@ -11,15 +11,6 @@ local go_sample = {
   'func beta() {',
   '}',
 }
-
-local T = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
 
 local eq = MiniTest.expect.equality
 

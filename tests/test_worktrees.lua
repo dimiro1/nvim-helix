@@ -2,7 +2,7 @@ local wt = require('config.worktrees')
 local worktrunk = require('config.worktrunk')
 local pickers = require('config.pickers')
 
-local child = MiniTest.new_child_neovim()
+local live, child = dofile('tests/helpers/editor.lua')
 
 local T = MiniTest.new_set()
 
@@ -191,14 +191,7 @@ T['session_file']['a failed relocation keeps the source session available'] = fu
   eq(lines, { 'saved layout' })
 end
 
-T['in a live instance'] = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
+T['in a live instance'] = live
 
 T['in a live instance']['workspace_root finds the vcs root'] = function()
   local root = child.lua_get([[(function()

@@ -1,6 +1,6 @@
 local sl = require('config.statusline')
 
-local child = MiniTest.new_child_neovim()
+local live, child = dofile('tests/helpers/editor.lua')
 
 local T = MiniTest.new_set()
 
@@ -808,14 +808,7 @@ T['standalone']['setup keeps one set of hooks and accepts a closed zoom tab'] = 
   ]])
 end
 
-T['in a live instance'] = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
+T['in a live instance'] = live
 
 T['in a live instance']['the statusline option points at render'] = function()
   eq(child.lua_get([[vim.o.statusline]]), "%{%v:lua.require'config.statusline'.render()%}")

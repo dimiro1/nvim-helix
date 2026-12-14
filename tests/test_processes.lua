@@ -1,6 +1,6 @@
 local processes = require('config.processes')
 
-local child = MiniTest.new_child_neovim()
+local live, child = dofile('tests/helpers/editor.lua')
 
 local T = MiniTest.new_set()
 
@@ -61,14 +61,7 @@ local function in_child(body)
   return child.lua_get('(function()\n' .. body .. '\nend)()')
 end
 
-T['in a live instance'] = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
+T['in a live instance'] = live
 
 T['in a live instance'][':KillPort command is registered'] = function()
   child.lua([[require('config.processes').setup()]])

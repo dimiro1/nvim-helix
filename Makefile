@@ -47,7 +47,8 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async 
 	annotate_cache annotate_stream annotate_context annotate_render \
 	review/git review/state review/github review/worktree review/refresh review
 FENNEL_FTPLUGINS := go
-FENNEL_SCRIPTS := test_review_live
+# These sources mirror their output paths under fnl/. Install the entry point last.
+FENNEL_FILES := scripts/test_review_live tests/helpers/editor init
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
 	trap 'rm -rf "$$tmp"' EXIT; \
@@ -57,21 +58,20 @@ fennel test-fennel:
 		echo "-- Generated from $$src by make fennel. Edit the Fennel source." > "$$tmp/$$out"; \
 		$(FENNEL) --globals vim --compile "$$src" >> "$$tmp/$$out"; \
 	}; \
-	compile fnl/init.fnl init.lua; \
 	for name in $(FENNEL_MODULES); do \
 		compile "fnl/config/$$name.fnl" "lua/config/$$name.lua"; \
 	done; \
 	for name in $(FENNEL_FTPLUGINS); do \
 		compile "fnl/ftplugin/$$name.fnl" "after/ftplugin/$$name.lua"; \
 	done; \
-	for name in $(FENNEL_SCRIPTS); do \
-		compile "fnl/scripts/$$name.fnl" "scripts/$$name.lua"; \
+	for name in $(FENNEL_FILES); do \
+		compile "fnl/$$name.fnl" "$$name.lua"; \
 	done; \
 	compile fnl/build_themes.fnl build_themes.lua; \
 	mkdir -p "$$tmp/colors"; \
 	nvim --clean -l "$$tmp/build_themes.lua" "$$tmp" $(FENNEL_THEMES); \
 	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) \
-		$(FENNEL_SCRIPTS:%=scripts/%.lua) $$(cd "$$tmp" && echo colors/*.lua) init.lua; do \
+		$$(cd "$$tmp" && echo colors/*.lua) $(FENNEL_FILES:%=%.lua); do \
 		if [ "$@" = fennel ]; then \
 			mkdir -p "$$(dirname "$$out")"; mv "$$tmp/$$out" "$$out"; \
 		else diff -u "$$out" "$$tmp/$$out"; fi; \

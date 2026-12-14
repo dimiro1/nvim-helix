@@ -1,6 +1,6 @@
 local bc = require('config.breadcrumbs')
 
-local child = MiniTest.new_child_neovim()
+local live, child = dofile('tests/helpers/editor.lua')
 
 local T = MiniTest.new_set()
 
@@ -100,14 +100,7 @@ T['standalone']['buffers at the same cursor position have independent trails'] =
   ]])
 end
 
-T['in a live instance'] = MiniTest.new_set({
-  hooks = {
-    pre_case = function()
-      child.restart({ '-u', 'init.lua' })
-    end,
-    post_once = child.stop,
-  },
-})
+T['in a live instance'] = live
 
 T['in a live instance']['Fennel declarations nest without adding anonymous functions or calls'] = function()
   child.lua([[
