@@ -48,7 +48,7 @@ FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async 
 	review/git review/state review/github review/worktree review/refresh review
 FENNEL_FTPLUGINS := go
 # These sources mirror their output paths under fnl/. Install the entry point last.
-FENNEL_FILES := scripts/test_review_live tests/helpers/editor init
+FENNEL_FILES := scripts/test_review_live tests/helpers/editor tests/test_options init
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
 	trap 'rm -rf "$$tmp"' EXIT; \
