@@ -82,4 +82,24 @@
   (table.insert build groups)
   build)
 
-{: defhighlights}
+(fn deftheme [name options ...]
+  "Compile a named colorscheme with a palette, 16 ANSI slots and checked highlight declarations."
+  (assert (and (= :string (type name)) (name:match "^[%w][%w_-]*$")) "Invalid colorscheme name")
+  (assert (and (table? options) (not (sequence? options))) "Expected theme options in {}")
+  (each [key _ (pairs options)]
+    (assert (or (= key :background) (= key :palette) (= key :terminal))
+            (.. "Unknown theme option " (tostring key))))
+  (local {: background : palette : terminal} options)
+  (assert (or (= background :dark) (= background :light)) "Expected :dark or :light background")
+  (assert palette "Missing theme palette")
+  (assert (and (sequence? terminal) (= 16 (length terminal))) "Expected 16 terminal colors")
+  (local slots (sequence))
+  (each [_ role (ipairs terminal)] (table.insert slots (color role)))
+  (local highlights (gensym :highlights))
+  `(do
+     ,(defhighlights highlights ...)
+     ((. (require :config.themes.core) :define)
+       {:name ,name :background ,background :palette ,palette :highlights ,highlights
+        :terminal (fn [,(sym :p)] ,slots)})))
+
+{: defhighlights : deftheme}

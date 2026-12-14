@@ -193,6 +193,12 @@ for later. :ReviewDone removes only the current PR's workspace.
 ==============================================================================
 7. Change automatic behavior                                 *config-toggles*
 
+To try a different palette, run :colorscheme anysphere for a charcoal
+background or :colorscheme modus-operandi for a light one. Use
+:colorscheme redshift-midnight to return to the startup theme. These
+choices last for the current session. See |config-fnl-colors| to make
+a permanent change.
+
                                                       *:GoFormatOnSaveToggle*
 :GoFormatOnSaveToggle switches import organization and formatting on save
 off or on for this Go buffer. Other Go files keep their own settings.

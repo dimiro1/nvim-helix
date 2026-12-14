@@ -145,4 +145,48 @@ T['colorscheme loads on its own without plugin setup'] = function()
   eq(child.lua_get([[vim.api.nvim_get_hl(0, { name = 'Normal' }).bg]]), 0x181818)
 end
 
+T['the original import shares a theme whose builders leave the editor untouched'] = function()
+  child.restart({ '-u', 'NONE' })
+  child.lua([[
+    vim.opt.runtimepath:prepend('.')
+    local original = vim.g.colors_name
+    local theme = require('config.themes.anysphere')
+    assert(require('config.anysphere') == theme)
+    assert(theme.name == 'anysphere' and theme.background == 'dark')
+    local palette = vim.tbl_extend('force', theme.palette, { teal = '#123456' })
+    local groups = theme.highlights(palette)
+    assert(groups.Statement.fg == palette.teal and groups.Question.fg == palette.teal)
+    groups.Question.fg = '#000000'
+    assert(groups.MoreMsg.fg == palette.teal)
+    assert(theme.highlights(theme.palette).Question.fg == '#83d6c5')
+    assert(theme.terminal(palette)[11] == palette.teal)
+    assert(vim.g.colors_name == original)
+  ]])
+end
+
+T['the terminal palette preserves all sixteen ANSI slots in order'] = function()
+  local slots = child.lua_get([[(function()
+    local out = {}
+    for i = 0, 15 do out[i + 1] = vim.g['terminal_color_' .. i] end
+    return out
+  end)()]])
+  eq(slots, {
+    '#181818', '#f14c4c', '#a8cc7c', '#ebc88d', '#87c3ff', '#e394dc', '#82d2ce', '#d6d6dd',
+    '#6d6d6d', '#f14c4c', '#83d6c5', '#efb080', '#228df2', '#aaa0fa', '#83d6c5', '#d6d6dd',
+  })
+end
+
+T['direct apply from a light theme skips reloading the previous scheme'] = function()
+  child.lua([[
+    vim.cmd.colorscheme('modus-operandi')
+    local loads = {}
+    vim.api.nvim_create_autocmd('ColorSchemePre', {
+      callback = function(ev) table.insert(loads, ev.match) end,
+    })
+    require('config.anysphere').apply()
+    assert(#loads == 0, vim.inspect(loads))
+    assert(vim.o.background == 'dark' and vim.g.colors_name == 'anysphere')
+  ]])
+end
+
 return T

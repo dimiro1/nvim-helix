@@ -15,13 +15,16 @@
 (assert (= false groups.MatchParen.underline))
 (assert (= true (. (example {:accent "#123456"}) :MatchParen :underline)))
 
-(fn reject [forms expected]
-  "Check the compiler diagnostic for an invalid highlight declaration."
-  (local source (.. "(import-macros {: defhighlights} :fnl.config.highlights) "
-                    "(defhighlights example " forms ") example"))
+(fn reject-source [forms expected]
+  "Check the compiler diagnostic for an invalid theme or highlight declaration."
+  (local source (.. "(import-macros {: defhighlights : deftheme} :fnl.config.highlights) " forms))
   (local (ok result) (pcall fennel.compileString source))
   (assert (and (not ok) (string.find (tostring result) expected 1 true))
           (.. forms " should fail with " expected ", got " (tostring result))))
+
+(fn reject [forms expected]
+  "Compile a rejected group inside a complete highlight builder."
+  (reject-source (.. "(defhighlights example " forms ") example") expected))
 
 (reject "(defsemantic :text Normal Title) (normal :fg :text)" "Duplicate highlight")
 (reject "(Normal :fg :text :fg :dim)" "Duplicate fg")
@@ -34,4 +37,15 @@
 (reject "(Title :link :Label) (Label :link :Title)" "Highlight link cycle")
 (reject "(defsemantic :text)" "Empty semantic family")
 (reject "([] :bold true)" "Empty highlight family")
+
+(reject-source "(deftheme \"../bad\" {})" "Invalid colorscheme name")
+(reject-source "(deftheme :demo {:backgrond :dark})" "Unknown theme option")
+(reject-source "(deftheme :demo {:background :dim})" "Expected :dark or :light")
+(reject-source "(deftheme :demo {:background :dark})" "Missing theme palette")
+(reject-source "(deftheme :demo {:background :light :palette {} :terminal [:fg]})"
+               "Expected 16 terminal colors")
+(local header (.. "(deftheme :demo {:background :light :palette {} :terminal ["
+                  (string.rep ":fg " 15)))
+(reject-source (.. header "\"#abc\"]})") "Invalid palette role")
+(reject-source (.. header ":bg]} (Normal :link :Missing))") "Unknown highlight link")
 (print "Highlight macro validation verified")

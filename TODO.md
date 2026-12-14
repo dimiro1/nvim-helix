@@ -33,8 +33,8 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
-  the 17 native `colors/*.lua` entry points from the theme declarations.
+- [ ] **Themes** — `modus` and `redshift`. Generate the remaining 16 native
+  `colors/*.lua` entry points as their families move to Fennel.
 
 Review `init.lua` separately as the bootstrap entry point. Audit the two
 `scripts/*.lua` tools, the test suite and the four Lua checks under `fnl/`
@@ -47,11 +47,11 @@ sources or palette generator instead of migrating these outputs.
 
 ## Backlog
 
-- [ ] **Theme package and DSL** — group palettes, highlight declarations
-  and shared theme helpers under `fnl/config/themes/`. Build on the existing
-  [highlight macros](fnl/config/highlights.fnlm) to define themes and
-  variants. Keep native `:colorscheme` names, contrast checks, palette
-  generation and terminal exports working.
+- [ ] **Theme variants** — extend [the theme package](fnl/config/themes/)
+  to share one highlight builder across palettes. Start with Modus and
+  Standard, preserving upstream palette generation, light and dark
+  backgrounds and theme order. Keep Redshift's contrast checks and
+  terminal and editor exports working when migrating its two variants.
 - [ ] **Decide whether to commit generated Lua.** Compare keeping the
   compiled files in Git with building them on checkout. Consider fresh
   installs, compiler availability, CI, review diffs and stale output.
@@ -76,6 +76,12 @@ sources or palette generator instead of migrating these outputs.
 - [x] Compile Fennel to Lua ahead of time and check generated files in CI.
 - [x] Enable Fennel editing, highlighting, indentation, and language support.
 - [x] Add macros for keymaps, events, commands, async tasks, and highlights.
+- [x] Define [Anysphere](fnl/config/themes/anysphere.fnl) with
+  [deftheme](fnl/config/highlights.fnlm). Check palette roles and all
+  16 terminal colors before generating the native colorscheme entry.
+  At runtime the entry needs only the compiled theme and the shared
+  [theme loader](fnl/config/themes/core.fnl). Preserve the original
+  `config.anysphere` import and [palette license](docs/anysphere-LICENSE).
 - [x] Use `async-fn` for named tasks and move [async process helpers](fnl/config/async.fnl)
   to Fennel. Verify cancellation and main-loop callbacks.
 - [x] Migrate the [directory explorer](fnl/config/explorer.fnl). Ignore

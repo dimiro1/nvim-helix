@@ -64,6 +64,8 @@ to the source that will survive the next build.
     Workspace sessions       fnl/config/worktrees.fnl
     Shared macros            fnl/config/macros.fnlm
     Theme macros             fnl/config/highlights.fnlm
+    Anysphere palette        fnl/config/themes/anysphere.fnl
+    Theme loader             fnl/config/themes/core.fnl
 
 To change the default model for :Annotate, edit models in annotate.fnl.
 You can also set vim.g.annotate_models before the module loads. Each key
@@ -426,8 +428,39 @@ and timeouts, edit fnl/config/worktrunk.fnl.
 ==============================================================================
 Change a theme                                             *config-fnl-colors*
 
-Edit the declarations in fnl/config/redshift_highlights.fnl or
-fnl/config/modus_highlights.fnl. Here is a small standalone builder. >fennel
+To change the startup theme, edit (vim.cmd.colorscheme :redshift-midnight)
+in fnl/config/plugins.fnl. Run make fennel and restart Neovim. Try the
+name with :colorscheme first to make sure it loads.
+
+To adjust Anysphere, edit fnl/config/themes/anysphere.fnl. Change :peach
+to recolor function declarations or :gold to recolor calls. A palette
+role can appear in several places. To change only one highlight, set a
+hex color on that group or give it a new role.
+
+To create a colorscheme, save this as fnl/config/themes/dusk.fnl. >fennel
+    (import-macros {: deftheme} :fnl.config.highlights)
+
+    (local palette {:canvas "#181818" :text "#d6d6dd" :keyword "#83d6c5"
+                    :red "#f14c4c" :green "#a8cc7c" :gold "#ebc88d"
+                    :blue "#87c3ff" :pink "#e394dc" :dim "#6d6d6d"})
+
+    (deftheme :dusk
+      {:background :dark : palette
+       :terminal [:canvas :red :green :gold :blue :pink :keyword :text
+                  :dim :red :green :gold :blue :pink :keyword :text]}
+      (Normal :fg :text :bg :canvas)
+      (NormalNC :link :Normal)
+      (defsemantic :keyword Statement Operator))
+<
+Add dusk to FENNEL_THEMES in the Makefile. Run make fennel, then make run
+and try :colorscheme dusk. The file name and the name after deftheme must
+match. Use :light or :dark for :background. The first eight :terminal
+entries supply normal ANSI colors and the next eight supply bright ones.
+The build checks both rows and generates colors/dusk.lua for Neovim.
+
+For Redshift and Modus, edit fnl/config/redshift_highlights.fnl or
+fnl/config/modus_highlights.fnl. Their variants share a highlight builder
+that accepts a palette. The same group syntax works inside deftheme. >fennel
     (import-macros {: defhighlights} :fnl.config.highlights)
 
     (defhighlights example
