@@ -83,6 +83,11 @@ A [+] beside a filename means there are unsaved edits. Use :w to save the
 current file. Space d lists problems in this file and Space D lists them
 across the workspace. On a problem line, try Space a for suggested fixes.
 
+The status bar groups workspace problems in brackets. For example,
+[E:3 W:2] E:1 means three errors and two warnings across the workspace,
+with one error in this file. The numbers after them give your line and
+display column.
+
 Press Space g to see which files changed. Open one and use ]g or [g to
 move between changes. Space G shows the old lines alongside your edits
 in the file. Press it again to hide them. Use :Git to stage and commit.
@@ -110,6 +115,10 @@ the function. Space w 1 and Space w 2 move between the windows. Use
 Space w m to give one window the whole screen, then repeat to restore
 the split. Space q closes a buffer while keeping the window layout.
 Use :q to close the window itself.
+
+Look for ZOOM beside the mode badge if you're unsure whether a split is
+hidden. In narrow windows the status bar shortens directory names and
+hides the line ending, encoding and file type as space runs out.
 
 Press Ctrl-\ to open a floating shell. Run the project's test command.
 Press Ctrl-\ again to hide the shell. Reopen it to see the output.

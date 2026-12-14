@@ -53,7 +53,9 @@ to the source that will survive the next build.
     Commands and events      The feature's own module, e.g.
                              fnl/config/review.fnl
     Statusline breadcrumbs   fnl/config/breadcrumbs.fnl
-    Statusline hooks         fnl/config/autocmds.fnl
+    Statusline events        fnl/config/statusline.fnl
+    Statusline layout        fnl/config/statusline/layout.fnl
+    Statusline colors        fnl/config/statusline/style.fnl
     Go buffer setup          fnl/ftplugin/go.fnl
     Async process helpers    fnl/config/async.fnl
     Git operations           fnl/config/git.fnl
@@ -82,6 +84,13 @@ crumbs.separator in breadcrumbs.fnl. The same separator joins nested
 names. Tree-sitter treats async-fn, defcommand and command! as ordinary
 lists. The declaration function tells the statusline where to find their
 names. Extend it when a new macro introduces a named scope.
+
+In statusline/layout.fnl, right-min-width sets the minimum window width
+for each piece of file information. Lower :filetype from 60 to 50 to
+keep the language visible in narrower splits. To change a mode badge,
+edit its row in statusline/style.fnl. Each row gives the label, the
+badge highlight, the theme group supplying its color and the Vim modes
+that share it. The badge follows changes to the colorscheme.
 
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. If you want it everywhere, set

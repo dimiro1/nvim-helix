@@ -1,6 +1,5 @@
 -- Run in a clean Neovim with `make test-fennel`.
 vim.opt.runtimepath:prepend('.')
-local hooks = dofile('lua/config/autocmds.lua')
 local api = vim.api
 
 -- Reproduce init.lua running before UIEnter, even in a -l test script.
@@ -53,13 +52,20 @@ assert(dir_hooks() == 0)
 assert(#api.nvim_get_autocmds({ group = 'config.zoxide', event = 'VimEnter' }) == 1)
 
 -- Different groups can subscribe to the same event without clearing one another.
-local painted = 0
-hooks.statusline({}, function() painted = painted + 1 end, function() end, {})
+local line = require('config.statusline')
+line.setup()
+line.setup()
+assert(#api.nvim_get_autocmds({ group = 'config.statusline.modes' }) == 1)
+local function painted()
+  return api.nvim_get_hl(0, { name = 'StatuslineModeNormal', link = false }).bg
+end
+api.nvim_set_hl(0, 'Function', { fg = 0x123456 })
 api.nvim_exec_autocmds('ColorScheme', {})
-assert(reports == 3 and painted == 1)
+assert(reports == 3 and painted() == 0x123456)
 bg.disable()
+api.nvim_set_hl(0, 'Function', { fg = 0xabcdef })
 api.nvim_exec_autocmds('ColorScheme', {})
-assert(reports == 3 and painted == 2, 'Disabling sync must leave other groups intact')
+assert(reports == 3 and painted() == 0xabcdef, 'Disabling sync must leave other groups intact')
 
 -- Resolve buffer 0 at attachment. Leaving the buffer must not change
 -- which buffer owns the hooks, and :bdelete can precede a later wipe.

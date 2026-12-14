@@ -8,6 +8,19 @@ local eq = MiniTest.expect.equality
 
 T['build'] = MiniTest.new_set()
 
+T['build']['Neovim displays percent signs in names literally without moving the center'] = function()
+  local file = 'rate%l%#Test#.lua'
+  local line = sl.build({
+    mode_label = 'NOR', color = true, branch = 'topic-%c', worktree = 'copy%f',
+    file = file, dependency = 'dep%p', line = 2, col = 4, width = 120,
+  })
+  local result = vim.api.nvim_eval_statusline(line, { maxwidth = 120 })
+  local center = file .. ' (dep%p)'
+  eq(result.str:find('topic-%c (copy%f)', 1, true) ~= nil, true)
+  eq(result.str:find(center, 1, true), math.floor((120 - #center) / 2) + 1)
+  eq(result.width, 120)
+end
+
 T['build']['renders the segment layout'] = function()
   eq(
     sl.build({
@@ -473,6 +486,11 @@ end
 
 T['fit_path'] = MiniTest.new_set()
 
+T['fit_path']['abbreviates wide directory names by display cells'] = function()
+  eq(sl.fit_path('日本/alpha/界.go', 14), '日/alpha/界.go')
+  eq(sl.fit_path('日本/alpha/界.go', 13), '日/a/界.go')
+end
+
 T['fit_path']['leaves a path that fits whole'] = function()
   eq(sl.fit_path('src/main/Foo.java', 100), 'src/main/Foo.java')
 end
@@ -716,6 +734,78 @@ T['ink']['picks black on light fills, white on dark'] = function()
   eq(sl.ink(0x00ff00), 0x000000)
   -- a deep blue fill is dark enough for white ink
   eq(sl.ink(0x0000ff), 0xffffff)
+end
+
+T['standalone'] = MiniTest.new_set({
+  hooks = {
+    pre_case = function()
+      child.restart({ '-u', 'NONE', '-n' })
+      child.lua([[
+        vim.opt.runtimepath:prepend('.')
+        sl = require('config.statusline')
+        sl.setup()
+        sl.setup()
+      ]])
+    end,
+    post_once = child.stop,
+  },
+})
+
+T['standalone']['a renamed buffer follows its new repository without workspace plugins'] = function()
+  child.lua([[
+    for _, name in ipairs({ 'first', 'second' }) do
+      local root = vim.fn.tempname() .. '/' .. name
+      vim.fn.mkdir(root .. '/.git', 'p')
+      vim.fn.writefile({ 'ref: refs/heads/' .. name .. '-topic' }, root .. '/.git/HEAD')
+      vim.api.nvim_buf_set_name(0, root .. '/example.txt')
+      assert(vim.b.config_branch == name .. '-topic')
+      assert(vim.b.config_worktree == name)
+    end
+    assert(sl.render():find('second-topic (second)', 1, true))
+    assert(not package.loaded['config.worktrees'] and not package.loaded['config.zoom'])
+  ]])
+end
+
+T['standalone']['redraws use cached repository data and progress'] = function()
+  child.lua([[
+    vim.o.columns = 180
+    vim.b.config_branch, vim.b.config_worktree = 'cached', 'checkout'
+    sl.track_progress({ client_id = 88, params = { token = 'build', value = { kind = 'begin', percentage = 0 } } })
+    local function unexpected() error('unexpected work during redraw') end
+    local git = require('config.git')
+    local layout = require('config.statusline.layout')
+    local format = layout.progress_segment
+    vim.fs.root, git.branch, vim.system, vim.fn.readfile, layout.progress_segment =
+      unexpected, unexpected, unexpected, unexpected, unexpected
+    for _ = 1, 3 do
+      local line = sl.render()
+      assert(line:find('cached (checkout)', 1, true))
+      assert(line:find('lsp 0%%', 1, true))
+    end
+    layout.progress_segment = format
+    sl.forget_client(88)
+    assert(not sl.render():find('lsp ', 1, true))
+  ]])
+end
+
+T['standalone']['setup keeps one set of hooks and accepts a closed zoom tab'] = function()
+  child.lua([[
+    local api = vim.api
+    assert(#api.nvim_get_autocmds({ group = 'config.statusline.modes' }) == 1)
+    assert(#api.nvim_get_autocmds({ group = 'config.statusline' }) == 4)
+    assert(#api.nvim_get_autocmds({ group = 'config.statusline.redraw' }) == 4)
+    vim.cmd.tabnew()
+    local tab = api.nvim_get_current_tabpage()
+    local function announce(zoomed)
+      api.nvim_exec_autocmds('User', { pattern = 'WindowZoom', data = { tab = tab, zoomed = zoomed } })
+    end
+    announce(true)
+    sl.setup()
+    assert(sl.render():find('ZOOM', 1, true))
+    vim.cmd.tabclose()
+    announce(false)
+    assert(not sl.render():find('ZOOM', 1, true))
+  ]])
 end
 
 T['in a live instance'] = MiniTest.new_set({

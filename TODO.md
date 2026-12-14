@@ -33,8 +33,6 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Statusline** — `statusline`. Separate rendering
-  from state updates and keep file and process access out of redraws.
 - [ ] **Themes** — `anysphere`, `modus` and `redshift`. Consider generating
   the 17 native `colors/*.lua` entry points from the theme declarations.
 
@@ -59,8 +57,6 @@ sources or palette generator instead of migrating these outputs.
   installs, compiler availability, CI, review diffs and stale output.
   Record the decision and update the build and contributor instructions
   together. This decision only covers compiler output.
-- [ ] **Feature ownership** — move the statusline groups out of the shared
-  [autocommands module](fnl/config/autocmds.fnl) and retire it once empty.
 - [ ] **Language configuration** — look for language-specific behavior
   that belongs in an after/ftplugin, following [Go](fnl/ftplugin/go.fnl).
   Keep shared LSP behavior in the LSP setup.
@@ -125,6 +121,12 @@ sources or palette generator instead of migrating these outputs.
   Fennel forms, tasks and commands. Reuse the last successful lookup
   across redraws. The module needs only Neovim and a Tree-sitter parser
   for the current language. A missing parser leaves the trail empty.
+- [x] Separate [statusline events](fnl/config/statusline.fnl),
+  [layout](fnl/config/statusline/layout.fnl) and [colors](fnl/config/statusline/style.fnl).
+  Cache Git metadata and LSP progress outside redraws. Move the last
+  event groups into their feature and retire the shared autocommands module.
+  The statusline uses breadcrumbs and the shared Git helper, which loads
+  the async helper. Workspace switching, zoom and mini.diff are optional.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and
