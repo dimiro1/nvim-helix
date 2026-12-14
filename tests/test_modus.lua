@@ -339,15 +339,47 @@ T['statusline diff counts stay legible on every Modus bar'] = function()
   eq(low, {})
 end
 
-T['colorschemes load on their own without plugin setup'] = function()
+T['the original module paths share the theme and its builder'] = function()
+  eq(child.lua_get([[require('config.modus') == require('config.themes.modus')]]), true)
+  eq(child.lua_get([[require('config.modus_highlights') == require('config.modus').highlights]]), true)
+end
+
+T['an unknown variant leaves the active theme intact'] = function()
+  child.cmd('colorscheme standard-light')
+  local result = child.lua([[
+    local ok, err = pcall(require('config.modus').apply, 'missing')
+    return { ok, tostring(err):match('unknown theme missing'), vim.g.colors_name,
+      vim.o.background, vim.api.nvim_get_hl(0, { name = 'Normal' }).bg }
+  ]])
+  eq(result, { false, 'unknown theme missing', 'standard-light', 'light', 0xffffff })
+end
+
+T['all variants set the ANSI slots in order without plugin setup'] = function()
   child.restart({ '-u', 'NONE' })
   child.lua([[
     vim.opt.runtimepath:prepend(vim.fn.getcwd())
     vim.o.background = 'dark'
-    vim.cmd.colorscheme('modus-operandi')
   ]])
-  eq(child.lua_get([[{ vim.g.colors_name, vim.o.background }]]), { 'modus-operandi', 'light' })
-  eq(child.lua_get([[vim.api.nvim_get_hl(0, { name = 'Normal' }).bg]]), 0xffffff)
+  for _, name in ipairs(themes) do
+    child.cmd('colorscheme ' .. name)
+    local result = child.lua([[
+      local p = require('config.themes.modus').palettes[vim.g.colors_name]
+      local actual, expected = {}, {}
+      for _, suffix in ipairs({ '', '_bright' }) do
+        for _, color in ipairs({ 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white' }) do
+          table.insert(actual, vim.g['terminal_color_' .. #expected])
+          table.insert(expected, p['fg_term_' .. color .. suffix])
+        end
+      end
+      return {
+        name = vim.g.colors_name,
+        actual = { vim.o.background, vim.api.nvim_get_hl(0, { name = 'Normal' }).bg, actual },
+        expected = { p.background, tonumber(p.bg_main:sub(2), 16), expected },
+      }
+    ]])
+    eq(result.name, name)
+    eq(result.actual, result.expected, name)
+  end
 end
 
 return T

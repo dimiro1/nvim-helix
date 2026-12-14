@@ -34,9 +34,9 @@ test: bootstrap
 
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
-FENNEL_THEMES := anysphere
+FENNEL_THEMES := anysphere modus
 FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps async workflows \
-	themes/core $(FENNEL_THEMES:%=themes/%) anysphere \
+	themes/core $(FENNEL_THEMES:%=themes/%) anysphere modus \
 	redshift_highlights modus_highlights breadcrumbs statusline/style statusline/layout statusline \
 	terminal termbg document_highlight processes zoxide zoom claude git github \
 	languages/go languages/typescript languages/python languages/java languages/fennel languages/lua \
@@ -61,13 +61,10 @@ fennel test-fennel:
 	for name in $(FENNEL_FTPLUGINS); do \
 		compile "fnl/ftplugin/$$name.fnl" "after/ftplugin/$$name.lua"; \
 	done; \
-	nvim --clean -l fnl/test_highlights.lua "$$tmp/lua/config" $(FENNEL_THEMES); \
+	compile fnl/build_themes.fnl build_themes.lua; \
 	mkdir -p "$$tmp/colors"; \
-	for name in $(FENNEL_THEMES); do \
-		echo "-- Generated from fnl/config/themes/$$name.fnl by make fennel. Edit the Fennel source." > "$$tmp/colors/$$name.lua"; \
-		echo "require('config.themes.$$name').apply()" >> "$$tmp/colors/$$name.lua"; \
-	done; \
-	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) $(FENNEL_THEMES:%=colors/%.lua); do \
+	nvim --clean -l "$$tmp/build_themes.lua" "$$tmp" $(FENNEL_THEMES); \
+	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) $$(cd "$$tmp" && echo colors/*.lua); do \
 		if [ "$@" = fennel ]; then \
 			mkdir -p "$$(dirname "$$out")"; mv "$$tmp/$$out" "$$out"; \
 		else diff -u "$$out" "$$tmp/$$out"; fi; \

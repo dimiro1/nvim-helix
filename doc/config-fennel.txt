@@ -458,9 +458,19 @@ match. Use :light or :dark for :background. The first eight :terminal
 entries supply normal ANSI colors and the next eight supply bright ones.
 The build checks both rows and generates colors/dusk.lua for Neovim.
 
-For Redshift and Modus, edit fnl/config/redshift_highlights.fnl or
-fnl/config/modus_highlights.fnl. Their variants share a highlight builder
-that accepts a palette. The same group syntax works inside deftheme. >fennel
+Modus and Standard share one declaration in fnl/config/themes/modus.fnl.
+Changing a group there affects all 14 variants. Try :colorscheme
+modus-operandi and :colorscheme standard-dark to check both backgrounds.
+Run make palettes only when refreshing colors from upstream.
+
+For a family, replace :palette with :palettes, a table keyed by colorscheme
+name. List those names in order in :variants, for example [:dawn :dusk].
+Set :background in each palette or once in deftheme for the whole family.
+Add only the family name to FENNEL_THEMES. Run make fennel to check every
+palette and generate colors/dawn.lua and colors/dusk.lua.
+
+Redshift uses a standalone builder in fnl/config/redshift_highlights.fnl.
+The same group syntax works inside deftheme. >fennel
     (import-macros {: defhighlights} :fnl.config.highlights)
 
     (defhighlights example

@@ -1,1 +1,2 @@
-require('config.modus').apply('standard-dark')
+-- Generated from fnl/config/themes/modus.fnl by make fennel. Edit the Fennel source.
+require('config.themes.modus').apply('standard-dark')

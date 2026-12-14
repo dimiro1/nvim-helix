@@ -1,0 +1,250 @@
+(comment "Port of Protesilaos Stavrou's Modus and Standard themes.
+Copyright (C) 2019-2026 Free Software Foundation, Inc. GPL-3.0-or-later.
+See docs/modus-LICENSE.")
+(import-macros {: deftheme} :fnl.config.highlights)
+
+(deftheme :modus
+  {:variants [:modus-operandi :modus-operandi-tinted
+              :modus-operandi-deuteranopia :modus-operandi-tritanopia
+              :modus-vivendi :modus-vivendi-tinted
+              :modus-vivendi-deuteranopia :modus-vivendi-tritanopia
+              :standard-light :standard-light-tinted :standard-dark
+              :standard-dark-tinted :standard-adwaita :standard-wombat]
+   :palettes (require :config.modus_palettes)
+   :terminal [:fg_term_black :fg_term_red :fg_term_green :fg_term_yellow
+              :fg_term_blue :fg_term_magenta :fg_term_cyan :fg_term_white
+              :fg_term_black_bright :fg_term_red_bright :fg_term_green_bright :fg_term_yellow_bright
+              :fg_term_blue_bright :fg_term_magenta_bright :fg_term_cyan_bright :fg_term_white_bright]}
+
+  ;; Editor surfaces
+  (Normal :fg :fg_main :bg :bg_main)
+  (NormalNC :link :Normal)
+  (NormalFloat :fg :fg_main :bg :bg_popup)
+  (FloatBorder :fg :border :bg :bg_popup)
+  (FloatTitle :fg :fg_prompt :bg :bg_popup :bold true)
+  (FloatFooter :fg :fg_dim :bg :bg_popup)
+  (WinSeparator :fg :border :bg :bg_main)
+  (EndOfBuffer :fg :bg_main)
+  (defsemantic :fg_dim NonText Conceal FoldColumn)
+  (Whitespace :fg :fg_space)
+  (SpecialKey :link :NonText)
+  (Cursor :fg :bg_main :bg :cursor)
+  ([lCursor CursorIM TermCursor] :link :Cursor)
+  (CursorLine :bg :bg_hl_line)
+  (CursorColumn :link :CursorLine)
+  (ColorColumn :bg :bg_dim)
+  (LineNr :fg :fg_line_number_inactive)
+  (CursorLineNr :fg :fg_line_number_active :bold true)
+  ;; Keep the gutter on the canvas so it blends into the buffer.
+  (SignColumn)
+  (CursorLineSign :link :SignColumn)
+  (Folded :fg :fg_dim :bg :bg_dim)
+
+  ;; Bars and selection
+  (StatusLine :fg :fg_mode_line_active :bg :bg_mode_line_active)
+  (StatusLineNC :fg :fg_mode_line_inactive :bg :bg_mode_line_inactive)
+  (TabLine :fg :fg_dim :bg :bg_tab_other)
+  (TabLineSel :fg :fg_main :bg :bg_tab_current :bold true)
+  (TabLineFill :bg :bg_tab_bar)
+  (WinBar :fg :fg_main :bg :bg_dim)
+  (WinBarNC :fg :fg_dim :bg :bg_dim)
+  (Visual :fg :fg_region :bg :bg_region)
+  (VisualNOS :bg :bg_hover_secondary)
+  (Search :fg :fg_search_lazy :bg :bg_search_lazy)
+  (IncSearch :fg :fg_search_current :bg :bg_search_current)
+  (CurSearch :link :IncSearch)
+  (Substitute :fg :fg_search_replace :bg :bg_search_replace)
+  (MatchParen :fg :fg_paren_match :bg :bg_paren_match
+              :sp :underline_paren_match :underline (present :underline_paren_match))
+  (QuickFixLine :bg :bg_completion)
+
+  ;; Completion
+  (Pmenu :link :NormalFloat)
+  (PmenuSel :fg :fg_main :bg :bg_completion)
+  ([PmenuKind PmenuExtra] :fg :docstring :bg :bg_popup)
+  ([PmenuKindSel PmenuExtraSel] :fg :docstring :bg :bg_completion)
+  (PmenuMatch :fg :fg_completion_match_0 :bg :bg_popup)
+  (PmenuMatchSel :fg :fg_completion_match_0 :bg :bg_completion)
+  (PmenuSbar :bg :bg_popup)
+  (PmenuThumb :bg :fg_dim)
+  (PmenuBorder :link :FloatBorder)
+  (WildMenu :link :PmenuSel)
+
+  ;; Messages and titles
+  (Directory :fg :accent_0)
+  (Title :fg :fg_heading_1 :bold true)
+  (Question :fg :fg_prompt)
+  (MoreMsg :fg :info)
+  (ModeMsg :fg :fg_main)
+  (ErrorMsg :fg :err)
+  (WarningMsg :fg :warning)
+
+  ;; Syntax and mode badge accents
+  (Comment :fg :comment)
+  (Constant :fg :constant)
+  (String :fg :string)
+  (Character :link :String)
+  (Number :fg :number)
+  (Boolean :link :Constant)
+  (Float :link :Number)
+  (Identifier :fg :variable)
+  (Function :fg :fnname)
+  (Statement :fg :keyword)
+  (Operator :fg :operator)
+  (Keyword :link :Statement)
+  (PreProc :fg :preprocessor)
+  (Type :fg :type)
+  (Special :fg :builtin)
+  (SpecialChar :fg :rx_backslash)
+  (Delimiter :fg :delimiter)
+  (Underlined :fg :fg_link :sp :underline_link :underline true)
+  (Ignore :fg :fg_dim)
+  (Error :fg :err)
+  (Todo :fg :prose_todo :bold true)
+
+  ;; Like Emacs, give variables and calls quieter colors than declarations.
+  ("@variable" :fg :fg_main)
+  (["@variable.builtin" "@function.builtin"] :link :Special)
+  ("@variable.parameter" :link "@variable")
+  ("@variable.member" :fg :property)
+  ("@property" :link "@variable.member")
+  (["@constant" "@constant.builtin" "@module" "@label"] :link :Constant)
+  (["@constant.macro" "@attribute" "@function.macro" "@keyword.directive"] :link :PreProc)
+  (["@string" "@string.regexp"] :link :String)
+  (defsemantic :docstring "@string.documentation" "@markup.quote")
+  ("@string.escape" :link :SpecialChar)
+  (["@string.special.url" "@markup.link" "@markup.link.url"] :link :Underlined)
+  ("@character" :link :Character)
+  ("@boolean" :link :Boolean)
+  ("@number" :link :Number)
+  (["@type" "@type.builtin" "@constructor" "@markup.math"] :link :Type)
+  (["@function" "@function.method" "@tag"] :link :Function)
+  ("@function.call" :fg :fnname_call)
+  ("@function.method.call" :link "@function.call")
+  ;; Lua captures table braces as constructors.
+  ("@constructor.lua" :link "@punctuation.bracket")
+  ("@operator" :link :Operator)
+  ("@keyword" :link :Keyword)
+  (["@punctuation" "@punctuation.delimiter" "@tag.delimiter"] :link :Delimiter)
+  ("@punctuation.bracket" :fg :bracket)
+  ("@punctuation.special" :fg :punctuation)
+  ("@comment" :link :Comment)
+  ("@comment.documentation" :link "@string.documentation")
+  ("@comment.error" :fg :err)
+  ("@comment.warning" :fg :warning)
+  ("@comment.todo" :link :Todo)
+  ("@comment.note" :fg :info)
+  ("@markup.strong" :bold true)
+  ("@markup.italic" :italic true)
+  ("@markup.strikethrough" :strikethrough true)
+  ("@markup.underline" :underline true)
+  ("@markup.heading" :link :Title)
+  ("@markup.link.label" :fg :fg_link)
+  ("@markup.raw" :fg :fg_prose_code :bg :bg_prose_code)
+  ("@markup.list" :fg :fg_dim)
+  ("@markup.list.checked" :fg :prose_done)
+  ("@markup.list.unchecked" :fg :prose_todo)
+  ("@tag.attribute" :link :Identifier)
+  ("@markup.heading.1" :fg :fg_heading_1 :bold true)
+  ("@markup.heading.2" :fg :fg_heading_2 :bold true)
+  ("@markup.heading.3" :fg :fg_heading_3 :bold true)
+  ("@markup.heading.4" :fg :fg_heading_4 :bold true)
+  ("@markup.heading.5" :fg :fg_heading_5 :bold true)
+  ("@markup.heading.6" :fg :fg_heading_6 :bold true)
+
+  ;; LSP tokens override Tree-sitter, so modifiers restore declaration colors.
+  ("@lsp.type.function" :link "@function.call")
+  ("@lsp.type.method" :link "@function.method.call")
+  ("@lsp.type.variable" :link "@variable")
+  ("@lsp.type.parameter" :link "@variable.parameter")
+  ("@lsp.type.property" :link "@property")
+  ("@lsp.type.enumMember" :link :Constant)
+  ("@lsp.type.namespace" :link "@module")
+  (["@lsp.type.decorator" "@lsp.type.macro"] :link :PreProc)
+  ("@lsp.type.modifier" :link :Keyword)
+  ("@lsp.type.regexp" :link "@string.regexp")
+  (["@lsp.typemod.variable.declaration"
+    "@lsp.typemod.variable.definition"
+    "@lsp.typemod.parameter.declaration"] :link :Identifier)
+  (["@lsp.typemod.function.declaration"
+    "@lsp.typemod.function.definition"
+    "@lsp.typemod.method.declaration"
+    "@lsp.typemod.method.definition"] :link :Function)
+  (["@lsp.typemod.function.defaultLibrary"
+    "@lsp.typemod.method.defaultLibrary"] :link "@function.builtin")
+
+  ;; Diff buffers color whole lines. Diff mode keeps the syntax foreground.
+  (DiffAdd :bg :bg_added)
+  (DiffChange :bg :bg_changed)
+  (DiffText :bg :bg_changed_refine)
+  (DiffTextAdd :bg :bg_added_refine)
+  ([DiffDelete diffRemoved] :fg :fg_removed :bg :bg_removed)
+  (Added :fg :fg_added)
+  (Changed :fg :fg_changed)
+  (Removed :fg :fg_removed)
+  (diffAdded :fg :fg_added :bg :bg_added)
+  (diffChanged :fg :fg_changed :bg :bg_changed)
+  ("@diff.plus" :link :diffAdded)
+  ("@diff.delta" :link :diffChanged)
+  ("@diff.minus" :link :diffRemoved)
+  (diffLine :bg :bg_inactive)
+  (diffSubname :link :diffLine)
+  (diffFile :bold true)
+  ([diffIndexLine diffNewFile diffOldFile] :link :diffFile)
+
+  ;; References, spelling and annotations
+  (LspReferenceText :sp :border :underline true)
+  ([LspReferenceRead LspReferenceWrite LspReferenceTarget] :link :LspReferenceText)
+  (LspSignatureActiveParameter :fg :fnname :bold true)
+  (LspInlayHint :fg :fg_dim)
+  (SnippetTabstop :fg :fg_main :bg :bg_hover)
+  (SpellBad :sp :underline_err :undercurl true)
+  (SpellCap :sp :underline_warning :undercurl true)
+  ([SpellLocal SpellRare DiagnosticUnnecessary] :sp :underline_note :undercurl true)
+  (DiagnosticDeprecated :sp :fg_dim :strikethrough true)
+
+  ;; Pickers
+  (FzfLuaNormal :link :NormalFloat)
+  (FzfLuaBorder :link :FloatBorder)
+  (FzfLuaTitle :link :FloatTitle)
+  (FzfLuaCursorLine :link :PmenuSel)
+  (FzfLuaPreviewCursorLine :link :CursorLine)
+  (defsemantic :fg_dim FzfLuaDirPart FzfLuaHeaderText FzfLuaPathColNr FzfLuaPathLineNr FzfLuaBufNr)
+  (FzfLuaHeaderBind :fg :keybind)
+  (defsemantic :fg_prompt FzfLuaLivePrompt FzfLuaFzfPrompt FzfLuaFzfPointer)
+  (defsemantic :fg_completion_match_0 FzfLuaLiveSym FzfLuaFzfMatch)
+  (FzfLuaBufFlagCur :fg :accent_0)
+  (FzfLuaBufFlagAlt :fg :accent_1)
+  (FzfLuaTabTitle :fg :accent_0 :bold true)
+  (FzfLuaTabMarker :fg :accent_1 :bold true)
+
+  ;; Infobox and editing plugins
+  (WhichKeyGroup :fg :type)
+  (WhichKey :fg :keybind :bold true)
+  (WhichKeySeparator :fg :fg_dim)
+  (MiniIndentscopeSymbol :fg :border)
+  ;; The sign glyph takes the color of the diff-hl fringe bar.
+  (MiniDiffSignAdd :fg :bg_added_fringe)
+  (MiniDiffSignChange :fg :bg_changed_fringe)
+  (MiniDiffSignDelete :fg :bg_removed_fringe)
+  ([MiniDiffOverAdd MiniDiffOverContextBuf] :bg :bg_added)
+  (MiniDiffOverChange :bg :bg_removed_refine)
+  (MiniDiffOverChangeBuf :bg :bg_added_refine)
+  (MiniDiffOverContext :bg :bg_removed)
+  (MiniDiffOverDelete :fg :fg_removed :bg :bg_removed)
+  (TreesitterContext :bg :bg_dim)
+  (TreesitterContextLineNumber :fg :fg_dim :bg :bg_dim)
+  (TreesitterContextBottom :sp :border :underline true)
+  (FlashBackdrop :fg :fg_dim)
+  (FlashMatch :link :Search)
+  (FlashCurrent :link :IncSearch)
+  (FlashLabel :fg :fg_search_replace :bg :bg_search_replace :bold true)
+
+  ;; Hints and successes use the note color.
+  (DiagnosticError :fg :err)
+  (DiagnosticWarn :fg :warning)
+  (defsemantic :info DiagnosticInfo DiagnosticHint DiagnosticOk)
+  (DiagnosticUnderlineError :sp :underline_err :undercurl true)
+  (DiagnosticUnderlineWarn :sp :underline_warning :undercurl true)
+  ([DiagnosticUnderlineInfo DiagnosticUnderlineHint DiagnosticUnderlineOk]
+   :sp :underline_note :undercurl true))

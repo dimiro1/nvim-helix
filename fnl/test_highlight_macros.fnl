@@ -42,6 +42,12 @@
 (reject-source "(deftheme :demo {:backgrond :dark})" "Unknown theme option")
 (reject-source "(deftheme :demo {:background :dim})" "Expected :dark or :light")
 (reject-source "(deftheme :demo {:background :dark})" "Missing theme palette")
+(reject-source "(deftheme :demo {:palettes {}})" "Expected a nonempty :variants vector")
+(reject-source "(deftheme :demo {:variants [] :palettes {}})" "Expected a nonempty :variants vector")
+(reject-source "(deftheme :demo {:variants [:dusk]})" "Missing :palettes")
+(reject-source "(deftheme :demo {:variants [:dusk] :palette {} :palettes {}})" "Use :palettes alone")
+(reject-source "(deftheme :demo {:variants [:dusk :dusk] :palettes {}})" "Duplicate variant")
+(reject-source "(deftheme :demo {:variants [\"../bad\"] :palettes {}})" "Invalid colorscheme name")
 (reject-source "(deftheme :demo {:background :light :palette {} :terminal [:fg]})"
                "Expected 16 terminal colors")
 (local header (.. "(deftheme :demo {:background :light :palette {} :terminal ["

@@ -14,8 +14,15 @@ local function apply(name, background, groups, terminal)
   return nil
 end
 local function define(theme)
-  local function activate()
-    return apply(theme.name, theme.background, theme.highlights(theme.palette), theme.terminal(theme.palette))
+  local function activate(variant)
+    local name = ((theme.palettes and variant) or theme.name)
+    local palette
+    if theme.palettes then
+      palette = assert(theme.palettes[name], ("unknown theme " .. name))
+    else
+      palette = theme.palette
+    end
+    return apply(name, (theme.background or palette.background), theme.highlights(palette), theme.terminal(palette))
   end
   theme["apply"] = activate
   return theme

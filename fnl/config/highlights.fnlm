@@ -82,24 +82,43 @@
   (table.insert build groups)
   build)
 
+(fn check-name [name]
+  "Allow only colorscheme names that can safely become file names."
+  (assert (and (= :string (type name)) (name:match "^[%w][%w_-]*$")) "Invalid colorscheme name"))
+
+(fn check-variants [variants]
+  "Require a nonempty ordered list with one entry per colorscheme."
+  (assert (and (sequence? variants) (> (length variants) 0)) "Expected a nonempty :variants vector")
+  (local seen {})
+  (each [_ name (ipairs variants)]
+    (check-name name)
+    (assert (not (. seen name)) (.. "Duplicate variant " name))
+    (tset seen name true)))
+
 (fn deftheme [name options ...]
-  "Compile a named colorscheme with a palette, 16 ANSI slots and checked highlight declarations."
-  (assert (and (= :string (type name)) (name:match "^[%w][%w_-]*$")) "Invalid colorscheme name")
+  "Compile one highlight and ANSI mapping for a single palette or a family of variants."
+  (check-name name)
   (assert (and (table? options) (not (sequence? options))) "Expected theme options in {}")
+  (local allowed {:background true :palette true :palettes true :variants true :terminal true})
   (each [key _ (pairs options)]
-    (assert (or (= key :background) (= key :palette) (= key :terminal))
-            (.. "Unknown theme option " (tostring key))))
-  (local {: background : palette : terminal} options)
-  (assert (or (= background :dark) (= background :light)) "Expected :dark or :light background")
-  (assert palette "Missing theme palette")
+    (assert (. allowed key) (.. "Unknown theme option " (tostring key))))
+  (local {: background : palette : palettes : variants : terminal} options)
+  (when (or background (not (or variants palettes)))
+    (assert (or (= background :dark) (= background :light)) "Expected :dark or :light background"))
+  (if (or variants palettes)
+      (do
+        (assert (not palette) "Use :palettes alone with :variants")
+        (check-variants variants)
+        (assert palettes "Missing :palettes for variants"))
+      (assert palette "Missing theme palette"))
   (assert (and (sequence? terminal) (= 16 (length terminal))) "Expected 16 terminal colors")
   (local slots (sequence))
   (each [_ role (ipairs terminal)] (table.insert slots (color role)))
   (local highlights (gensym :highlights))
+  (local theme {:name name :background background :palette palette :palettes palettes
+                :themes variants :highlights highlights :terminal `(fn [,(sym :p)] ,slots)})
   `(do
      ,(defhighlights highlights ...)
-     ((. (require :config.themes.core) :define)
-       {:name ,name :background ,background :palette ,palette :highlights ,highlights
-        :terminal (fn [,(sym :p)] ,slots)})))
+     ((. (require :config.themes.core) :define) ,theme)))
 
 {: defhighlights : deftheme}

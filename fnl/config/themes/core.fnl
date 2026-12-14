@@ -13,9 +13,14 @@
 
 (fn define [theme]
   "Keep palette inspection side-effect free until the colorscheme calls apply."
-  (fn activate []
-    "Build fresh groups and terminal colors from this theme's palette."
-    (apply theme.name theme.background (theme.highlights theme.palette) (theme.terminal theme.palette)))
+  (fn activate [variant]
+    "Resolve the requested palette before changing any editor state."
+    (local name (or (and theme.palettes variant) theme.name))
+    (local palette (if theme.palettes
+                       (assert (. theme.palettes name) (.. "unknown theme " name))
+                       theme.palette))
+    (apply name (or theme.background palette.background)
+           (theme.highlights palette) (theme.terminal palette)))
   (doto theme (tset :apply activate)))
 
 {: apply : define}
