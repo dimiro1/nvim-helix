@@ -34,11 +34,13 @@ local function _4_()
     end
     return nil
   end
-  return child.lua_func(_5_)
+  child.lua_func(_5_)
+  return nil
 end
 T["zoxide is wired"] = _4_
 local function _6_()
-  return eq(#child.api.nvim_get_autocmds({group = "config.zoxide", event = "VimEnter"}), 1)
+  eq(#child.api.nvim_get_autocmds({group = "config.zoxide", event = "VimEnter"}), 1)
+  return nil
 end
 T["a VimEnter hook in the config.zoxide group lands the start directory"] = _6_
 local function _7_()
@@ -73,7 +75,8 @@ local function _7_()
     return require("config.pickers").PROMPTS.zoxide
   end
   eq(seen.prompt, child.lua_func(_9_))
-  return eq(child.fn.getcwd(), second)
+  eq(child.fn.getcwd(), second)
+  return nil
 end
 T[":Z offers directories in zoxide order and changes to the chosen path"] = _7_
 local function _10_()
@@ -91,7 +94,8 @@ local function _10_()
     return child.lua_func(visible_3f)
   end
   eventually(_11_, true)
-  return child.type_keys("<C-c>")
+  child.type_keys("<C-c>")
+  return nil
 end
 T["the fuzzy menu shows distinct directory names under a long common parent"] = _10_
 local function _12_()
@@ -112,7 +116,8 @@ local function _12_()
   child.type_keys("<Space>z")
   eq(child.g.opened, 1)
   eq(child.fn.getcwd(), cwd)
-  return eq(child.g.closed, true)
+  eq(child.g.closed, true)
+  return nil
 end
 T["Space z launches the picker and cancelling leaves the directory alone"] = _12_
 local function _15_()
@@ -133,7 +138,8 @@ local function _15_()
     return message
   end
   notice = child.lua_func(_16_)
-  return eq(notice, {"zoxide: no recent directories", vim.log.levels.WARN})
+  eq(notice, {"zoxide: no recent directories", vim.log.levels.WARN})
+  return nil
 end
 T["pick reports an empty zoxide database without opening a menu"] = _15_
 local function _19_()
@@ -143,7 +149,8 @@ local function _19_()
     return {cmd.nargs, cmd.desc}
   end
   fields = child.lua_func(_20_)
-  return eq(fields, {"*", "Jump to a recent directory (zoxide)"})
+  eq(fields, {"*", "Jump to a recent directory (zoxide)"})
+  return nil
 end
 T[":Z command is registered"] = _19_
 local function _21_()
@@ -171,7 +178,8 @@ local function _21_()
   seen = child.lua_func(_22_)
   eq(seen.args, {"zoxide", "query", "parent", "path with spaces"})
   eq(seen.notice, {"zoxide: no match for parent path with spaces", vim.log.levels.WARN})
-  return eq(child.fn.getcwd(), cwd)
+  eq(child.fn.getcwd(), cwd)
+  return nil
 end
 T[":Z passes each search term to zoxide and preserves escaped spaces"] = _21_
 local function _26_()
@@ -197,13 +205,15 @@ local function _26_()
   end
   notices = child.lua_func(_27_)
   local missing = {"zoxide not found on PATH", vim.log.levels.ERROR}
-  return eq(notices, {missing, missing})
+  eq(notices, {missing, missing})
+  return nil
 end
 T["without zoxide both invocation forms report the missing tool and skip lookup"] = _26_
 local function _31_()
   local target = add((database() .. "/project"))
   child.cmd("Z project")
-  return eq(vim.uv.fs_realpath(child.fn.getcwd()), target)
+  eq(vim.uv.fs_realpath(child.fn.getcwd()), target)
+  return nil
 end
 T[":Z jumps to the best frecent match"] = _31_
 local function _32_()
@@ -214,7 +224,8 @@ local function _32_()
   local function _33_(_241)
     return (vim.uv.fs_realpath(_241) == target)
   end
-  return eq(vim.iter(dirs):any(_33_), true)
+  eq(vim.iter(dirs):any(_33_), true)
+  return nil
 end
 T["every :cd feeds the zoxide db (shell-hook parity)"] = _32_
 local function _34_()
@@ -225,7 +236,8 @@ local function _34_()
     return require("config.zoxide").top()
   end
   top = child.lua_func(_35_)
-  return eq(vim.uv.fs_realpath(top), target)
+  eq(vim.uv.fs_realpath(top), target)
+  return nil
 end
 T["top returns the highest-scored directory"] = _34_
 local function _36_()
@@ -233,7 +245,8 @@ local function _36_()
   local function _37_()
     return (nil == require("config.zoxide").top())
   end
-  return eq(child.lua_func(_37_), true)
+  eq(child.lua_func(_37_), true)
+  return nil
 end
 T["top is nil on an empty database"] = _36_
 local function _38_()
@@ -241,7 +254,8 @@ local function _38_()
   child.g.neovide = true
   eq(child.fn.argc(), 0)
   eq(start(), true)
-  return eq(vim.uv.fs_realpath(child.fn.getcwd()), target)
+  eq(vim.uv.fs_realpath(child.fn.getcwd()), target)
+  return nil
 end
 T["start_in_top lands in the top directory under Neovide with no args"] = _38_
 local function _39_()
@@ -253,7 +267,8 @@ local function _39_()
   end
   child.lua_func(_40_)
   eq(start(), false)
-  return eq(child.fn.getcwd(), cwd)
+  eq(child.fn.getcwd(), cwd)
+  return nil
 end
 T["start_in_top leaves the cwd alone outside Neovide"] = _39_
 local function _41_()
@@ -262,7 +277,8 @@ local function _41_()
   local cwd = child.fn.getcwd()
   eq(child.fn.argc(), 1)
   eq(start(), false)
-  return eq(child.fn.getcwd(), cwd)
+  eq(child.fn.getcwd(), cwd)
+  return nil
 end
 T["start_in_top leaves the cwd alone when a file argument was given"] = _41_
 return T

@@ -16,7 +16,8 @@ local function _2_()
   child.type_keys("gS")
   eq(lines(), {"call(", "\talpha,", "\tnested(beta, gamma),", "\t\"a,b\"", ")"})
   child.type_keys("gS")
-  return eq(lines(), {original})
+  eq(lines(), {original})
+  return nil
 end
 T["gS splits and rejoins arguments while respecting nested commas"] = _2_
 local function _3_()
@@ -26,20 +27,23 @@ local function _3_()
   child.type_keys("<Space>q")
   eq(child.api.nvim_list_wins(), windows)
   eq(child.fn.buflisted(removed), 0)
-  return eq((child.api.nvim_get_current_buf() ~= removed), true)
+  eq((child.api.nvim_get_current_buf() ~= removed), true)
+  return nil
 end
 T["Space q removes a buffer and keeps its windows"] = _3_
 local function _4_()
   set_lines({"a = 1", "long_name = 2"})
   child.type_keys("Vj<Space>oa=<CR>")
-  return eq(lines(), {"a         = 1", "long_name = 2"})
+  eq(lines(), {"a         = 1", "long_name = 2"})
+  return nil
 end
 T["alignment previews assignments on a visual selection"] = _4_
 local function _5_()
   local original = {"a = 1", "long_name = 2"}
   set_lines(original)
   child.type_keys("Vj<Space>oa=<Esc>")
-  return eq(lines(), original)
+  eq(lines(), original)
+  return nil
 end
 T["alignment can be canceled without changing the selection text"] = _5_
 local function move_and_undo(keys)
@@ -52,7 +56,8 @@ local function move_and_undo(keys)
   return eq(lines(), original)
 end
 local function _6_()
-  return move_and_undo("V<M-j><M-j>")
+  move_and_undo("V<M-j><M-j>")
+  return nil
 end
 T["Alt movement preserves the selection and groups moves for undo"] = _6_
 local function _7_()
@@ -60,7 +65,8 @@ local function _7_()
   child.type_keys("<Space>omj")
   eq(lines(), {"beta", "alpha", "gamma"})
   child.type_keys("<Space>omk")
-  return eq(lines(), {"alpha", "beta", "gamma"})
+  eq(lines(), {"alpha", "beta", "gamma"})
+  return nil
 end
 T["Space o m moves lines without Alt keys"] = _7_
 local function _8_()
@@ -69,17 +75,20 @@ local function _8_()
   eq(lines(), {"adbce"})
   eq(child.fn.mode(), "v")
   child.type_keys("<Space>omh")
-  return eq(lines(), {"abcde"})
+  eq(lines(), {"abcde"})
+  return nil
 end
 T["Space o m moves a selection horizontally and keeps it selected"] = _8_
 local function _9_()
-  return move_and_undo("V<Space>omj<Space>omj")
+  move_and_undo("V<Space>omj<Space>omj")
+  return nil
 end
 T["Space o m groups consecutive selection moves into one undo step"] = _9_
 local function _10_()
   set_lines({"one two"})
   child.type_keys("<Space>oxiw", "w", "<Space>oxiw")
-  return eq(lines(), {"two one"})
+  eq(lines(), {"two one"})
+  return nil
 end
 T["exchange swaps two text objects"] = _10_
 local function _11_()
@@ -87,32 +96,37 @@ local function _11_()
   child.type_keys("<Space>odiw")
   eq(lines(), {"oneone two"})
   child.type_keys(".")
-  return eq(lines(), {"oneoneoneone two"})
+  eq(lines(), {"oneoneoneone two"})
+  return nil
 end
 T["duplication composes with text objects and dot-repeat"] = _11_
 local function _12_()
   set_lines({"one", "two"})
   child.type_keys("<Space>odd")
-  return eq(lines(), {"one", "one", "two"})
+  eq(lines(), {"one", "one", "two"})
+  return nil
 end
 T["the doubled duplicate operator acts on a line"] = _12_
 local function _13_()
   set_lines({"old name"})
   child.fn.setreg("a", "new")
   child.type_keys("\"a<Space>oriw")
-  return eq(lines(), {"new name"})
+  eq(lines(), {"new name"})
+  return nil
 end
 T["replace uses the selected register"] = _13_
 local function _14_()
   set_lines({"(charlie, alpha, bravo)"}, 3)
   child.type_keys("<Space>osi(")
-  return eq(lines(), {"(alpha, bravo, charlie)"})
+  eq(lines(), {"(alpha, bravo, charlie)"})
+  return nil
 end
 T["sort handles comma-separated items inside a text object"] = _14_
 local function _15_()
   set_lines({"6 * 7"})
   child.type_keys("v$<Space>o=")
-  return eq(lines(), {"42"})
+  eq(lines(), {"42"})
+  return nil
 end
 T["evaluate replaces a selected Lua expression with its result"] = _15_
 local function _16_()
@@ -124,7 +138,8 @@ local function _16_()
     return vim.fn.maparg("gx", "n", false, true).desc
   end
   desc = child.lua_func(_17_)
-  return eq((nil ~= desc:find("Opens filepath or URI", 1, true)), true)
+  eq((nil ~= desc:find("Opens filepath or URI", 1, true)), true)
+  return nil
 end
 T["new text operations preserve native ga, gm, gs and gx"] = _16_
 local function _18_()
@@ -155,7 +170,8 @@ local function _18_()
   local function _21_()
     return child.lua_func(highlighters)
   end
-  return eventually(_21_, {"fixme", "hack", "hex_color", "note", "todo"}, 1000)
+  eventually(_21_, {"fixme", "hack", "hex_color", "note", "todo"}, 1000)
+  return nil
 end
 T["pattern highlighting matches whole markers and previews hex colors"] = _18_
 return T

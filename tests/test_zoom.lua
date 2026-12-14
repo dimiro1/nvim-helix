@@ -46,13 +46,15 @@ local function _2_()
   eq(tabs(), 2)
   eq(#api.nvim_tabpage_list_wins(0), 1)
   eq(file(0), "init.lua")
-  return eq(zoomed_3f(), true)
+  eq(zoomed_3f(), true)
+  return nil
 end
 T["Ctrl-w m zooms the current window to the only one on screen"] = _2_
 local function _3_()
   splits()
   toggle()
-  return eq(child.o.showtabline, 0)
+  eq(child.o.showtabline, 0)
+  return nil
 end
 T["the zoom tab stays hidden"] = _3_
 local function _4_()
@@ -62,7 +64,8 @@ local function _4_()
   toggle()
   eq(tabs(), 1)
   eq(layout(), before)
-  return eq(api.nvim_get_current_win(), origin)
+  eq(api.nvim_get_current_win(), origin)
+  return nil
 end
 T["Ctrl-w m again restores the exact layout and focus"] = _4_
 local function _5_()
@@ -70,7 +73,8 @@ local function _5_()
   child.type_keys("<Space>", "w", "m")
   eq(tabs(), 2)
   child.type_keys("<Space>", "w", "m")
-  return eq(tabs(), 1)
+  eq(tabs(), 1)
+  return nil
 end
 T["Space w m toggles zoom through the window menu"] = _5_
 local function _6_()
@@ -81,7 +85,8 @@ local function _6_()
   toggle()
   api.nvim_win_set_cursor(0, {20, 4})
   toggle()
-  return eq(api.nvim_win_get_cursor(origin), {20, 4})
+  eq(api.nvim_win_get_cursor(origin), {20, 4})
+  return nil
 end
 T["unzoom carries the cursor back to the original window"] = _6_
 local function _7_()
@@ -89,7 +94,8 @@ local function _7_()
   toggle()
   child.cmd("edit Makefile")
   toggle()
-  return eq(file(origin), "Makefile")
+  eq(file(origin), "Makefile")
+  return nil
 end
 T["unzoom carries a buffer switched to while zoomed"] = _7_
 local function _8_()
@@ -116,7 +122,8 @@ local function _8_()
   toggle()
   child.cmd("edit Makefile")
   toggle()
-  return eq(others(), before)
+  eq(others(), before)
+  return nil
 end
 T["unzoom leaves the other windows on their buffers"] = _8_
 local function _11_()
@@ -125,7 +132,8 @@ local function _11_()
   child.cmd("split | edit Makefile")
   toggle()
   eq(tabs(), 1)
-  return eq(file(origin), "Makefile")
+  eq(file(origin), "Makefile")
+  return nil
 end
 T["unzoom carries the focused window when the zoom was split"] = _11_
 local function _12_()
@@ -136,7 +144,8 @@ local function _12_()
   eq(zoomed_3f(), true)
   child.cmd("Zoom")
   eq(tabs(), 1)
-  return eq(layout(), before)
+  eq(layout(), before)
+  return nil
 end
 T[":Zoom toggles zoom like Ctrl-w m"] = _12_
 local function _13_()
@@ -150,21 +159,24 @@ local function _13_()
     end
     return pcall(_16_)
   end
-  return eq(child.lua_func(_15_), false)
+  eq(child.lua_func(_15_), false)
+  return nil
 end
 T[":Zoom takes no arguments"] = _13_
 local function _17_()
   child.cmd("edit init.lua")
   toggle()
   eq(tabs(), 1)
-  return eq(zoomed_3f(), false)
+  eq(zoomed_3f(), false)
+  return nil
 end
 T["a lone window does not zoom"] = _17_
 local function _18_()
   child.cmd("edit init.lua")
   float(false)
   toggle()
-  return eq(tabs(), 1)
+  eq(tabs(), 1)
+  return nil
 end
 T["a lone window beside a float does not zoom"] = _18_
 local function _19_()
@@ -174,7 +186,8 @@ local function _19_()
     return require("config.zoom").toggle()
   end
   child.lua_func(_20_)
-  return eq(tabs(), 1)
+  eq(tabs(), 1)
+  return nil
 end
 T["a floating window does not zoom"] = _19_
 local function _21_()
@@ -186,7 +199,8 @@ local function _21_()
   end
   child.lua_func(_22_)
   eq(tabs(), 1)
-  return eq(file(origin), "init.lua")
+  eq(file(origin), "init.lua")
+  return nil
 end
 T["unzoom from a float inside the zoom closes it without carrying the float"] = _21_
 local function _23_()
@@ -195,7 +209,8 @@ local function _23_()
   api.nvim_win_close(origin, true)
   toggle()
   eq(tabs(), 1)
-  return eq(#api.nvim_tabpage_list_wins(0), 2)
+  eq(#api.nvim_tabpage_list_wins(0), 2)
+  return nil
 end
 T["unzoom survives the original window closing while zoomed"] = _23_
 local function _24_()
@@ -204,7 +219,8 @@ local function _24_()
   child.cmd("tabonly")
   toggle()
   eq(tabs(), 1)
-  return eq(zoomed_3f(), false)
+  eq(zoomed_3f(), false)
+  return nil
 end
 T["unzoom keeps the zoom as a plain tab once its layout tab is gone"] = _24_
 local function _25_()
@@ -214,7 +230,8 @@ local function _25_()
   save()
   eq(tabs(), 1)
   eq(layout(), before)
-  return eq(api.nvim_get_current_win(), origin)
+  eq(api.nvim_get_current_win(), origin)
+  return nil
 end
 T["a workspace save ends every zoom before the session is written"] = _25_
 local function _26_()
@@ -232,7 +249,8 @@ local function _26_()
   session = child.lua_func(_27_)
   eq(tabs(), 1)
   eq(layout(), before)
-  return eq(session:find("tabnew", 1, true), nil)
+  eq(session:find("tabnew", 1, true), nil)
+  return nil
 end
 T["saving a real workspace session stores the layout, not the zoom"] = _26_
 local function _28_()
@@ -243,7 +261,8 @@ local function _28_()
   save()
   eq(tabs(), 2)
   eq(zoomed_3f(), false)
-  return eq(#api.nvim_tabpage_list_wins(0), 1)
+  eq(#api.nvim_tabpage_list_wins(0), 1)
+  return nil
 end
 T["a workspace save also ends a zoom on a tab not in view"] = _28_
 local function _29_()
@@ -260,7 +279,8 @@ local function _29_()
   eq(#api.nvim_get_autocmds({group = "config.zoom", event = "User", pattern = "WorkspaceSave"}), 1)
   api.nvim_exec_autocmds("User", {pattern = "WorkspaceSave"})
   eq(tabs(), 1)
-  return eq(layout(), before)
+  eq(layout(), before)
+  return nil
 end
 T["repeating setup while zoomed preserves the view and one save hook"] = _29_
 local function _31_()
@@ -294,7 +314,8 @@ local function _31_()
   eq(vim.tbl_map(file, api.nvim_tabpage_list_wins(0)), {"left.txt", "latest.txt"})
   eq(child.fn.expand("%:t"), "latest.txt")
   eq(child.fn.line("."), 2)
-  return eq(zoomed_3f(), false)
+  eq(zoomed_3f(), false)
+  return nil
 end
 T["switching away while zoomed restores the split and latest file on return"] = _31_
 local function record_events()
@@ -314,7 +335,8 @@ local function _35_()
   splits()
   record_events()
   toggle()
-  return eq(child.g.zoom_events, {{zoomed = true, tab = api.nvim_get_current_tabpage()}})
+  eq(child.g.zoom_events, {{zoomed = true, tab = api.nvim_get_current_tabpage()}})
+  return nil
 end
 T["zooming announces the zoom tab"] = _35_
 local function _36_()
@@ -324,7 +346,8 @@ local function _36_()
   local tab = api.nvim_get_current_tabpage()
   toggle()
   eq(child.g.zoom_events, {{zoomed = true, tab = tab}, {tab = tab, zoomed = false}})
-  return eq(api.nvim_tabpage_is_valid(tab), false)
+  eq(api.nvim_tabpage_is_valid(tab), false)
+  return nil
 end
 T["unzooming announces the end of the zoom tab"] = _36_
 local function _37_()
@@ -333,7 +356,8 @@ local function _37_()
   toggle()
   child.cmd("tabonly")
   toggle()
-  return eq(child.g.zoom_events[2], {tab = api.nvim_get_current_tabpage(), zoomed = false})
+  eq(child.g.zoom_events[2], {tab = api.nvim_get_current_tabpage(), zoomed = false})
+  return nil
 end
 T["a zoom kept as a plain tab is announced as ended"] = _37_
 local function _38_()
@@ -343,27 +367,31 @@ local function _38_()
   child.cmd("tabnew")
   record_events()
   save()
-  return eq(child.g.zoom_events, {{tab = tab, zoomed = false}})
+  eq(child.g.zoom_events, {{tab = tab, zoomed = false}})
+  return nil
 end
 T["a workspace save announces each zoom it ends"] = _38_
 local function _39_()
   child.cmd("edit init.lua")
   record_events()
   toggle()
-  return eq(#child.g.zoom_events, 0)
+  eq(#child.g.zoom_events, 0)
+  return nil
 end
 T["a refused zoom announces nothing"] = _39_
 local function _40_()
   local function _41_()
     return vim.fn.maparg("<C-w>m", "n", false, true).desc
   end
-  return eq(child.lua_func(_41_), "Zoom window (toggle)")
+  eq(child.lua_func(_41_), "Zoom window (toggle)")
+  return nil
 end
 T["Ctrl-w m is mapped with a description for the window infobox"] = _40_
 local function _42_()
   local tags = child.fn.getcompletion("CTRL-W_", "help")
   eq(vim.tbl_contains(tags, "CTRL-W_o"), true)
-  return eq(vim.tbl_contains(tags, "CTRL-W_m"), false)
+  eq(vim.tbl_contains(tags, "CTRL-W_m"), false)
+  return nil
 end
 T["Ctrl-w m shadows no native window command"] = _42_
 return T

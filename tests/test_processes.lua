@@ -6,21 +6,25 @@ local processes = require("config.processes")
 local parse = test.new_set()
 T.parse_pids = parse
 local function _1_()
-  return eq(processes.parse_pids({"123", "", "  456 ", "lsof: warning", "78a"}), {123, 456})
+  eq(processes.parse_pids({"123", "", "  456 ", "lsof: warning", "78a"}), {123, 456})
+  return nil
 end
 parse["reads pids, skipping blanks and noise"] = _1_
 local function _2_()
-  return eq(processes.parse_pids({"321", "321", "99"}), {321, 99})
+  eq(processes.parse_pids({"321", "321", "99"}), {321, 99})
+  return nil
 end
 parse["dedups a process listening on several sockets"] = _2_
 local function _3_()
-  return eq(processes.parse_pids({}), {})
+  eq(processes.parse_pids({}), {})
+  return nil
 end
 parse["handles empty input"] = _3_
 local labels = test.new_set()
 T.format = labels
 local function _4_()
-  return eq(processes.format({pid = 4242, name = "node"}), "node (PID 4242)")
+  eq(processes.format({pid = 4242, name = "node"}), "node (PID 4242)")
+  return nil
 end
 labels["labels a process by name and pid"] = _4_
 local live, child = dofile("tests/helpers/editor.lua")
@@ -94,7 +98,8 @@ local function _10_()
     return {nargs = cmd.nargs, desc = cmd.desc}
   end
   command = child.lua_func(_11_)
-  return eq(command, {nargs = "?", desc = "Kill the process listening on a TCP port"})
+  eq(command, {nargs = "?", desc = "Kill the process listening on a TCP port"})
+  return nil
 end
 live[":KillPort command is registered"] = _10_
 local function _12_()
@@ -137,7 +142,8 @@ local function _12_()
     return {ports, notices}
   end
   result = child.lua_func(_13_)
-  return eq(result, {{1, 65535, 1234}, {"invalid port: 65536", "invalid port: -1", "invalid port: bad"}})
+  eq(result, {{1, 65535, 1234}, {"invalid port: 65536", "invalid port: -1", "invalid port: bad"}})
+  return nil
 end
 live["typed, prompted and Lua arguments share validation"] = _12_
 local function _18_()
@@ -163,7 +169,8 @@ local function _18_()
   local label = string.format("nvim (PID %d)", result.proc.pid)
   eq(result.confirmed, {{("Kill " .. label .. "?"), "&Yes\n&No", 2}})
   eq(result.gone, true)
-  return eq(result.notices, {string.format("killed %s on port %d", label, result.port)})
+  eq(result.notices, {string.format("killed %s on port %d", label, result.port)})
+  return nil
 end
 live["kills the listener after confirmation"] = _18_
 local function _21_()
@@ -182,7 +189,8 @@ local function _21_()
     return {listening = (#listeners() == 1), running = (vim.fn.jobwait({job}, 0)[1] == -1), count = #notices}
   end
   result = with_listener(_22_)
-  return eq(result, {listening = true, running = true, count = 0})
+  eq(result, {listening = true, running = true, count = 0})
+  return nil
 end
 live["declining the confirmation leaves it running"] = _21_
 local function _24_()
@@ -219,7 +227,8 @@ local function _24_()
   eq(result.offered, {string.format("first (PID %d)", result.pid), string.format("second (PID %d)", result.pid)})
   eq(result.prompt, string.format("port %d> ", result.port))
   eq(result.gone, true)
-  return eq(result.notices, {string.format("killed second (PID %d) on port %d", result.pid, result.port)})
+  eq(result.notices, {string.format("killed second (PID %d) on port %d", result.pid, result.port)})
+  return nil
 end
 live["several listeners go through vim.ui.select"] = _24_
 local function record_notices()
@@ -240,7 +249,8 @@ local function _31_()
     return _G.notices
   end
   notices = child.lua_func(_32_, port)
-  return eq(notices, {{msg = string.format("no process listening on port %d", port), level = vim.log.levels.WARN}})
+  eq(notices, {{msg = string.format("no process listening on port %d", port), level = vim.log.levels.WARN}})
+  return nil
 end
 live["reports when nothing listens on the port"] = _31_
 local function _33_()
@@ -268,7 +278,8 @@ local function _33_()
     end
     return tbl_26_
   end
-  return eq(notices, _35_())
+  eq(notices, _35_())
+  return nil
 end
 live["rejects invalid ports"] = _33_
 local function _37_()
@@ -302,7 +313,8 @@ local function _37_()
   result = child.lua_func(_38_, port)
   local expected = string.format("no process listening on port %d", port)
   eq(result.notices, {expected, expected})
-  return eq(result.prompt, "Kill port: ")
+  eq(result.prompt, "Kill port: ")
+  return nil
 end
 live[":KillPort takes the port as argument or prompts"] = _37_
 return T

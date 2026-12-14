@@ -3,33 +3,39 @@ local termbg = require("config.termbg")
 local T, child = dofile("tests/helpers/editor.lua")
 local eq = require("mini.test").expect.equality
 local function _1_()
-  return eq(termbg.osc_set(2696482), "\27]11;#292522\27\\")
+  eq(termbg.osc_set(2696482), "\27]11;#292522\27\\")
+  return nil
 end
 T["osc_set renders an OSC 11 set-background sequence"] = _1_
 local function _2_()
-  return eq(termbg.osc_set(1), "\27]11;#000001\27\\")
+  eq(termbg.osc_set(1), "\27]11;#000001\27\\")
+  return nil
 end
 T["osc_set zero-pads to six hex digits"] = _2_
 local function _3_()
-  return eq(termbg.osc_set(nil), nil)
+  eq(termbg.osc_set(nil), nil)
+  return nil
 end
 T["osc_set is nil without a color"] = _3_
 local function _4_()
-  return eq(termbg.osc_reset, "\27]111\27\\")
+  eq(termbg.osc_reset, "\27]111\27\\")
+  return nil
 end
 T["osc_reset is OSC 111"] = _4_
 local function _5_()
   local function _6_()
     return (require("config.termbg").background() ~= nil)
   end
-  return eq(child.lua_func(_6_), true)
+  eq(child.lua_func(_6_), true)
+  return nil
 end
 T["the active colorscheme defines a background to report"] = _5_
 local function _7_()
   local function _8_()
     return require("config.termbg").background()
   end
-  return eq(child.lua_func(_8_), child.api.nvim_get_hl(0, {name = "Normal", link = false}).bg)
+  eq(child.lua_func(_8_), child.api.nvim_get_hl(0, {name = "Normal", link = false}).bg)
+  return nil
 end
 T["background reads Normal guibg"] = _7_
 local function _9_()
@@ -45,7 +51,8 @@ local function _9_()
     end
     events = tbl_21_
   end
-  return eq(events, {UIEnter = true, ColorScheme = true, VimResume = true, UILeave = true, VimSuspend = true})
+  eq(events, {UIEnter = true, ColorScheme = true, VimResume = true, UILeave = true, VimSuspend = true})
+  return nil
 end
 T["autocmds report on attach/scheme change/resume, reset on leave/suspend"] = _9_
 local function capture(attached, action)
@@ -108,7 +115,8 @@ local function _16_()
   end
   result, captured = capture(true, _17_)
   eq({result.off, result["stayed-off"], result.count}, {true, true, 5})
-  return eq(captured, {result.expected, termbg.osc_reset, result.expected, result.expected, termbg.osc_reset})
+  eq(captured, {result.expected, termbg.osc_reset, result.expected, result.expected, termbg.osc_reset})
+  return nil
 end
 T[":TermBackgroundToggle restores the terminal and re-enables sync immediately"] = _16_
 local function _18_()
@@ -119,7 +127,8 @@ local function _18_()
     return _G.tty.bg.enabled()
   end
   enabled, writes = capture(false, _19_)
-  return eq({enabled, #writes}, {true, 0})
+  eq({enabled, #writes}, {true, 0})
+  return nil
 end
 T["toggling without a tty never writes to the RPC channel"] = _18_
 local function _20_()
@@ -128,7 +137,8 @@ local function _20_()
     assert((bg.sync() == nil))
     return assert((bg.reset() == nil))
   end
-  return child.lua_func(_21_)
+  child.lua_func(_21_)
+  return nil
 end
 T["sync and reset are no-ops without a tty UI"] = _20_
 local function _22_()
@@ -139,7 +149,8 @@ local function _22_()
   end
   result, captured = capture(true, _23_)
   eq(result.returned, result.expected)
-  return eq(captured, {result.expected})
+  eq(captured, {result.expected})
+  return nil
 end
 T["sync writes the scheme background once a tty UI is attached"] = _22_
 local function _24_()
@@ -152,7 +163,8 @@ local function _24_()
   result, captured = capture(true, _25_)
   eq(result.returned, termbg.osc_reset)
   eq(captured, {termbg.osc_reset})
-  return eq(result.settled, true)
+  eq(result.settled, true)
+  return nil
 end
 T["sync falls back to OSC 111 when the scheme has no background"] = _24_
 local function _26_()
@@ -167,7 +179,8 @@ local function _26_()
   result, captured = capture(true, _27_)
   eq(result.returned, termbg.osc_reset)
   eq(captured[2], termbg.osc_reset)
-  return eq(result.settled, true)
+  eq(result.settled, true)
+  return nil
 end
 T["reset still writes OSC 111 on exit, after the UI is gone"] = _26_
 local function _28_()
@@ -178,7 +191,8 @@ local function _28_()
   end
   expected, captured = capture(true, _29_)
   eq((#captured >= 1), true)
-  return eq(captured[#captured], expected)
+  eq(captured[#captured], expected)
+  return nil
 end
 T["a colorscheme switch re-reports the new background"] = _28_
 return T

@@ -1,4 +1,5 @@
 ;; Check Go navigation and save hooks without starting a real language server.
+(import-macros {: deftest} :fnl.tests.macros)
 (local test (require :mini.test))
 (local child (test.new_child_neovim))
 (local eq test.expect.equality)
@@ -10,113 +11,106 @@
 
 (local T (test.new_set {:hooks {:pre_case restart :post_once child.stop}}))
 
-(tset T "source and test names differ only by a final _test suffix"
-  (fn []
-    (local alternate (. (require :config.languages.go) :alternate_path))
-    (eq (alternate "/a_test/one.go") "/a_test/one_test.go")
-    (eq (alternate "/a_test/one_test.go") "/a_test/one.go")
-    (eq (alternate "one_test_linux.go") "one_test_linux_test.go")
-    (eq (alternate "one.go.bak") nil)
-    (eq (alternate "") nil)))
+(deftest T "source and test names differ only by a final _test suffix"
+  (local alternate (. (require :config.languages.go) :alternate_path))
+  (eq (alternate "/a_test/one.go") "/a_test/one_test.go")
+  (eq (alternate "/a_test/one_test.go") "/a_test/one.go")
+  (eq (alternate "one_test_linux.go") "one_test_linux_test.go")
+  (eq (alternate "one.go.bak") nil)
+  (eq (alternate "") nil))
 
-(tset T "Space t and GoAlternate switch between existing files without losing edits"
-  (fn []
-    (local dir (.. (child.fn.tempname) " go #1"))
-    (child.fn.mkdir dir :p)
-    (each [_ name (ipairs ["main.go" "main_test.go"])]
-      (child.fn.writefile ["package main"] (vim.fs.joinpath dir name)))
-    (child.cmd (.. "edit " (child.fn.fnameescape (.. dir "/main.go"))))
-    (child.api.nvim_buf_set_lines 0 -1 -1 false ["// unsaved"])
-    (child.lua_func
-      (fn []
-        (local mapping (vim.fn.maparg "<LocalLeader>t" :n false true))
-        (assert (and (= mapping.buffer 1) mapping.desc))))
-    (child.type_keys " " "t")
-    (eq (child.fn.expand "%:t") "main_test.go")
-    (child.cmd "GoAlternate")
-    (eq (child.fn.expand "%:t") "main.go")
-    (eq (child.api.nvim_buf_get_lines 0 1 2 false) ["// unsaved"])
-    (eq child.bo.modified true)))
+(deftest T "Space t and GoAlternate switch between existing files without losing edits"
+  (local dir (.. (child.fn.tempname) " go #1"))
+  (child.fn.mkdir dir :p)
+  (each [_ name (ipairs ["main.go" "main_test.go"])]
+    (child.fn.writefile ["package main"] (vim.fs.joinpath dir name)))
+  (child.cmd (.. "edit " (child.fn.fnameescape (.. dir "/main.go"))))
+  (child.api.nvim_buf_set_lines 0 -1 -1 false ["// unsaved"])
+  (child.lua_func
+    (fn []
+      (local mapping (vim.fn.maparg "<LocalLeader>t" :n false true))
+      (assert (and (= mapping.buffer 1) mapping.desc))))
+  (child.type_keys " " "t")
+  (eq (child.fn.expand "%:t") "main_test.go")
+  (child.cmd "GoAlternate")
+  (eq (child.fn.expand "%:t") "main.go")
+  (eq (child.api.nvim_buf_get_lines 0 1 2 false) ["// unsaved"])
+  (eq child.bo.modified true))
 
-(tset T "a missing counterpart or unnamed buffer never opens an empty file"
-  (fn []
-    (child.lua_func
-      (fn []
-        (local warnings [])
-        (set vim.notify (fn [msg level]
-                          (assert (= level vim.log.levels.WARN))
-                          (table.insert warnings msg)))
-        (local buf (vim.api.nvim_get_current_buf))
-        (set vim.bo.filetype :go)
-        (vim.cmd.GoAlternate)
-        (assert (and (= (vim.api.nvim_get_current_buf) buf) (= (length warnings) 1)))
-        (local name (vim.fn.tempname))
-        (vim.api.nvim_buf_set_name buf (.. name ".go"))
-        (vim.cmd.GoAlternate)
-        (assert (and (= (vim.api.nvim_get_current_buf) buf) (= (length warnings) 2)))
-        (assert (string.find (. warnings 2) "_test.go" 1 true))
-        (assert (= (vim.fn.bufnr (.. name "_test.go")) -1))))))
+(deftest T "a missing counterpart or unnamed buffer never opens an empty file"
+  (child.lua_func
+    (fn []
+      (local warnings [])
+      (set vim.notify (fn [msg level]
+                        (assert (= level vim.log.levels.WARN))
+                        (table.insert warnings msg)))
+      (local buf (vim.api.nvim_get_current_buf))
+      (set vim.bo.filetype :go)
+      (vim.cmd.GoAlternate)
+      (assert (and (= (vim.api.nvim_get_current_buf) buf) (= (length warnings) 1)))
+      (local name (vim.fn.tempname))
+      (vim.api.nvim_buf_set_name buf (.. name ".go"))
+      (vim.cmd.GoAlternate)
+      (assert (and (= (vim.api.nvim_get_current_buf) buf) (= (length warnings) 2)))
+      (assert (string.find (. warnings 2) "_test.go" 1 true))
+      (assert (= (vim.fn.bufnr (.. name "_test.go")) -1)))))
 
-(tset T "filetype changes undo the Go features alongside native settings"
-  (fn []
-    (local group (.. "config.go.format." (child.api.nvim_get_current_buf)))
-    (eq (length (child.api.nvim_get_runtime_file "ftplugin/go.lua" true)) 1)
-    (set child.bo.filetype :go)
-    (set child.bo.filetype :go)
-    (eq child.bo.expandtab false)
-    (eq child.bo.tabstop 4)
-    (eq (child.fn.shiftwidth) 4)
-    (eq (length (child.api.nvim_get_autocmds {: group :event :BufWritePre})) 1)
-    (eq child.bo.commentstring "// %s")
-    (child.cmd "GoFormatOnSaveToggle")
-    (set child.bo.filetype :go)
-    (eq (child.fn.exists (.. "#" group)) 0)
-    (set child.bo.filetype :text)
-    (eq (not= child.bo.commentstring "// %s") true)
-    (eq (child.fn.exists ":GoAlternate") 0)
-    (eq (child.fn.exists ":GoFormatOnSaveToggle") 0)
-    (eq (child.fn.maparg "<LocalLeader>t" :n) "")
-    (eq (child.lua_func #(not (. (vim.api.nvim_get_commands {}) :GoAlternate))) true)))
+(deftest T "filetype changes undo the Go features alongside native settings"
+  (local group (.. "config.go.format." (child.api.nvim_get_current_buf)))
+  (eq (length (child.api.nvim_get_runtime_file "ftplugin/go.lua" true)) 1)
+  (set child.bo.filetype :go)
+  (set child.bo.filetype :go)
+  (eq child.bo.expandtab false)
+  (eq child.bo.tabstop 4)
+  (eq (child.fn.shiftwidth) 4)
+  (eq (length (child.api.nvim_get_autocmds {: group :event :BufWritePre})) 1)
+  (eq child.bo.commentstring "// %s")
+  (child.cmd "GoFormatOnSaveToggle")
+  (set child.bo.filetype :go)
+  (eq (child.fn.exists (.. "#" group)) 0)
+  (set child.bo.filetype :text)
+  (eq (not= child.bo.commentstring "// %s") true)
+  (eq (child.fn.exists ":GoAlternate") 0)
+  (eq (child.fn.exists ":GoFormatOnSaveToggle") 0)
+  (eq (child.fn.maparg "<LocalLeader>t" :n) "")
+  (eq (child.lua_func #(not (. (vim.api.nvim_get_commands {}) :GoAlternate))) true))
 
-(tset T "changing filetype leaves replacement Go mappings and commands alone"
-  (fn []
-    (set child.bo.filetype :go)
-    (child.cmd "nnoremap <buffer> <LocalLeader>t <Cmd>echo 2<CR>")
-    (child.cmd "command! -buffer GoAlternate let b:replaced = v:true")
-    (set child.bo.filetype :text)
-    (eq (child.fn.maparg "<LocalLeader>t" :n) "<Cmd>echo 2<CR>")
-    (child.cmd "GoAlternate")
-    (eq child.b.replaced true)
-    (eq (child.fn.exists ":GoFormatOnSaveToggle") 0)))
+(deftest T "changing filetype leaves replacement Go mappings and commands alone"
+  (set child.bo.filetype :go)
+  (child.cmd "nnoremap <buffer> <LocalLeader>t <Cmd>echo 2<CR>")
+  (child.cmd "command! -buffer GoAlternate let b:replaced = v:true")
+  (set child.bo.filetype :text)
+  (eq (child.fn.maparg "<LocalLeader>t" :n) "<Cmd>echo 2<CR>")
+  (child.cmd "GoAlternate")
+  (eq child.b.replaced true)
+  (eq (child.fn.exists ":GoFormatOnSaveToggle") 0))
 
-(tset T "a missing local mapping or command does not interrupt filetype cleanup"
-  (fn []
-    (set child.bo.filetype :go)
-    (child.cmd "nunmap <buffer> <LocalLeader>t")
-    (child.cmd "delcommand -buffer GoFormatOnSaveToggle")
-    (set child.v.errmsg "")
-    (set child.bo.filetype :text)
-    (eq child.v.errmsg "")
-    (eq (child.fn.exists ":GoAlternate") 0)
-    (eq (child.fn.maparg "<LocalLeader>t" :n) "")))
+(deftest T "a missing local mapping or command does not interrupt filetype cleanup"
+  (set child.bo.filetype :go)
+  (child.cmd "nunmap <buffer> <LocalLeader>t")
+  (child.cmd "delcommand -buffer GoFormatOnSaveToggle")
+  (set child.v.errmsg "")
+  (set child.bo.filetype :text)
+  (eq child.v.errmsg "")
+  (eq (child.fn.exists ":GoAlternate") 0)
+  (eq (child.fn.maparg "<LocalLeader>t" :n) ""))
 
-(tset T "unloading and reopening a Go buffer preserves its opt-out and restores one save hook on request"
-  (fn []
-    (local file (.. (child.fn.tempname) ".go"))
-    (child.fn.writefile ["package main"] file)
-    (child.cmd (.. "edit " (child.fn.fnameescape file)))
-    (local buf (child.api.nvim_get_current_buf))
-    (local group (.. "config.go.format." buf))
-    (child.cmd "GoFormatOnSaveToggle")
-    (child.cmd "enew")
-    (child.cmd (.. "bunload " buf))
-    (eq (child.api.nvim_buf_is_loaded buf) false)
-    (eq (child.fn.exists (.. "#" group)) 0)
-    (child.cmd (.. "buffer " buf))
-    (eq (child.fn.exists ":GoAlternate") 2)
-    (eq (child.fn.exists (.. "#" group)) 0)
-    (child.cmd "GoFormatOnSaveToggle")
-    (eq (length (child.api.nvim_get_autocmds {: group :event :BufWritePre})) 1)))
+(deftest T "unloading and reopening a Go buffer preserves its opt-out and restores one save hook on request"
+  (local file (.. (child.fn.tempname) ".go"))
+  (child.fn.writefile ["package main"] file)
+  (child.cmd (.. "edit " (child.fn.fnameescape file)))
+  (local buf (child.api.nvim_get_current_buf))
+  (local group (.. "config.go.format." buf))
+  (child.cmd "GoFormatOnSaveToggle")
+  (child.cmd "enew")
+  (child.cmd (.. "bunload " buf))
+  (eq (child.api.nvim_buf_is_loaded buf) false)
+  (eq (child.fn.exists (.. "#" group)) 0)
+  (child.cmd (.. "buffer " buf))
+  (eq (child.fn.exists ":GoAlternate") 2)
+  (eq (child.fn.exists (.. "#" group)) 0)
+  (child.cmd "GoFormatOnSaveToggle")
+  (eq (length (child.api.nvim_get_autocmds {: group :event :BufWritePre})) 1))
 
 (fn save-order []
   "Trace import edits and formatting while toggling one of two Go buffers."
@@ -166,8 +160,7 @@
   (assert (= (vim.fn.exists ":GoAlternate") 2))
   calls)
 
-(tset T "save runs imports before formatting and the toggle affects only its own buffer"
-  (fn []
-    (eq (child.lua_func save-order) [:imports :edit :format :imports :edit :format])))
+(deftest T "save runs imports before formatting and the toggle affects only its own buffer"
+  (eq (child.lua_func save-order) [:imports :edit :format :imports :edit :format]))
 
 T

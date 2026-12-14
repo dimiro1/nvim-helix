@@ -71,7 +71,8 @@ local function _12_()
   eq(result.loaded[1], "config.plugins")
   eq(result.configured, result.loaded)
   eq(result.themes, {{"redshift-midnight", "config.plugins"}})
-  return eq(result.calls, {"files", "changed_files"})
+  eq(result.calls, {"files", "changed_files"})
+  return nil
 end
 T["leaders and options precede plugins, then features load and set up one at a time"] = _12_
 local function _13_()
@@ -100,7 +101,8 @@ local function _13_()
   local function _17_()
     return vim.fn.maparg(" t", "n", false, true).buffer
   end
-  return eq(child.lua_func(_17_), 1)
+  eq(child.lua_func(_17_), 1)
+  return nil
 end
 T["an absolute -u finds the checkout, plugins, parsers and after files from another directory"] = _13_
 return T

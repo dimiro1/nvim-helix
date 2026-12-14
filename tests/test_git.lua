@@ -21,7 +21,8 @@ local function _1_()
   local output, err = git.head(root)
   eq(output, nil)
   eq(type(err), "string")
-  return eq(git.branch(root), "main")
+  eq(git.branch(root), "main")
+  return nil
 end
 T["sync and async queries read the same origin from the requested repository"] = _1_
 local function _3_()
@@ -36,7 +37,8 @@ local function _3_()
   local statusline = require("config.statusline")
   eq(statusline.detect_branch(root), "topic/one")
   vim.fn.writefile({"1234567890abcdef"}, head)
-  return eq(git.branch(root), "1234567")
+  eq(git.branch(root), "1234567")
+  return nil
 end
 T["relative gitdir pointers resolve against the worktree and tolerate a missing HEAD"] = _3_
 local function _4_()
@@ -49,7 +51,8 @@ local function _4_()
   eq(permalink.dirty(root, "[a].txt"), false)
   eq(git.dirty(root, "a.txt"), true)
   vim.fn.writefile({"modified"}, (root .. "/[a].txt"))
-  return eq(git.dirty(root, "[a].txt"), true)
+  eq(git.dirty(root, "[a].txt"), true)
+  return nil
 end
 T["a clean permalink path containing glob characters does not match dirty neighbors"] = _4_
 local function _5_()
@@ -59,7 +62,8 @@ local function _5_()
     vim.fn.writefile({}, (root .. "/" .. name))
   end
   local explorer = require("config.explorer")
-  return eq(explorer.dir_entries(root), {"../", ".gitignore", "keep.txt"})
+  eq(explorer.dir_entries(root), {"../", ".gitignore", "keep.txt"})
+  return nil
 end
 T["the explorer honors ignores for filenames containing newlines and tabs"] = _5_
 local function _6_()
@@ -69,7 +73,8 @@ local function _6_()
   vim.fn.writefile({}, (root .. "/" .. name))
   assert(git.raw(root, env, "add", "--", name))
   eq(git.raw(root, env, "ls-files", "-z"), (name .. "\0"))
-  return eq(git.raw(root, nil, "ls-files", "-z"), "")
+  eq(git.raw(root, nil, "ls-files", "-z"), "")
+  return nil
 end
 T["a temporary index preserves raw filenames and leaves the normal index alone"] = _6_
 return T

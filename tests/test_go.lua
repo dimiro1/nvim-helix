@@ -16,7 +16,8 @@ local function _2_()
   eq(alternate("/a_test/one_test.go"), "/a_test/one.go")
   eq(alternate("one_test_linux.go"), "one_test_linux_test.go")
   eq(alternate("one.go.bak"), nil)
-  return eq(alternate(""), nil)
+  eq(alternate(""), nil)
+  return nil
 end
 T["source and test names differ only by a final _test suffix"] = _2_
 local function _3_()
@@ -37,7 +38,8 @@ local function _3_()
   child.cmd("GoAlternate")
   eq(child.fn.expand("%:t"), "main.go")
   eq(child.api.nvim_buf_get_lines(0, 1, 2, false), {"// unsaved"})
-  return eq(child.bo.modified, true)
+  eq(child.bo.modified, true)
+  return nil
 end
 T["Space t and GoAlternate switch between existing files without losing edits"] = _3_
 local function _5_()
@@ -59,7 +61,8 @@ local function _5_()
     assert(string.find(warnings[2], "_test.go", 1, true))
     return assert((vim.fn.bufnr((name .. "_test.go")) == -1))
   end
-  return child.lua_func(_6_)
+  child.lua_func(_6_)
+  return nil
 end
 T["a missing counterpart or unnamed buffer never opens an empty file"] = _5_
 local function _8_()
@@ -83,7 +86,8 @@ local function _8_()
   local function _9_()
     return not vim.api.nvim_get_commands({}).GoAlternate
   end
-  return eq(child.lua_func(_9_), true)
+  eq(child.lua_func(_9_), true)
+  return nil
 end
 T["filetype changes undo the Go features alongside native settings"] = _8_
 local function _10_()
@@ -94,7 +98,8 @@ local function _10_()
   eq(child.fn.maparg("<LocalLeader>t", "n"), "<Cmd>echo 2<CR>")
   child.cmd("GoAlternate")
   eq(child.b.replaced, true)
-  return eq(child.fn.exists(":GoFormatOnSaveToggle"), 0)
+  eq(child.fn.exists(":GoFormatOnSaveToggle"), 0)
+  return nil
 end
 T["changing filetype leaves replacement Go mappings and commands alone"] = _10_
 local function _11_()
@@ -105,7 +110,8 @@ local function _11_()
   child.bo.filetype = "text"
   eq(child.v.errmsg, "")
   eq(child.fn.exists(":GoAlternate"), 0)
-  return eq(child.fn.maparg("<LocalLeader>t", "n"), "")
+  eq(child.fn.maparg("<LocalLeader>t", "n"), "")
+  return nil
 end
 T["a missing local mapping or command does not interrupt filetype cleanup"] = _11_
 local function _12_()
@@ -123,7 +129,8 @@ local function _12_()
   eq(child.fn.exists(":GoAlternate"), 2)
   eq(child.fn.exists(("#" .. group)), 0)
   child.cmd("GoFormatOnSaveToggle")
-  return eq(#child.api.nvim_get_autocmds({group = group, event = "BufWritePre"}), 1)
+  eq(#child.api.nvim_get_autocmds({group = group, event = "BufWritePre"}), 1)
+  return nil
 end
 T["unloading and reopening a Go buffer preserves its opt-out and restores one save hook on request"] = _12_
 local function save_order()
@@ -179,7 +186,8 @@ local function save_order()
   return calls
 end
 local function _17_()
-  return eq(child.lua_func(save_order), {"imports", "edit", "format", "imports", "edit", "format"})
+  eq(child.lua_func(save_order), {"imports", "edit", "format", "imports", "edit", "format"})
+  return nil
 end
 T["save runs imports before formatting and the toggle affects only its own buffer"] = _17_
 return T

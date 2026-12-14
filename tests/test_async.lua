@@ -11,7 +11,8 @@ local function _1_()
   end
   task = vim.async.run(_2_)
   eq(task:completed(), false)
-  return eq(task:wait(5000), {7, "result", "warning", false})
+  eq(task:wait(5000), {7, "result", "warning", false})
+  return nil
 end
 T["system yields and resumes on the main loop with both output streams"] = _1_
 local function _3_()
@@ -25,7 +26,8 @@ local function _3_()
   end
   available, wt_err = vim.async.run(_4_):wait(5000)
   eq(available, nil)
-  return eq(vim.startswith(wt_err, "cannot start Worktrunk:"), true)
+  eq(vim.startswith(wt_err, "cannot start Worktrunk:"), true)
+  return nil
 end
 T["launch failures are distinct from nonzero exit codes"] = _3_
 local function _5_()
@@ -35,7 +37,8 @@ local function _5_()
     return err
   end
   eq(failure("echo unavailable >&2; exit 1"), "sh: unavailable")
-  return eq(failure("exit 2"), "sh: exit status 2")
+  eq(failure("exit 2"), "sh: exit status 2")
+  return nil
 end
 T["checked commands report stderr or fall back to exit status"] = _5_
 local function _6_()
@@ -43,7 +46,8 @@ local function _6_()
     local result = async.checked({"sh", "-c", "printf note >&2; exit 1"}, {}, 1)
     return {result.code, result.stdout, result.stderr}
   end
-  return eq(vim.async.run(lookup):wait(5000), {1, "", "note"})
+  eq(vim.async.run(lookup):wait(5000), {1, "", "note"})
+  return nil
 end
 T["an accepted empty result still exposes the exit code and both streams"] = _6_
 local function _7_()
@@ -56,7 +60,8 @@ local function _7_()
   end
   task = vim.async.run(_8_)
   eq(task:wait(5000), vim.uv.fs_realpath(dir))
-  return eq(vim.uv.cwd(), cwd)
+  eq(vim.uv.cwd(), cwd)
+  return nil
 end
 T["command trims text in the requested directory without changing the editor cwd"] = _7_
 local function _9_()
@@ -64,7 +69,8 @@ local function _9_()
   task:close()
   local ok, err = task:pwait(5000)
   eq(ok, false)
-  return eq(err, "closed")
+  eq(err, "closed")
+  return nil
 end
 T["closing the task interrupts its pending process"] = _9_
 return T

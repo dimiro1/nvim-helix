@@ -53,26 +53,31 @@ local function _4_()
   eq(current_path(), root)
   eq(child.api.nvim_get_current_line(), "src/")
   child.type_keys("<C-^>")
-  return eq(child.api.nvim_buf_get_name(0), file)
+  eq(child.api.nvim_buf_get_name(0), file)
+  return nil
 end
 T["Space E opens the project root in the built-in directory browser"] = _4_
 local function _5_()
   local root = tree({"zeta", "alpha"}, {"b.txt", "a.txt"})
-  return eq(explorer.dir_entries(root), {"../", "alpha/", "zeta/", "a.txt", "b.txt"})
+  eq(explorer.dir_entries(root), {"../", "alpha/", "zeta/", "a.txt", "b.txt"})
+  return nil
 end
 T["dir_entries lists parent, then dirs, then files, sorted"] = _5_
 local function _6_()
-  return eq(explorer.dir_entries(tree({}, {})), {"../"})
+  eq(explorer.dir_entries(tree({}, {})), {"../"})
+  return nil
 end
 T["dir_entries of an empty directory offers only the parent"] = _6_
 local function _7_()
   local root = tree({"node_modules", "src"}, {}, "node_modules")
-  return eq(explorer.dir_entries(root), {"../", "src/", ".gitignore"})
+  eq(explorer.dir_entries(root), {"../", "src/", ".gitignore"})
+  return nil
 end
 T["dir_entries hides .git and gitignored entries"] = _7_
 local function _8_()
   local root = tree({"a", "b/c", "vendor"}, {"z.txt", "a/x.txt", "b/c/y.txt", "vendor/v.txt"}, "vendor")
-  return eq(explorer.directory_entries(root):wait(5000), {".", "a", "b/c"})
+  eq(explorer.directory_entries(root):wait(5000), {".", "a", "b/c"})
+  return nil
 end
 T["directory_entries finds directories recursively, minus .git and ignored"] = _8_
 local function defer_scan()
@@ -106,7 +111,8 @@ local function _12_()
     return nil
   end
   child.lua_func(_13_)
-  return eq(child.g.menus, 1)
+  eq(child.g.menus, 1)
+  return nil
 end
 T["a new directory scan supersedes the pending picker"] = _12_
 local function _14_()
@@ -124,7 +130,8 @@ local function _14_()
     return nil
   end
   child.lua_func(_15_)
-  return eq(child.g.menus, 0)
+  eq(child.g.menus, 0)
+  return nil
 end
 T["a scan from another project cannot open a picker"] = _14_
 local function _17_()
@@ -140,7 +147,8 @@ local function _17_()
     return nil
   end
   child.lua_func(_18_)
-  return eq(child.g.menus, 1)
+  eq(child.g.menus, 1)
+  return nil
 end
 T["a scan from another window cannot take focus even in the same project"] = _17_
 local function _19_()
@@ -172,7 +180,8 @@ local function _19_()
     browser.directories():wait(5000)
     return logs
   end
-  return eq(child.lua_func(retry), {{"scan failed", vim.log.levels.ERROR}})
+  eq(child.lua_func(retry), {{"scan failed", vim.log.levels.ERROR}})
+  return nil
 end
 T["a failed scan reports its error and an empty retry stays quiet"] = _19_
 local function _25_()
@@ -210,7 +219,8 @@ local function _25_()
   eventually(_30_, {{"directories", "nested"}, {"explorer", "note #2 | draft.txt"}})
   eq(child.g.preview, {"directory fixture"})
   eq(child.g.disposed, true)
-  return eq(current_path(), file)
+  eq(current_path(), file)
+  return nil
 end
 T["Space e opens the selected directory and previews and opens a literal path"] = _25_
 local function preview_buffer(line)
@@ -251,7 +261,8 @@ local function _33_()
   local function _36_()
     return child.api.nvim_buf_is_valid(buf)
   end
-  return eventually(_36_, false)
+  eventually(_36_, false)
+  return nil
 end
 T["terminal previews reuse a scratch buffer and release it on cancel"] = _33_
 return T

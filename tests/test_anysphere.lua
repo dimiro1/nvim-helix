@@ -20,7 +20,8 @@ local function _1_()
   eq(hl("Pmenu").bg, 1907997)
   eq(hl("CursorLine").bg, 1579032)
   eq(hl("StatusLine").bg, 1907997)
-  return eq(hl("StatusLineNC").bg, 1907997)
+  eq(hl("StatusLineNC").bg, 1907997)
+  return nil
 end
 T["editor surfaces match the Emacs palette in a real boot"] = _1_
 local function _2_()
@@ -91,7 +92,8 @@ local function _8_()
   eq(hl("MiniDiffOverAdd").bg, 2437166)
   eq(hl("MiniDiffOverDelete").bg, 3350303)
   eq(hl("DiagnosticVirtualTextError").fg, 15813708)
-  return eq(hl("DiagnosticUnderlineError").sp, 15813708)
+  eq(hl("DiagnosticUnderlineError").sp, 15813708)
+  return nil
 end
 T["switching away and back restores integrations and terminal background"] = _8_
 local function _10_()
@@ -105,7 +107,8 @@ local function _10_()
   child.cmd("colorscheme anysphere")
   eq(child.g.colors_name, "anysphere")
   eq(child.o.background, "dark")
-  return eq(child.api.nvim_get_hl(0, {name = "Normal"}).bg, 1579032)
+  eq(child.api.nvim_get_hl(0, {name = "Normal"}).bg, 1579032)
+  return nil
 end
 T["colorscheme loads on its own without plugin setup"] = _10_
 local function _12_()
@@ -125,7 +128,8 @@ local function _12_()
     assert((theme.terminal(palette)[11] == palette.teal))
     return assert((vim.g.colors_name == original))
   end
-  return child.lua_func(_13_)
+  child.lua_func(_13_)
+  return nil
 end
 T["the original import shares a theme whose builders leave the editor untouched"] = _12_
 local function _14_()
@@ -143,7 +147,8 @@ local function _14_()
     end
     slots = tbl_26_
   end
-  return eq(slots, {"#181818", "#f14c4c", "#a8cc7c", "#ebc88d", "#87c3ff", "#e394dc", "#82d2ce", "#d6d6dd", "#6d6d6d", "#f14c4c", "#83d6c5", "#efb080", "#228df2", "#aaa0fa", "#83d6c5", "#d6d6dd"})
+  eq(slots, {"#181818", "#f14c4c", "#a8cc7c", "#ebc88d", "#87c3ff", "#e394dc", "#82d2ce", "#d6d6dd", "#6d6d6d", "#f14c4c", "#83d6c5", "#efb080", "#228df2", "#aaa0fa", "#83d6c5", "#d6d6dd"})
+  return nil
 end
 T["the terminal palette preserves all sixteen ANSI slots in order"] = _14_
 local function _16_()
@@ -158,7 +163,8 @@ local function _16_()
     assert((#loads == 0), vim.inspect(loads))
     return assert(((vim.o.background == "dark") and (vim.g.colors_name == "anysphere")))
   end
-  return child.lua_func(_17_)
+  child.lua_func(_17_)
+  return nil
 end
 T["direct apply from a light theme skips reloading the previous scheme"] = _16_
 return T

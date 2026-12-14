@@ -65,7 +65,8 @@ local function _3_()
     return {(launches[1] == vim.uv.fs_realpath(repo)), (launches[2] == (vim.uv.fs_realpath(feat) .. " --continue")), vim.api.nvim_buf_is_valid(first), ((second ~= nil) and (second ~= first)), (saved:find("term://", 1, true) == nil), hidden, (vim.fn.bufwinid(second) ~= -1), #vim.fn.readfile(log)}
   end
   result = child.lua_func(_4_)
-  return eq(result, {true, true, false, true, true, true, true, 2})
+  eq(result, {true, true, false, true, true, true, true, 2})
+  return nil
 end
 T["a switch restarts a running Claude hidden in the target, continuing there"] = _3_
 local function _5_()
@@ -81,7 +82,8 @@ local function _5_()
     assert(worktrees.evacuate(feat, repo))
     return (starts(2)[2] == (vim.uv.fs_realpath(repo) .. " --continue"))
   end
-  return eq(child.lua_func(_6_), true)
+  eq(child.lua_func(_6_), true)
+  return nil
 end
 T["leaving a removed worktree restarts Claude in the main one"] = _5_
 local function _7_()
@@ -93,7 +95,8 @@ local function _7_()
     vim.wait(200)
     return {(require("config.claude").running() == nil), vim.fn.filereadable(log)}
   end
-  return eq(child.lua_func(_8_), {true, 0})
+  eq(child.lua_func(_8_), {true, 0})
+  return nil
 end
 T["a switch starts no Claude when none was running"] = _7_
 local function _9_()
@@ -119,7 +122,8 @@ local function _9_()
     return {#vim.api.nvim_get_autocmds({group = "config.claude"}), #launches, (launches[2] == (vim.uv.fs_realpath(feat) .. " --continue")), (buf == terminal.get_active_terminal_bufnr()), (vim.fn.bufwinid(buf) == -1)}
   end
   result = child.lua_func(_10_)
-  return eq(result, {2, 2, true, true, true})
+  eq(result, {2, 2, true, true, true})
+  return nil
 end
 T["repeating setup during a switch keeps exactly one pending restart"] = _9_
 local function _12_()
@@ -132,7 +136,8 @@ local function _12_()
   end
   patterns = child.lua_func(_13_)
   table.sort(patterns)
-  return eq(patterns, {"WorkspaceEnter", "WorkspaceLeave"})
+  eq(patterns, {"WorkspaceEnter", "WorkspaceLeave"})
+  return nil
 end
 T["the integration listens only to workspace leave and enter"] = _12_
 return T

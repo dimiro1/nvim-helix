@@ -32,32 +32,37 @@ local function _2_()
   child.type_keys("]f")
   eq(child.api.nvim_win_get_cursor(0)[1], 8)
   child.type_keys("[f")
-  return eq(child.api.nvim_win_get_cursor(0)[1], 3)
+  eq(child.api.nvim_win_get_cursor(0)[1], 3)
+  return nil
 end
 syntax["]f jumps between function starts"] = _2_
 local function _3_()
   go_sample()
   local text = yank_at(4, 2, "vif")
   eq((nil ~= text:find("x := count", 1, true)), true)
-  return eq(text:find("func", 1, true), nil)
+  eq(text:find("func", 1, true), nil)
+  return nil
 end
 syntax["vif selects a function body"] = _3_
 local function _4_()
   go_sample()
   local text = yank_at(4, 2, "vaf")
-  return eq((nil ~= text:find("func alpha(count int)", 1, true)), true)
+  eq((nil ~= text:find("func alpha(count int)", 1, true)), true)
+  return nil
 end
 syntax["vaf selects the whole function"] = _4_
 local function _5_()
   go_sample()
-  return eq(yank_at(3, 12, "via"), "count int")
+  eq(yank_at(3, 12, "via"), "count int")
+  return nil
 end
 syntax["via selects an argument"] = _5_
 local function _6_()
   source("lua", {"local function greet(name)", "  return name", "end"})
   local text = yank_at(2, 4, "vif")
   eq((nil ~= text:find("return name", 1, true)), true)
-  return eq(text:find("function", 1, true), nil)
+  eq(text:find("function", 1, true), nil)
+  return nil
 end
 syntax["vif works in lua buffers too"] = _6_
 local pair = test.new_set()
@@ -68,23 +73,28 @@ local function selection(line, col, keys)
 end
 local quoted = "local s = \"hello world\""
 local function _7_()
-  return eq(selection(quoted, 14, "viq"), "hello world")
+  eq(selection(quoted, 14, "viq"), "hello world")
+  return nil
 end
 pair["viq selects inside double quotes"] = _7_
 local function _8_()
-  return eq(selection(quoted, 14, "vaq"), "\"hello world\"")
+  eq(selection(quoted, 14, "vaq"), "\"hello world\"")
+  return nil
 end
 pair["vaq includes the quote characters"] = _8_
 local function _9_()
-  return eq(selection("print(\"say 'hi' there\")", 12, "viq"), "hi")
+  eq(selection("print(\"say 'hi' there\")", 12, "viq"), "hi")
+  return nil
 end
 pair["viq picks the nearest quotes of any kind"] = _9_
 local function _10_()
-  return eq(selection("msg := `raw text`", 8, "viq"), "raw text")
+  eq(selection("msg := `raw text`", 8, "viq"), "raw text")
+  return nil
 end
 pair["viq matches backticks too"] = _10_
 local function _11_()
-  return eq(selection("local s = \"hello\"", 0, "viq"), "hello")
+  eq(selection("local s = \"hello\"", 0, "viq"), "hello")
+  return nil
 end
 pair["viq seeks forward when the cursor is before the quotes"] = _11_
 local function edit(line, col, keys)
@@ -94,28 +104,34 @@ local function edit(line, col, keys)
   return child.api.nvim_get_current_line()
 end
 local function _12_()
-  return eq(edit(quoted, 14, "diq"), "local s = \"\"")
+  eq(edit(quoted, 14, "diq"), "local s = \"\"")
+  return nil
 end
 pair["diq works from operator-pending mode"] = _12_
 local function _13_()
   eq(edit(quoted, 14, "ciq"), "local s = \"\"")
-  return eq(child.fn.mode(), "i")
+  eq(child.fn.mode(), "i")
+  return nil
 end
 pair["ciq deletes the quote body and enters insert"] = _13_
 local function _14_()
-  return eq(selection("foo(bar[baz])", 9, "vim"), "baz")
+  eq(selection("foo(bar[baz])", 9, "vim"), "baz")
+  return nil
 end
 pair["vim selects inside the closest surrounding pair"] = _14_
 local function _15_()
-  return eq(selection("foo(bar[baz])", 9, "vam"), "[baz]")
+  eq(selection("foo(bar[baz])", 9, "vam"), "[baz]")
+  return nil
 end
 pair["vam includes the pair characters"] = _15_
 local function _16_()
-  return eq(selection("foo(\"baz\")", 6, "vim"), "baz")
+  eq(selection("foo(\"baz\")", 6, "vim"), "baz")
+  return nil
 end
 pair["m treats quotes as surrounding pairs"] = _16_
 local function _17_()
-  return eq(edit("foo(bar[baz])", 9, "dam"), "foo(bar)")
+  eq(edit("foo(bar[baz])", 9, "dam"), "foo(bar)")
+  return nil
 end
 pair["dam works from operator-pending mode"] = _17_
 return T

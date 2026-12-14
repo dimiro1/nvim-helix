@@ -5,15 +5,18 @@ local T = test.new_set()
 local eq = test.expect.equality
 T.reader = test.new_set()
 local function _1_()
-  return eq(gen.read_all("(a \"b \\\"c\\\"\" '(d e)) `f"), {{{sym = "a"}, {str = "b \"c\""}, {{sym = "quote"}, {{sym = "d"}, {sym = "e"}}}}, {{sym = "quote"}, {sym = "f"}}})
+  eq(gen.read_all("(a \"b \\\"c\\\"\" '(d e)) `f"), {{{sym = "a"}, {str = "b \"c\""}, {{sym = "quote"}, {{sym = "d"}, {sym = "e"}}}}, {{sym = "quote"}, {sym = "f"}}})
+  return nil
 end
 T.reader["reads lists, symbols, strings, and quotes"] = _1_
 local function _2_()
-  return eq(gen.read_all("(a ?\\( ?) ; (not a form\n b) ;; tail"), {{{sym = "a"}, {sym = "?char"}, {sym = "?char"}, {sym = "b"}}})
+  eq(gen.read_all("(a ?\\( ?) ; (not a form\n b) ;; tail"), {{{sym = "a"}, {sym = "?char"}, {sym = "?char"}, {sym = "b"}}})
+  return nil
 end
 T.reader["skips comments and character literals without derailing"] = _2_
 local function _3_()
-  return eq(gen.read_all("(,@names \"a; (b) \\\\ c\" foo\\ bar) ; tail"), {{{{sym = "quote"}, {sym = "names"}}, {str = "a; (b) \\ c"}, {sym = "foo\\ bar"}}})
+  eq(gen.read_all("(,@names \"a; (b) \\\\ c\" foo\\ bar) ; tail"), {{{{sym = "quote"}, {sym = "names"}}, {str = "a; (b) \\ c"}, {sym = "foo\\ bar"}}})
+  return nil
 end
 T.reader["keeps splices as data and preserves punctuation inside strings"] = _3_
 local function _4_()
@@ -28,7 +31,8 @@ T.reader["rejects incomplete or unmatched forms instead of returning partial pal
 local function _5_()
   local consts = gen.defconsts("\n        (defun f () (mapc #'disable-theme [a b]) ,@x)\n        (defconst p '((bg-main \"#ffffff\") (fg-main bg-main)) \"Doc.\")\n        (defvar q 1)")
   eq(vim.tbl_keys(consts), {"p"})
-  return eq(gen.evaluate(consts.p, {}), {{"bg-main", {hex = "#ffffff"}}, {"fg-main", {ref = "bg-main"}}})
+  eq(gen.evaluate(consts.p, {}), {{"bg-main", {hex = "#ffffff"}}, {"fg-main", {ref = "bg-main"}}})
+  return nil
 end
 T.reader["finds defconst values among code it cannot evaluate"] = _5_
 local color = test.new_set()
@@ -47,12 +51,14 @@ color["adjust matches Emacs color.el"] = _6_
 local function _8_()
   eq(gen.blend(gen.adjust("#f6f3e8", -10), "#ff0000", 0.8), "#eeb49f")
   eq(gen.blend("#ffffff", "#000000", 0.5), "#7f7f7f")
-  return eq(gen.blend("#123456", "#abcdef", 1), "#123456")
+  eq(gen.blend("#123456", "#abcdef", 1), "#123456")
+  return nil
 end
 color["blend mixes linearly and truncates like upstream"] = _8_
 local function _9_()
   eq({gen.dark("#000000"), gen.dark("#182440"), gen.dark("#ffffff"), gen.dark("#eeecd9")}, {true, true, false, false})
-  return eq({gen.warm("#eeecd9"), gen.warm("#182440"), gen.warm("#808080")}, {true, false, false})
+  eq({gen.warm("#eeecd9"), gen.warm("#182440"), gen.warm("#808080")}, {true, false, false})
+  return nil
 end
 color["dark and warm follow upstream predicates"] = _9_
 T.generate = test.new_set()
@@ -79,7 +85,8 @@ local function _12_()
   eq(palette["bg-red-subtle"], nil)
   eq(palette["bg-hl-line"], {ref = "bg-yellow-nuanced"})
   eq(palette["only-in-core"], {hex = "#010203"})
-  return eq(palette.keyword, {ref = "only-in-core"})
+  eq(palette.keyword, {ref = "only-in-core"})
+  return nil
 end
 T.generate["keeps given values and derives the rest"] = _12_
 local function _13_()
@@ -106,7 +113,8 @@ local function _16_()
     return by_name(gen.generate(base, nil, nil, {}, core))["tinted-core"]
   end
   eq(tinted_core("#182440"), nil)
-  return eq(tinted_core("#402418"), {hex = "#0d0e1c"})
+  eq(tinted_core("#402418"), {hex = "#0d0e1c"})
+  return nil
 end
 T.generate["infers the core from darkness and warmth"] = _16_
 T.evaluate = test.new_set()
@@ -117,12 +125,14 @@ local function _17_()
   local palette = by_name(gen.evaluate(form, env))
   eq(palette.keyword, {ref = "common"})
   eq(palette.common, {hex = "#AABBCC"})
-  return eq(palette["bg-hl-line"], {ref = "bg-cyan-nuanced"})
+  eq(palette["bg-hl-line"], {ref = "bg-cyan-nuanced"})
+  return nil
 end
 T.evaluate["handles quote, append, palette references, and generate calls"] = _17_
 T.resolve = test.new_set()
 local function _19_()
-  return eq(gen.resolve({{"a", {hex = "#ABCDEF"}}, {"b", {ref = "a"}}, {"c", {ref = "b"}}, {"a", {hex = "#000000"}}, {"none", {ref = "unspecified"}}, {"missing", {ref = "nowhere"}}, {"loop", {ref = "loop"}}}), {a = "#abcdef", b = "#abcdef", c = "#abcdef", loop = false, missing = false, none = false})
+  eq(gen.resolve({{"a", {hex = "#ABCDEF"}}, {"b", {ref = "a"}}, {"c", {ref = "b"}}, {"a", {hex = "#000000"}}, {"none", {ref = "unspecified"}}, {"missing", {ref = "nowhere"}}, {"loop", {ref = "loop"}}}), {a = "#abcdef", b = "#abcdef", c = "#abcdef", loop = false, missing = false, none = false})
+  return nil
 end
 T.resolve["follows references to lowercase hex; dead ends are false"] = _19_
 T.render = test.new_set()
@@ -156,7 +166,8 @@ local function _22_()
   eq(loaded["x-light"].bg_main, "#ffffff")
   eq(loaded["x-light"].fg_region, "NONE")
   eq(loaded["x-light"].fg_term_white_bright, "#123456")
-  return eq(vim.tbl_count(loaded["x-light"]), (#gen.keys + 1))
+  eq(vim.tbl_count(loaded["x-light"]), (#gen.keys + 1))
+  return nil
 end
 T.render["emits a loadable table keyed in snake_case"] = _22_
 local function _23_()
@@ -164,7 +175,8 @@ local function _23_()
   palette.keyword = nil
   local ok, err = pcall(gen.render, {{"x", palette}}, "a", "b")
   eq(ok, false)
-  return eq((string.match(tostring(err), "x: no palette entry keyword") ~= nil), true)
+  eq((string.match(tostring(err), "x: no palette entry keyword") ~= nil), true)
+  return nil
 end
 T.render["refuses a palette missing a key"] = _23_
 local function _24_()
@@ -195,7 +207,8 @@ local function _24_()
   local got = vim.tbl_keys(read)
   table.sort(expected)
   table.sort(got)
-  return eq(got, expected)
+  eq(got, expected)
+  return nil
 end
 T.render["emits exactly the entries the highlight builder reads"] = _24_
 T.main = test.new_set()
@@ -204,13 +217,15 @@ local function _27_()
   vim.fn.writefile({"previous"}, output)
   local ok = pcall(gen.main, {"/nonexistent/modus", "/nonexistent/standard", output})
   eq(ok, false)
-  return eq(vim.fn.readfile(output), {"previous"})
+  eq(vim.fn.readfile(output), {"previous"})
+  return nil
 end
 T.main["leaves the output untouched when generation fails"] = _27_
 local function _28_()
   local ok, err = pcall(gen.main, {"a", "b"})
   eq(ok, false)
-  return eq((string.match(tostring(err), "usage:") ~= nil), true)
+  eq((string.match(tostring(err), "usage:") ~= nil), true)
+  return nil
 end
 T.main["requires an output path"] = _28_
 return T

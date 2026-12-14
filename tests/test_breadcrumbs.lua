@@ -9,7 +9,8 @@ T.build = build
 local function _1_()
   eq(bc.build({}), "")
   eq(bc.build({"alpha"}), "alpha")
-  return eq(bc.build({"config", "render"}), "config \226\128\186 render")
+  eq(bc.build({"config", "render"}), "config \226\128\186 render")
+  return nil
 end
 build["joins scopes with the separator"] = _1_
 local scope = test.new_set()
@@ -53,7 +54,8 @@ local function _4_()
     ts.get_parser = original
     return assert((trail.trail() == "greet"))
   end
-  return child.lua_func(_5_)
+  child.lua_func(_5_)
+  return nil
 end
 standalone["a missing or failing parser leaves the statusline usable and can recover"] = _4_
 local function _9_()
@@ -84,7 +86,8 @@ local function _9_()
     vim.bo.filetype = "no_such_parser"
     return assert((trail.trail() == ""))
   end
-  return child.lua_func(_10_)
+  child.lua_func(_10_)
+  return nil
 end
 standalone["redraws reuse the same lookup until the cursor or text changes"] = _9_
 local function _12_()
@@ -100,7 +103,8 @@ local function _12_()
     end
     return nil
   end
-  return child.lua_func(_13_)
+  child.lua_func(_13_)
+  return nil
 end
 standalone["buffers at the same cursor position have independent trails"] = _12_
 T["in a live instance"] = live
@@ -152,7 +156,8 @@ local function _16_()
   eq(at(6, "run"), {"setup", "Refresh"})
   eq(at(7, "print"), {"greet"})
   eq(at(8, "echo"), {"echo"})
-  return eq(at(9, "run"), {})
+  eq(at(9, "run"), {})
+  return nil
 end
 live["Fennel declarations nest without adding anonymous functions or calls"] = _16_
 local function _20_()
@@ -160,7 +165,8 @@ local function _20_()
   child.api.nvim_buf_set_lines(0, 0, -1, false, {"package main", "", "func alpha(count int) {", "\tprintln(count)", "}"})
   child.bo.filetype = "go"
   eq(scopes(4, 2), {"alpha"})
-  return assert(string.find(rendered(), "\226\128\186 alpha", 1, true))
+  assert(string.find(rendered(), "\226\128\186 alpha", 1, true))
+  return nil
 end
 live["names the enclosing go function"] = _20_
 local function _21_()
@@ -168,13 +174,15 @@ local function _21_()
   child.cmd("enew")
   child.api.nvim_buf_set_lines(0, 0, -1, false, {"local function greet(name)", "  print(name)", "end"})
   child.bo.filetype = "lua"
-  return eq(scopes(2, 4), {"greet"})
+  eq(scopes(2, 4), {"greet"})
+  return nil
 end
 live["excludes lua calls from the trail"] = _21_
 local function _22_()
   child.cmd("enew")
   child.bo.filetype = "go"
-  return eq(child.wo.winbar, "")
+  eq(child.wo.winbar, "")
+  return nil
 end
 live["no winbar is set \226\128\148 the trail lives in the statusline"] = _22_
 return T

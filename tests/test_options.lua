@@ -12,7 +12,8 @@ local function options(description, expected)
   return nil
 end
 local function _2_()
-  return eq(child.g.mapleader, " ")
+  eq(child.g.mapleader, " ")
+  return nil
 end
 T["leader is space"] = _2_
 local function _3_()
@@ -23,7 +24,8 @@ local function _3_()
 end
 T["neovide pads the grid on every side"] = _3_
 local function _4_()
-  return eq(child.g.neovide_input_macos_option_key_is_meta, "both")
+  eq(child.g.neovide_input_macos_option_key_is_meta, "both")
+  return nil
 end
 T["both macOS Option keys send Meta in Neovide"] = _4_
 options("line numbers are relative with absolute cursor line", {number = true, relativenumber = true})
@@ -61,14 +63,16 @@ local function _8_()
   eq(child.o.wildmode, "noselect:lastused,full")
   eq(child.o.wildcharm, 26)
   eq(vim.tbl_contains(vim.split(child.o.wildoptions, ","), "fuzzy"), true)
-  return eq((#prompts() > 0), true)
+  eq((#prompts() > 0), true)
+  return nil
 end
 T["cmdline completes as you type (cmdline autocompletion)"] = _8_
 local function _9_()
   child.type_keys(":", "ech")
   eq(child.fn.wildmenumode(), 1)
   eq(child.fn.getcmdline(), "ech")
-  return child.type_keys("<Esc>")
+  child.type_keys("<Esc>")
+  return nil
 end
 T["typing a command pops the completion menu unselected"] = _9_
 local function _10_()
@@ -89,7 +93,8 @@ local function _11_()
   child.api.nvim_buf_set_lines(0, 0, -1, false, {"alpha", "alpine"})
   child.type_keys("/", "alp")
   eq(child.fn.wildmenumode(), 1)
-  return child.type_keys("<Esc>")
+  child.type_keys("<Esc>")
+  return nil
 end
 T["typing a search pattern pops buffer-word completion"] = _11_
 local function _12_()
@@ -102,7 +107,8 @@ local function _12_()
     return require("config.options").enable_ui2()
   end
   child.lua_func(_13_)
-  return eq((child.lua_func(count_hooks) > 0), true)
+  eq((child.lua_func(count_hooks) > 0), true)
+  return nil
 end
 T["experimental ui2 message layer activates with a UI"] = _12_
 options("search is smart-case", {ignorecase = true, smartcase = true})
@@ -112,11 +118,13 @@ local function _14_()
   eq(child.o.showtabline, 0)
   child.cmd("edit a.txt | edit b.txt | tabnew")
   eq(child.o.showtabline, 0)
-  return eq(#child.api.nvim_list_tabpages(), 2)
+  eq(#child.api.nvim_list_tabpages(), 2)
+  return nil
 end
 T["the tab bar never shows, even with several buffers and tab pages"] = _14_
 local function _15_()
-  return eq((nil ~= string.find(child.o.shortmess, "S", 1, true)), true)
+  eq((nil ~= string.find(child.o.shortmess, "S", 1, true)), true)
+  return nil
 end
 T["the built-in search count is off (the statusline renders it)"] = _15_
 local function _16_()
@@ -126,7 +134,8 @@ local function _16_()
     return {d.severity_sort, d.signs, d.virtual_text.current_line, d.virtual_lines.current_line}
   end
   config = child.lua_func(_17_)
-  return eq(config, {true, true, false, true})
+  eq(config, {true, true, false, true})
+  return nil
 end
 T["diagnostics: eol text off the cursor line, expanded on it"] = _16_
 options("gutter is always visible", {signcolumn = "yes"})

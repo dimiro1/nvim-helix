@@ -106,9 +106,9 @@ using the configuration. Check an item off after its behavior and tests agree.
     operations. Keep workflow decisions and UI behavior with each feature.
 
 - [x] **Keep unit test macros small and readable.** Use [`deftest`](fnl/tests/macros.fnlm)
-  in the [permalink](fnl/tests/test_permalink.fnl) and [cache](fnl/tests/test_annotate_cache.fnl)
-  suites to put [assertions](fnl/tests/helpers/expect.fnl) directly under
-  the case name. Leave groups and hooks to MiniTest.
+  across the Fennel MiniTest suites. Leave groups and hooks to MiniTest.
+  Use [`eventually`](fnl/tests/helpers/expect.fnl) for changing values such
+  as the [command line](fnl/tests/test_commands.fnl) after a picker closes.
 
 ## Handwritten Lua
 

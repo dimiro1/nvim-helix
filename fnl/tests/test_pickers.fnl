@@ -1,4 +1,5 @@
 ;; Check picker routing, preview lifetime and live fzf-lua searches.
+(import-macros {: deftest} :fnl.tests.macros)
 (local (T child) (dofile "tests/helpers/editor.lua"))
 (local {: eq : eventually} (dofile "tests/helpers/expect.lua"))
 
@@ -12,28 +13,27 @@
         (when (screen:find label 1 true) label))))
   (eventually #(child.lua_func visible header result) [header result]))
 
-(tset T "Space / accepts input after an empty search and Ctrl-g switches modes"
-  (fn []
-    (set child.o.columns 140)
-    (set child.o.lines 35)
-    (local root (.. (child.fn.tempname) "/test project"))
-    (child.fn.mkdir (.. root "/.git") :p)
-    (child.fn.mkdir (.. root "/lib") :p)
-    (child.fn.writefile ["Start here"] (.. root "/TODO.md"))
-    (child.fn.writefile ["first line" "function example()"] (.. root "/lib/example.txt"))
-    (child.cmd (.. "edit " (child.fn.fnameescape (.. root "/TODO.md"))))
-    (child.type_keys "<Space>/")
-    (expect-picker "Fuzzy Search" "0/0")
-    ;; Typing immediately can skip the empty-result preview callback that used to hang.
-    (vim.wait 300)
-    (child.type_keys "func")
-    (expect-picker "Fuzzy Search" "example.txt")
-    (child.type_keys "<C-g>")
-    (expect-picker "Regex Search" "example.txt")
-    (child.type_keys "<C-g>")
-    (expect-picker "Fuzzy Search" "example.txt")
-    (child.type_keys "<CR>")
-    (eventually (fn [] [(child.fn.expand "%:t") (child.fn.line ".")]) ["example.txt" 2])))
+(deftest T "Space / accepts input after an empty search and Ctrl-g switches modes"
+  (set child.o.columns 140)
+  (set child.o.lines 35)
+  (local root (.. (child.fn.tempname) "/test project"))
+  (child.fn.mkdir (.. root "/.git") :p)
+  (child.fn.mkdir (.. root "/lib") :p)
+  (child.fn.writefile ["Start here"] (.. root "/TODO.md"))
+  (child.fn.writefile ["first line" "function example()"] (.. root "/lib/example.txt"))
+  (child.cmd (.. "edit " (child.fn.fnameescape (.. root "/TODO.md"))))
+  (child.type_keys "<Space>/")
+  (expect-picker "Fuzzy Search" "0/0")
+  ;; Typing immediately can skip the empty-result preview callback that used to hang.
+  (vim.wait 300)
+  (child.type_keys "func")
+  (expect-picker "Fuzzy Search" "example.txt")
+  (child.type_keys "<C-g>")
+  (expect-picker "Regex Search" "example.txt")
+  (child.type_keys "<C-g>")
+  (expect-picker "Fuzzy Search" "example.txt")
+  (child.type_keys "<CR>")
+  (eventually (fn [] [(child.fn.expand "%:t") (child.fn.line ".")]) ["example.txt" 2]))
 
 (fn preview-paths [dir file]
   "Preview a file, its parent and a missing path using one scratch buffer."
@@ -48,31 +48,29 @@
   (close)
   {: lines : filetype : entries :closed (not (vim.api.nvim_buf_is_valid buf))})
 
-(tset T "path_preview reuses its scratch buffer and disposes of it on close"
-  (fn []
-    (local dir (child.fn.tempname))
-    (local file (.. dir "/entry.lua"))
-    (child.fn.mkdir dir :p)
-    (child.fn.writefile ["return true"] file)
-    (eq (child.lua_func preview-paths dir file)
-        {:lines ["return true"] :filetype :lua :entries ["entry.lua"] :closed true})))
+(deftest T "path_preview reuses its scratch buffer and disposes of it on close"
+  (local dir (child.fn.tempname))
+  (local file (.. dir "/entry.lua"))
+  (child.fn.mkdir dir :p)
+  (child.fn.writefile ["return true"] file)
+  (eq (child.lua_func preview-paths dir file)
+      {:lines ["return true"] :filetype :lua :entries ["entry.lua"] :closed true}))
 
-(tset T "path_preview skips binary files and recovers after the scratch buffer is wiped"
-  (fn []
-    (child.lua_func
-      (fn []
-        (local file (vim.fn.tempname))
-        (local (preview close) ((. (require :config.pickers) :path_preview)))
-        (vim.fn.writefile ["a\nb"] file :b)
-        (assert (= nil (. (preview file) :buf)))
-        (vim.fn.writefile ["plain text"] file)
-        (local first (. (preview file) :buf))
-        (vim.api.nvim_buf_delete first {:force true})
-        (local second (. (preview file) :buf))
-        (assert (and (not= first second) (vim.api.nvim_buf_is_loaded second)))
-        (close)
-        (close)
-        (assert (not (vim.api.nvim_buf_is_valid second)))))))
+(deftest T "path_preview skips binary files and recovers after the scratch buffer is wiped"
+  (child.lua_func
+    (fn []
+      (local file (vim.fn.tempname))
+      (local (preview close) ((. (require :config.pickers) :path_preview)))
+      (vim.fn.writefile ["a\nb"] file :b)
+      (assert (= nil (. (preview file) :buf)))
+      (vim.fn.writefile ["plain text"] file)
+      (local first (. (preview file) :buf))
+      (vim.api.nvim_buf_delete first {:force true})
+      (local second (. (preview file) :buf))
+      (assert (and (not= first second) (vim.api.nvim_buf_is_loaded second)))
+      (close)
+      (close)
+      (assert (not (vim.api.nvim_buf_is_valid second))))))
 
 (fn picker-roots []
   "Record the options passed to fzf-lua before and after the focused project changes."
@@ -94,11 +92,10 @@
   (set root "/second")
   [first (open :files) (open :global_search) (open :changed_files) (open :files_cwd)])
 
-(tset T "project pickers resolve roots on each call and files_cwd follows the editor"
-  (fn []
-    (eq (child.lua_func picker-roots)
-        [["/first" true] ["/second" true] ["/second" false] ["/second" false]
-         [(child.lua_func #(vim.uv.cwd)) true]])))
+(deftest T "project pickers resolve roots on each call and files_cwd follows the editor"
+  (eq (child.lua_func picker-roots)
+      [["/first" true] ["/second" true] ["/second" false] ["/second" false]
+       [(child.lua_func #(vim.uv.cwd)) true]]))
 
 ;; Keep the expected public actions and their fzf-lua methods together.
 (local providers
@@ -117,22 +114,19 @@
   (table.sort absent)
   absent)
 
-(tset T "the core picker set is wired"
-  (fn []
-    (local names (vim.list_extend (vim.tbl_keys providers) [:command_palette :resume]))
-    (eq (child.lua_func missing :config.pickers names) [])))
+(deftest T "the core picker set is wired"
+  (local names (vim.list_extend (vim.tbl_keys providers) [:command_palette :resume]))
+  (eq (child.lua_func missing :config.pickers names) []))
 
-(tset T "the module-backed pickers are re-exported through the registry"
-  (fn []
-    (local names [:directories :explorer_buffer_dir :zoxide :worktrees])
-    (eq (child.lua_func missing :config.pickers names) [])))
+(deftest T "the module-backed pickers are re-exported through the registry"
+  (local names [:directories :explorer_buffer_dir :zoxide :worktrees])
+  (eq (child.lua_func missing :config.pickers names) []))
 
-(tset T "PROMPTS labels every name-driven picker with a uniform Name> standard"
-  (fn []
-    (local prompts (child.lua_func #(. (require :config.pickers) :PROMPTS)))
-    (local names (vim.list_extend (vim.tbl_keys providers) [:command_palette :zoxide :worktrees]))
-    (each [_ name (ipairs names)] (eq (type (. prompts name)) :string name))
-    (each [name prompt (pairs prompts)] (eq (not= nil (prompt:match "^%u.*> $")) true name))))
+(deftest T "PROMPTS labels every name-driven picker with a uniform Name> standard"
+  (local prompts (child.lua_func #(. (require :config.pickers) :PROMPTS)))
+  (local names (vim.list_extend (vim.tbl_keys providers) [:command_palette :zoxide :worktrees]))
+  (each [_ name (ipairs names)] (eq (type (. prompts name)) :string name))
+  (each [name prompt (pairs prompts)] (eq (not= nil (prompt:match "^%u.*> $")) true name)))
 
 (fn picker-calls [expected]
   "Capture the actual provider and prompt for each action without opening a picker."
@@ -142,16 +136,14 @@
     (tset fzf method (fn [opts] [method opts.prompt])))
   (collect [name (pairs expected)] (values name ((. pickers name)))))
 
-(tset T "each core picker emits its standard prompt"
-  (fn []
-    (local prompts (child.lua_func #(. (require :config.pickers) :PROMPTS)))
-    (local calls (child.lua_func picker-calls providers))
-    (each [name method (pairs providers)]
-      (eq (. calls name) [method (. prompts name)] name))))
+(deftest T "each core picker emits its standard prompt"
+  (local prompts (child.lua_func #(. (require :config.pickers) :PROMPTS)))
+  (local calls (child.lua_func picker-calls providers))
+  (each [name method (pairs providers)]
+    (eq (. calls name) [method (. prompts name)] name)))
 
-(tset T "fzf-lua provides every picker the wiring calls"
-  (fn []
-    (local names (vim.list_extend (vim.tbl_values providers) [:resume]))
-    (eq (child.lua_func missing :fzf-lua names) [])))
+(deftest T "fzf-lua provides every picker the wiring calls"
+  (local names (vim.list_extend (vim.tbl_values providers) [:resume]))
+  (eq (child.lua_func missing :fzf-lua names) []))
 
 T

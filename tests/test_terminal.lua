@@ -25,7 +25,8 @@ local function _3_()
   result = child.lua_func(_4_)
   eq(result.hooks, 1)
   eq(result.state, first)
-  return eq(child.api.nvim_win_get_buf(first.win), first.buf)
+  eq(child.api.nvim_win_get_buf(first.win), first.buf)
+  return nil
 end
 T["repeated setup leaves one TermOpen hook and keeps the floating terminal"] = _3_
 local function _5_()
@@ -46,7 +47,8 @@ local function _5_()
   eventually(_6_, true, 2000)
   eq(child.api.nvim_get_current_buf(), term)
   neq(term, file)
-  return eq(child.api.nvim_get_mode().mode, "t")
+  eq(child.api.nvim_get_mode().mode, "t")
+  return nil
 end
 T["Ctrl-o in a terminal goes to the program, not the jumplist"] = _5_
 local function mapped_3f()
@@ -63,7 +65,8 @@ local function _8_()
   toggle()
   child.cmd("enew")
   eq(mapped_3f(), false)
-  return eq(child.fn.maparg("<C-o>", "n"), "")
+  eq(child.fn.maparg("<C-o>", "n"), "")
+  return nil
 end
 T["every terminal gets the Ctrl-o mapping, other buffers keep the jumplist"] = _8_
 local function _9_()
@@ -72,13 +75,15 @@ local function _9_()
   local buf = _local_10_.buf
   eq(child.api.nvim_win_is_valid(win), true)
   eq(child.api.nvim_win_get_config(win).relative, "editor")
-  return eq(child.api.nvim_get_option_value("buftype", {buf = buf}), "terminal")
+  eq(child.api.nvim_get_option_value("buftype", {buf = buf}), "terminal")
+  return nil
 end
 T["toggle opens a floating terminal"] = _9_
 local function _11_()
   local first = toggle()
   eq(toggle().win, nil)
-  return eq(toggle().buf, first.buf)
+  eq(toggle().buf, first.buf)
+  return nil
 end
 T["toggle closes and reopens the same terminal"] = _11_
 return T

@@ -7,26 +7,31 @@ local eq = _local_1_.eq
 local eventually = _local_1_.eventually
 local function _2_()
   local lines = {"                    *:restart*", ":restart [+cmd] [command]", "Restarts Nvim. See also |ZR|.", "", "", "A later paragraph that should not appear."}
-  return eq(commands.extract_help(lines, ":restart"), {":restart [+cmd] [command]", "Restarts Nvim. See also |ZR|."})
+  eq(commands.extract_help(lines, ":restart"), {":restart [+cmd] [command]", "Restarts Nvim. See also |ZR|."})
+  return nil
 end
 T["extract_help takes the prose after an anchor-only line"] = _2_
 local function _3_()
   local lines = {"                    *:w* *:write*", "                    *E502* *E503*", ":w[rite] [++opt]  Write the whole buffer.", ""}
-  return eq(commands.extract_help(lines, ":write"), {":w[rite] [++opt]  Write the whole buffer."})
+  eq(commands.extract_help(lines, ":write"), {":w[rite] [++opt]  Write the whole buffer."})
+  return nil
 end
 T["extract_help skips stacked tag/error lines before the prose"] = _3_
 local function _4_()
   local lines = {":[N]sp[lit] [++opt]\t\t\t*:sp* *:split*", "Split current window in two.", ""}
-  return eq(commands.extract_help(lines, ":split"), {":[N]sp[lit] [++opt]", "Split current window in two."})
+  eq(commands.extract_help(lines, ":split"), {":[N]sp[lit] [++opt]", "Split current window in two."})
+  return nil
 end
 T["extract_help keeps content sharing the anchor line, strips the tags"] = _4_
 local function _5_()
-  return eq(commands.extract_help({"nothing here"}, ":nope"), nil)
+  eq(commands.extract_help({"nothing here"}, ":nope"), nil)
+  return nil
 end
 T["extract_help returns nil when the tag is absent"] = _5_
 local function _6_()
   local lines = {"                    *:restart*", ":restart", "Restarts Nvim.", "", string.rep("-", 78), "A new section heading"}
-  return eq(commands.extract_help(lines, ":restart"), {":restart", "Restarts Nvim."})
+  eq(commands.extract_help(lines, ":restart"), {":restart", "Restarts Nvim."})
+  return nil
 end
 T["extract_help stops at a section rule"] = _6_
 local function _7_()
@@ -37,7 +42,8 @@ local function _7_()
   local result = assert(commands.extract_help(lines, ":Demo"))
   eq(#result, 25)
   eq(result[2], "")
-  return eq(result[25], "Line 23")
+  eq(result[25], "Line 23")
+  return nil
 end
 T["extract_help preserves a paragraph break and caps long entries at 25 lines"] = _7_
 local function _8_()
@@ -56,7 +62,8 @@ local function _8_()
     end
     _9_ = tbl_26_
   end
-  return eq(_9_, {{"Z", "jump to dir"}, {"edit", false}})
+  eq(_9_, {{"Z", "jump to dir"}, {"edit", false}})
+  return nil
 end
 T["normalize keeps a defined command over a bare built-in of the same name"] = _8_
 local live, child = dofile("tests/helpers/editor.lua")
@@ -82,7 +89,8 @@ local function _11_()
     end
     return tbl_26_
   end
-  return eq(child.lua_func(missing), {})
+  eq(child.lua_func(missing), {})
+  return nil
 end
 live["config.commands is wired"] = _11_
 local function _14_()
@@ -99,7 +107,8 @@ local function _14_()
   local function _16_()
     return require("config.pickers").PROMPTS.command_palette
   end
-  return eq(child.lua_func(prompt), child.lua_func(_16_))
+  eq(child.lua_func(prompt), child.lua_func(_16_))
+  return nil
 end
 live["the command palette reads its prompt from the shared standard"] = _14_
 local function preview(accept_3f)
@@ -140,14 +149,16 @@ local function preview(accept_3f)
   return result
 end
 local function _22_()
-  return eq(child.lua_func(preview, true), {displayed = "TestAlpha", text = {"Alpha body"}, chosen = "TestZulu", closed = true})
+  eq(child.lua_func(preview, true), {displayed = "TestAlpha", text = {"Alpha body"}, chosen = "TestZulu", closed = true})
+  return nil
 end
 live["the command palette previews help and prefills the chosen command"] = _22_
 local function _23_()
   local result = child.lua_func(preview, false)
   eq(result.closed, true)
   eq(result.chosen, nil)
-  return eq(child.fn.getcmdline(), "")
+  eq(child.fn.getcmdline(), "")
+  return nil
 end
 live["cancelling the command palette cleans up its preview and preserves the cmdline"] = _23_
 local function visible_preview_3f(text)
@@ -176,7 +187,8 @@ local function _25_()
   eventually(_28_, true)
   child.type_keys("<CR>")
   eventually(child.fn.getcmdline, item.name)
-  return eq(child.fn.mode(), "c")
+  eq(child.fn.mode(), "c")
+  return nil
 end
 live["Space ? displays a command preview and accepts the choice"] = _25_
 local function docs(name, definition)
@@ -187,7 +199,8 @@ local function docs(name, definition)
 end
 local function _30_()
   local text = string.lower(table.concat(docs("split"), "\n"))
-  return assert(text:find("split", 1, true))
+  assert(text:find("split", 1, true))
+  return nil
 end
 live["docs resolves a real built-in command via :help"] = _30_
 local function _31_()
@@ -202,7 +215,8 @@ local function _31_()
     return nil
   end
   child.lua_func(check_guide, "config-guide")
-  return child.lua_func(check_guide, "config-fennel")
+  child.lua_func(check_guide, "config-fennel")
+  return nil
 end
 live["both guides open in help and their links reach the documented sections"] = _31_
 local function _32_()
@@ -210,12 +224,14 @@ local function _32_()
   assert(done:find("will be lost", 1, true))
   assert(done:find("Space W", 1, true))
   eq(done:find("ReviewStack", 1, true), nil)
-  return assert(string.find(table.concat(docs("ReviewApprove"), "\n"), "sends an approval", 1, true))
+  assert(string.find(table.concat(docs("ReviewApprove"), "\n"), "sends an approval", 1, true))
+  return nil
 end
 live["the palette previews only the selected review entry"] = _32_
 local function _33_()
   eq(docs("NoHelpTagCmdXyz", "my definition"), {"my definition"})
-  return eq(docs("NoHelpTagCmdXyz"), {})
+  eq(docs("NoHelpTagCmdXyz"), {})
+  return nil
 end
 live["docs falls back to the definition, then to empty"] = _33_
 local function _34_()
@@ -224,7 +240,8 @@ local function _34_()
   end
   child.lua_func(_35_)
   eq(child.fn.mode(), "c")
-  return eq(child.fn.getcmdline(), "echo")
+  eq(child.fn.getcmdline(), "echo")
+  return nil
 end
 live["prefill puts the command on the cmdline without running it"] = _34_
 local function command(name)
@@ -239,12 +256,14 @@ local function command(name)
 end
 local function _38_()
   local item = command("KillPort")
-  return eq(docs(item.name, item.definition), {"Kill the process listening on a TCP port"})
+  eq(docs(item.name, item.definition), {"Kill the process listening on a TCP port"})
+  return nil
 end
 live["the command palette previews the Fennel command docstring"] = _38_
 local function _39_()
   child.api.nvim_create_user_command("CommandsProbe", "", {})
-  return eq(command("CommandsProbe").name, "CommandsProbe")
+  eq(command("CommandsProbe").name, "CommandsProbe")
+  return nil
 end
 live["list picks up registered user commands"] = _39_
 return T

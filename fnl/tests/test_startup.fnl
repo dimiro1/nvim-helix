@@ -1,4 +1,5 @@
 ;; Check initialization order and startup from outside the config directory.
+(import-macros {: deftest} :fnl.tests.macros)
 (local test (require :mini.test))
 (local child (test.new_child_neovim))
 (local eq test.expect.equality)
@@ -40,30 +41,28 @@
   ((. visits :config.review))
   {: leaders : loaded : configured : themes : calls})
 
-(tset T "leaders and options precede plugins, then features load and set up one at a time"
-  (fn []
-    (child.start ["-u" "NONE"])
-    (local result (child.lua_func trace-startup))
-    (eq result.leaders [" " " "])
-    (eq (. result.loaded 1) :config.plugins)
-    (eq result.configured result.loaded)
-    (eq result.themes [[:redshift-midnight :config.plugins]])
-    (eq result.calls [:files :changed_files])))
+(deftest T "leaders and options precede plugins, then features load and set up one at a time"
+  (child.start ["-u" "NONE"])
+  (local result (child.lua_func trace-startup))
+  (eq result.leaders [" " " "])
+  (eq (. result.loaded 1) :config.plugins)
+  (eq result.configured result.loaded)
+  (eq result.themes [[:redshift-midnight :config.plugins]])
+  (eq result.calls [:files :changed_files]))
 
-(tset T "an absolute -u finds the checkout, plugins, parsers and after files from another directory"
-  (fn []
-    (local cwd (.. (vim.fn.tempname) " other directory"))
-    (vim.fn.mkdir cwd :p)
-    (local init (vim.fn.fnamemodify "init.lua" ":p"))
-    (child.start ["--cmd" (.. "cd " (vim.fn.fnameescape cwd)) "-u" init])
-    (eq (child.lua_func #(vim.uv.cwd)) (vim.uv.fs_realpath cwd))
-    (eq child.g.colors_name :redshift-midnight)
-    (each [_ name (ipairs [:config.pickers :config.worktree_picker :config.picker_ui :config.project])]
-      (eq (child.lua_func (fn [module] (not (. package.loaded module))) name) true name))
-    (eq (child.fn.exists ":TermBackgroundToggle") 2)
-    (eq (child.lua_func #(vim.treesitter.language.add :go)) true)
-    (child.cmd "setfiletype go")
-    (eq (child.fn.exists ":GoAlternate") 2)
-    (eq (child.lua_func #(. (vim.fn.maparg " t" :n false true) :buffer)) 1)))
+(deftest T "an absolute -u finds the checkout, plugins, parsers and after files from another directory"
+  (local cwd (.. (vim.fn.tempname) " other directory"))
+  (vim.fn.mkdir cwd :p)
+  (local init (vim.fn.fnamemodify "init.lua" ":p"))
+  (child.start ["--cmd" (.. "cd " (vim.fn.fnameescape cwd)) "-u" init])
+  (eq (child.lua_func #(vim.uv.cwd)) (vim.uv.fs_realpath cwd))
+  (eq child.g.colors_name :redshift-midnight)
+  (each [_ name (ipairs [:config.pickers :config.worktree_picker :config.picker_ui :config.project])]
+    (eq (child.lua_func (fn [module] (not (. package.loaded module))) name) true name))
+  (eq (child.fn.exists ":TermBackgroundToggle") 2)
+  (eq (child.lua_func #(vim.treesitter.language.add :go)) true)
+  (child.cmd "setfiletype go")
+  (eq (child.fn.exists ":GoAlternate") 2)
+  (eq (child.lua_func #(. (vim.fn.maparg " t" :n false true) :buffer)) 1))
 
 T

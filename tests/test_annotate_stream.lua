@@ -4,7 +4,8 @@ local stream = require("config.annotate.stream")
 local T = test.new_set()
 local eq = test.expect.equality
 local function _1_()
-  return eq((require("config.annotate_stream") == stream), true)
+  eq((require("config.annotate_stream") == stream), true)
+  return nil
 end
 T["the original Lua path resolves to the same module"] = _1_
 T.splitter = test.new_set()
@@ -12,13 +13,15 @@ local function _2_()
   local split = stream.splitter()
   eq(split("{\"a\""), {})
   eq(split(":1}\n{\"b\""), {"{\"a\":1}"})
-  return eq(split(":2}\n"), {"{\"b\":2}"})
+  eq(split(":2}\n"), {"{\"b\":2}"})
+  return nil
 end
 T.splitter["returns complete lines and keeps the remainder"] = _2_
 local function _3_()
   local split = stream.splitter()
   eq(split("a\nb\nc"), {"a", "b"})
-  return eq(split("\n"), {"c"})
+  eq(split("\n"), {"c"})
+  return nil
 end
 T.splitter["returns several lines from one chunk"] = _3_
 local function _4_()
@@ -32,17 +35,20 @@ local function _4_()
   eq(first(""), {})
   eq(first("\n\nlast"), {text, ""})
   eq(second(" work\n"), {"pending work"})
-  return eq(first("\n"), {"last"})
+  eq(first("\n"), {"last"})
+  return nil
 end
 T.splitter["keeps separate byte fragments per stream and preserves blank lines"] = _4_
 T.parse_note = test.new_set()
 local function _5_()
-  return eq(stream.parse_note("{\"line\":12,\"symbol\":\"place_order\",\"summary\":\"s\",\"detail\":\"d\"}"), {line = 12, symbol = "place_order", summary = "s", detail = "d"})
+  eq(stream.parse_note("{\"line\":12,\"symbol\":\"place_order\",\"summary\":\"s\",\"detail\":\"d\"}"), {line = 12, symbol = "place_order", summary = "s", detail = "d"})
+  return nil
 end
 T.parse_note["reads a valid note"] = _5_
 local function _6_()
   local note = stream.parse_note(vim.json.encode({line = 0, symbol = "file", summary = "s", detail = "d"}))
-  return eq((note and note.line), 0)
+  eq((note and note.line), 0)
+  return nil
 end
 T.parse_note["accepts line 0 for the overview"] = _6_
 local function _7_()
@@ -73,14 +79,16 @@ local function _9_()
   eq(long, (string.rep("a", 79) .. "\226\128\166"))
   eq(summary_of("  hi  "), "hi")
   eq(summary_of(string.rep("a", 80)), string.rep("a", 80))
-  return eq(summary_of(string.rep("\206\187", 81)), (string.rep("\206\187", 79) .. "\226\128\166"))
+  eq(summary_of(string.rep("\206\187", 81)), (string.rep("\206\187", 79) .. "\226\128\166"))
+  return nil
 end
 T.parse_note["trims and truncates the summary to 80 characters"] = _9_
 local claude_tests = test.new_set()
 T["backends.claude"] = claude_tests
 local claude = stream.backends.claude
 local function _10_()
-  return eq(claude.argv("sonnet", "P"), {"claude", "-p", "P", "--model", "sonnet", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--output-format", "stream-json", "--verbose", "--include-partial-messages"})
+  eq(claude.argv("sonnet", "P"), {"claude", "-p", "P", "--model", "sonnet", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--output-format", "stream-json", "--verbose", "--include-partial-messages"})
+  return nil
 end
 claude_tests["builds the argv"] = _10_
 local function _11_()
@@ -97,7 +105,8 @@ local function _11_()
   eq(event({type = "stream_event", event = {type = "content_block_delta", delta = vim.NIL}}), nil)
   eq(event({type = "result", is_error = "false"}), nil)
   eq(claude.parse("not json"), nil)
-  return eq(claude.parse(""), nil)
+  eq(claude.parse(""), nil)
+  return nil
 end
 claude_tests["parses recorded event shapes"] = _11_
 local codex_tests = test.new_set()
@@ -105,7 +114,8 @@ T["backends.codex"] = codex_tests
 local codex = stream.backends.codex
 local function _12_()
   eq(codex.isolated, true)
-  return eq(codex.argv("model", "first\nsecond"), {"codex", "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--disable", "shell_tool", "--disable", "plugins", "--disable", "multi_agent", "--disable", "multi_agent_v2", "-c", "approval_policy=\"never\"", "-c", "web_search=\"disabled\"", "-c", "project_doc_max_bytes=0", "-c", "model_reasoning_effort=\"low\"", "--model", "model", "Use only the supplied context and source. Do not use tools.\n\nfirst\nsecond"})
+  eq(codex.argv("model", "first\nsecond"), {"codex", "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--disable", "shell_tool", "--disable", "plugins", "--disable", "multi_agent", "--disable", "multi_agent_v2", "-c", "approval_policy=\"never\"", "-c", "web_search=\"disabled\"", "-c", "project_doc_max_bytes=0", "-c", "model_reasoning_effort=\"low\"", "--model", "model", "Use only the supplied context and source. Do not use tools.\n\nfirst\nsecond"})
+  return nil
 end
 codex_tests["runs in an isolated directory and keeps the prompt in a single argument"] = _12_
 local function _13_()
@@ -123,7 +133,8 @@ local function _13_()
   eq(event({type = "item.completed", item = {type = "agent_message", phase = "commentary", text = "working"}}), nil)
   eq(event({type = "item.completed", item = {type = "reasoning", text = "thinking"}}), nil)
   eq(event({type = "item.updated", item = {type = "agent_message", text = "partial"}}), nil)
-  return eq(codex.parse("not json"), nil)
+  eq(codex.parse("not json"), nil)
+  return nil
 end
 codex_tests["parses final messages and terminal events"] = _13_
 return T
