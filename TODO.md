@@ -105,9 +105,9 @@ using the configuration. Check an item off after its behavior and tests agree.
     [GitHub](fnl/config/github.fnl) and [Worktrunk](fnl/config/worktrunk.fnl)
     operations. Keep workflow decisions and UI behavior with each feature.
 
-- [ ] **Keep unit test macros small and readable.** Try one Fennel macro
-  for a named [permalink test](fnl/tests/test_permalink.fnl). Compare it
-  with plain MiniTest and keep it only if the behavior is easier to see.
+- [x] **Keep unit test macros small and readable.** Use [`deftest`](fnl/tests/macros.fnlm)
+  in the [permalink tests](fnl/tests/test_permalink.fnl) to put the assertions
+  directly under the case name. Leave groups and hooks to MiniTest.
 
 ## Handwritten Lua
 

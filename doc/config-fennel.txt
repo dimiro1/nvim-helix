@@ -746,7 +746,16 @@ alongside the Fennel sources. For changes to this guide's help tags, run
 Writing a MiniTest suite in Fennel ~
 For a module you can call directly, follow fnl/tests/test_git.fnl.
 Use (local test (require :mini.test)) and (local T (test.new_set)).
-Register each behavior with (tset T "description" (fn [] ...)).
+In fnl/tests/test_permalink.fnl, deftest takes a MiniTest set, a case
+name and the forms to run for that case. >fennel
+    (import-macros {: deftest} :fnl.tests.macros)
+
+    (deftest remote "rejects what it cannot parse"
+      (eq (permalink.parse_remote "/local/bare/repo.git") nil)
+      (eq (permalink.parse_remote "") nil))
+<
+This expands to (tset remote "..." (fn [] ...)). MiniTest still controls
+when the body runs. Use test.new_set for groups and hooks as usual.
 
 For mappings or editor state, follow fnl/tests/test_options.fnl.
 Start with (local (T child) (dofile "tests/helpers/editor.lua")). The
