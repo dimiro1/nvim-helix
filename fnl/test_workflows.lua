@@ -1,6 +1,13 @@
 -- Exercise generated tasks with a scripted process boundary. No network or worktrees.
 local calls, replies = {}, {}
+local closed = false
 local function system(argv, opts, done)
+  if argv[1] == 'pending' then
+    return { close = function(_, on_close)
+      closed = true
+      on_close()
+    end }
+  end
   if argv[1] == 'git' or argv[1] == 'gh' or argv[1] == 'rg' then
     assert(opts.cwd == '/workspace')
   end
@@ -12,6 +19,12 @@ end
 local editor = setmetatable({ system = system }, { __index = vim })
 local env = setmetatable({ vim = editor }, { __index = _G })
 package.loaded['config.async'] = setfenv(assert(loadfile('lua/config/async.lua')), env)()
+-- A cancelled task must forward cancellation to the process handle.
+local pending = vim.async.run(require('config.async').system, { 'pending' })
+pending:close()
+local completed, reason = pending:pwait(2000)
+assert(closed and not completed and reason == 'closed')
+
 package.loaded['config.git'] = dofile('lua/config/git.lua')
 local github = dofile('lua/config/github.lua')
 package.loaded['config.github'] = github

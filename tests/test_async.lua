@@ -33,6 +33,24 @@ T['checked commands report stderr or fall back to exit status'] = function()
   eq(failure('exit 2'), 'sh: exit status 2')
 end
 
+T['an accepted empty result still exposes the exit code and both streams'] = function()
+  local function lookup()
+    local result = async.checked({ 'sh', '-c', 'printf note >&2; exit 1' }, {}, 1)
+    return { result.code, result.stdout, result.stderr }
+  end
+  eq(vim.async.run(lookup):wait(5000), { 1, '', 'note' })
+end
+
+T['command trims text in the requested directory without changing the editor cwd'] = function()
+  local cwd = vim.uv.cwd()
+  local dir = vim.fn.tempname() .. ' with spaces'
+  vim.fn.mkdir(dir, 'p')
+  local function pwd() return async.command({ 'pwd', '-P' }, dir) end
+  local path = vim.async.run(pwd):wait(5000)
+  eq(path, vim.uv.fs_realpath(dir))
+  eq(vim.uv.cwd(), cwd)
+end
+
 T['closing the task interrupts its pending process'] = function()
   local task = vim.async.run(async.system, { 'sleep', '10' })
   task:close()

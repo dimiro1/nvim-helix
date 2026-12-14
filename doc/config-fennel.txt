@@ -37,6 +37,7 @@ to the source that will survive the next build.
                              fnl/config/review.fnl
     Hooks for Lua features   fnl/config/autocmds.fnl
     Go buffer setup          fnl/ftplugin/go.fnl
+    Async process helpers    fnl/config/async.fnl
     Git operations           fnl/config/git.fnl
     GitHub CLI requests      fnl/config/github.fnl
     Worktrunk CLI requests   fnl/config/worktrunk.fnl
