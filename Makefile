@@ -14,7 +14,7 @@ export _ZO_DATA_DIR := $(XDG)/zoxide
 # isolated state dir: workspace sessions from tests stay out of ~/.local/state
 export XDG_STATE_HOME := $(XDG)/state
 
-.PHONY: bootstrap test test-review-live run check palettes extras install-extras clean
+.PHONY: bootstrap test fennel test-fennel test-review-live run check palettes extras install-extras clean
 
 $(XDG)/config/nvim:
 	mkdir -p $(XDG)/config $(XDG)/zoxide
@@ -31,6 +31,36 @@ bootstrap: $(XDG)/config/nvim
 test: export CLAUDE_CONFIG_DIR := $(XDG)/claude
 test: bootstrap
 	nvim --headless -c "lua require('mini.test').setup()" -c "lua MiniTest.run($(if $(FILE),{ collect = { find_files = function() return { '$(FILE)' } end } }))"
+
+# Compile every module before replacing any working Lua files.
+FENNEL ?= fennel
+FENNEL_MODULES := keymap_actions keymap_specs keymaps
+FENNEL_FTPLUGINS :=
+fennel test-fennel:
+	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	compile() { \
+		src="$$1"; out="$$2"; \
+		mkdir -p "$$tmp/$$(dirname "$$out")"; \
+		echo "-- Generated from $$src by make fennel. Edit the Fennel source." > "$$tmp/$$out"; \
+		$(FENNEL) --globals vim --compile "$$src" >> "$$tmp/$$out"; \
+	}; \
+	for name in $(FENNEL_MODULES); do \
+		compile "fnl/config/$$name.fnl" "lua/config/$$name.lua"; \
+	done; \
+	for name in $(FENNEL_FTPLUGINS); do \
+		compile "fnl/ftplugin/$$name.fnl" "after/ftplugin/$$name.lua"; \
+	done; \
+	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua); do \
+		if [ "$@" = fennel ]; then \
+			mkdir -p "$$(dirname "$$out")"; mv "$$tmp/$$out" "$$out"; \
+		else diff -u "$$out" "$$tmp/$$out"; fi; \
+	done; \
+	if [ "$@" = test-fennel ]; then \
+		$(FENNEL) fnl/test_keymap_macros.fnl; \
+		$(FENNEL) fnl/test_commands.fnl; \
+		nvim --clean -l fnl/test_keymap_specs.lua; \
+	fi
 
 # Optional real GitHub compatibility check; the default suite mocks gh only.
 # Supply a repo, stack number, and the known open PR order (comma-separated).

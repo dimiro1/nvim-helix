@@ -1,0 +1,153 @@
+(fn lazy-call [module method ...]
+  "Build a callback that requires the module only when the mapping runs."
+  `(fn [] ((. (require ,module) ,method) ,...)))
+
+(fn defkeys [{: bindings : textobjects : motions}]
+  "Validate and expand keymaps, paired text objects and motions into mapping rows."
+  (local specs (sequence))
+  (local seen {})
+  (fn add [modes lhs action desc opts]
+    "Check each mode for collisions before emitting a row with named options."
+    (assert (and (= :string (type desc)) (desc:find "%S"))
+            (.. "Missing description for " lhs))
+    (local mode-list (if (= :string (type modes)) [modes] modes))
+    (assert (> (length mode-list) 0) (.. "Missing mode for " lhs))
+    (each [_ mode (ipairs mode-list)]
+      (assert (mode:match "^[nxsoictlv]$") (.. "Invalid mode for " lhs))
+      (local key (.. mode " " lhs))
+      (assert (not (. seen key)) (.. "Duplicate mapping: " key))
+      (tset seen key true))
+    (local row [modes lhs action desc])
+    (when (not= nil opts)
+      (assert (and (table? opts) (not (sequence? opts))) "Expected mapping options in {}")
+      (each [key value (pairs opts)]
+        (assert (or (= key :expr) (= key :remap) (= key :replace_keycodes))
+                (.. "Unknown mapping option " (tostring key) " for " lhs))
+        (assert (= :boolean (type value)) (.. "Expected boolean for " key " on " lhs))
+        (tset row key value)))
+    (table.insert specs row))
+
+  (each [_ binding (ipairs bindings)]
+    (assert (<= 4 (length binding) 5) "Expected [modes lhs action desc options?]")
+    (add (unpack binding)))
+
+  (each [_ [key capture label] (ipairs textobjects)]
+    (fn select [part]
+      "Select the inner or outer capture when the mapping runs."
+      (lazy-call :nvim-treesitter-textobjects.select :select_textobject
+                 (.. "@" capture "." part) :textobjects))
+    (add [:x :o] (.. "i" key) (select :inner) (.. label " (inner)"))
+    (add [:x :o] (.. "a" key) (select :outer) (.. label " (around)")))
+
+  (each [_ [key query label] (ipairs motions)]
+    (fn move [method]
+      "Jump to a matching Tree-sitter capture in the requested direction."
+      (lazy-call :nvim-treesitter-textobjects.move method query :textobjects))
+    (add [:n :x :o] (.. "]" key) (move :goto_next_start) (.. "Next " label))
+    (add [:n :x :o] (.. "[" key) (move :goto_previous_start) (.. "Previous " label)))
+  specs)
+
+(fn augroup [name ...]
+  "Replace one native augroup and bind each enclosed autocmd to its group ID."
+  (local group (gensym :group))
+  (local block `(let [,group (vim.api.nvim_create_augroup ,name {:clear true})]))
+  (each [_ form (ipairs [...])]
+    (assert (and (list? form) (sym? (. form 1) :autocmd)) "Expected (autocmd event opts [args] ...)")
+    (local [_ event opts params & body] form)
+    (assert (and (table? opts) (not (sequence? opts))) "Expected autocmd options in {}")
+    (assert (and (= nil opts.group) (= nil opts.callback))
+            "augroup supplies :group and :callback")
+    (assert (not (and opts.buf opts.pattern)) "Choose :buf or :pattern")
+    (local enabled opts.when)
+    (set opts.when nil)
+    (set opts.group group)
+    (if opts.command
+        (assert (not params) "An Ex command cannot also have a callback")
+        (do
+          (assert (and (sequence? params) (> (length body) 0)) "Missing autocmd callback")
+          ;; Neovim removes a callback that returns a truthy value.
+          (table.insert body (sym :nil))
+          (set opts.callback `(fn ,params ,(unpack body)))))
+    (local register `(vim.api.nvim_create_autocmd ,event ,opts))
+    (table.insert block (if (= nil enabled) register `(when ,enabled ,register))))
+  (table.insert block (sym :nil))
+  block)
+
+(fn defasync [name params ...]
+  "Define a function returning a named Neovim task, with an optional docstring."
+  (assert (and (sym? name) (sequence? params)) "Expected (defasync name [args] ...)")
+  (local body [...])
+  (local doc (when (and (> (length body) 1) (= :string (type (. body 1))))
+               (table.remove body 1)))
+  (local run `(vim.async.run ,(tostring name) (fn [] ,(unpack body))))
+  (if doc `(fn ,name ,params ,doc ,run) `(fn ,name ,params ,run)))
+
+;; Inspired by nvim-laurel's command! (github.com/aileot/nvim-laurel).
+(fn command! [name doc handler options]
+  "Register a native command with its callback and options. Supply :buffer for a local command."
+  (assert (and (= :string (type name)) (name:match "^[A-Z]%w*$"))
+          "Expected a capitalized Neovim command name")
+  (assert (and (= :string (type doc)) (doc:find "%S")) "Missing command description")
+  (assert handler "Missing command callback")
+  (local opts (if (= nil options) {} options))
+  (assert (and (table? opts) (not (sequence? opts))) "Expected command options in {}")
+  (assert (= nil opts.desc) "Command description already supplied")
+  (local buf opts.buffer)
+  (set opts.buffer nil)
+  (set opts.desc doc)
+  (if (= nil buf)
+      `(vim.api.nvim_create_user_command ,name ,handler ,opts)
+      `(vim.api.nvim_buf_create_user_command ,buf ,name ,handler ,opts)))
+
+(fn defcommand [name doc params ...]
+  "Define a command with setup and run functions. Only the interactive entry point prompts."
+  (assert (sym? name) "Expected a command name symbol")
+  (assert (and (sequence? params) (<= (length params) 2))
+          "Expected [] or [argument options]")
+  (local [arg spec] params)
+  (local opts (if (= nil spec) {} spec))
+  (assert (or (= (length params) 0) (sym? arg)) "Expected an argument binding")
+  (assert (and (table? opts) (not (sequence? opts))) "Expected command options in {}")
+  (each [key _ (pairs opts)]
+    (assert (or (= key :parse) (= key :prompt) (= key :complete) (= key :nargs))
+            (.. "Unknown command option " (tostring key))))
+  ;; Let Neovim split multi-argument commands, including escaped spaces.
+  (when (not= nil opts.nargs)
+    (assert (or (= opts.nargs "*") (= opts.nargs "+")) "Expected :nargs * or +")
+    (assert (= nil opts.prompt) "A prompt supplies only one argument"))
+  (when (not= nil opts.parse)
+    (assert (or (sym? opts.parse) (list? opts.parse)) "Expected a parser function"))
+  (when (not= nil opts.prompt)
+    (assert (and (= :string (type opts.prompt)) (opts.prompt:find "%S"))
+            "Expected a nonempty prompt"))
+  (assert (> (length [...]) 0) "Missing command body")
+  (local raw (gensym :raw))
+  (local run (gensym :run))
+  (local cmd (gensym :cmd))
+  (local args (if arg [raw] []))
+  (local execute
+    (if opts.parse
+        `(let [(,arg err#) (,opts.parse ,raw)]
+           (if (or err# (= nil ,arg))
+               (vim.notify (or err# ,(.. "Invalid " (tostring arg))) vim.log.levels.ERROR)
+               (do ,...)))
+        arg `(let [,arg ,raw] ,...)
+        `(do ,...)))
+  (local invoke
+    (if opts.prompt
+        `(if (= (. ,cmd :args) "")
+             (vim.ui.input {:prompt ,opts.prompt}
+               (fn [input#] (when (and input# (not= "" input#)) (,run input#))))
+             (,run (. ,cmd :args)))
+        opts.nargs `(,run (. ,cmd :fargs))
+        arg `(,run (. ,cmd :args))
+        `(,run)))
+  (local options {:nargs (or opts.nargs (if opts.prompt "?" arg 1 0))
+                  :complete opts.complete})
+  (local register (command! (tostring name) doc `(fn [,cmd] ,invoke nil) options))
+  `(local ,name
+     (let [,run (fn ,args ,doc ,execute)]
+       {:run ,run
+        :setup (fn [] ,register)})))
+
+{: defkeys : lazy-call : augroup : defasync : command! : defcommand}

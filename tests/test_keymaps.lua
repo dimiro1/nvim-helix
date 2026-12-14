@@ -11,6 +11,28 @@ local T = MiniTest.new_set({
 
 local eq = MiniTest.expect.equality
 
+T['the generated declarations own every global spec and its mapping options'] = function()
+  child.lua([[
+    local generated = assert(package.loaded['config.keymap_specs'])
+    assert(require('config.keymaps').specs == generated)
+    local seen = {}
+    for _, spec in ipairs(generated) do
+      local modes = type(spec[1]) == 'table' and spec[1] or { spec[1] }
+      for _, mode in ipairs(modes) do
+        local key = mode .. ' ' .. spec[2]
+        assert(not seen[key], 'Duplicate mapping: ' .. key)
+        seen[key] = true
+        local info = vim.fn.maparg(spec[2], mode, false, true)
+        assert((info.callback or info.rhs) == spec[3], key)
+        assert(info.desc == spec[4] and info.silent == 1, key)
+        assert(info.expr == (spec.expr and 1 or 0), key)
+        assert(info.noremap == (spec.remap and 0 or 1), key)
+        assert(info.replace_keycodes == (spec.expr and spec.replace_keycodes ~= false and 1 or 0), key)
+      end
+    end
+  ]])
+end
+
 T['every spec in the keymap data is mapped'] = function()
   local unmapped = child.lua_get([[(function()
     local out = {}
