@@ -11,6 +11,11 @@ using the configuration. Check an item off after its behavior and tests agree.
 
 ## Backlog
 
+- [ ] **Configuration cleanup** — review the whole config one feature at
+  a time, including handwritten Lua and Fennel. Remove dead code, simplify
+  repeated logic, and add or update docstrings where needed. Keep comments
+  that explain implementation choices. Regenerate Lua from its sources
+  and verify behavior after each change.
 - [ ] **Feature ownership** — move the remaining groups out of the shared
   [autocommands module](fnl/config/autocmds.fnl) as their features move.
   Track LSP, annotations, statusline, command-line completion, and Tree-sitter.
