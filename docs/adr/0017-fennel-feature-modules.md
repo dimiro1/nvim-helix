@@ -84,6 +84,14 @@ decide when to run them and how to present the result.
   including partial results and completion. Workspace commands own
   terminal prompts and the decision to switch or keep the current layout.
 
+[Permalinks](../../fnl/config/permalink.fnl) keep host formats, path
+encoding and line ranges together. Registering the command and building
+a link from a supplied remote need only Neovim. For the current buffer,
+`get` checks for a file and a Git root before loading `config.git`. It
+checks the file for local changes only after building a link. The
+[workflow checks](../../fnl/test_workflows.fnl) exercise the standalone
+paths before making the Git module available.
+
 Keep a tool specific to one feature with that feature. The
 [explorer](../../fnl/config/explorer.fnl) owns its ripgrep scan and
 [processes](../../fnl/config/processes.fnl) owns listener discovery with

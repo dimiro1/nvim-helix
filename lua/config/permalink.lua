@@ -1,5 +1,4 @@
 -- Generated from fnl/config/permalink.fnl by make fennel. Edit the Fennel source.
-local git = require("config.git")
 local levels = vim.log.levels
 local hosts = {{name = "GitHub", match = "github%.com", path_format = "%s/blob/%s/%s", range_format = "#L%d-L%d"}, {name = "GitLab", match = "gitlab%.com", path_format = "%s/-/blob/%s/%s", range_format = "#L%d-%d"}, {name = "Codeberg", match = "codeberg%.org", path_format = "%s/src/commit/%s/%s", range_format = "#L%d-L%d"}}
 local function find_host(host)
@@ -71,6 +70,7 @@ local function build(url, opts)
   end
 end
 local function remote_url(root)
+  local git = require("config.git")
   local url = git.origin(root)
   if (url ~= "") then
     return url
@@ -79,12 +79,17 @@ local function remote_url(root)
   end
 end
 local function head_commit(root)
+  local git = require("config.git")
   local sha = git.head(root)
   if (sha ~= "") then
     return sha
   else
     return nil
   end
+end
+local function dirty_3f(root, path)
+  local git = require("config.git")
+  return git.dirty(root, path)
 end
 local function current_range(leave_visual_3f)
   local mode = vim.fn.mode()
@@ -118,7 +123,7 @@ local function get(range)
       return nil, err
     elseif (nil ~= case_18_) then
       local url = case_18_
-      return {url = url, dirty = ((path ~= nil) and git.dirty(root, path))}
+      return {url = url, dirty = ((path ~= nil) and dirty_3f(root, path))}
     else
       return nil
     end
@@ -166,4 +171,4 @@ local function setup()
   end
   return vim.api.nvim_create_user_command("Permalink", _26_, {range = true, nargs = "?", complete = _29_, desc = "Copy (or open) a commit-pinned link to the current file lines"})
 end
-return {hosts = hosts, find_host = find_host, parse_remote = parse_remote, anchor = anchor, build = build, remote_url = remote_url, head_commit = head_commit, dirty = git.dirty, current_range = current_range, get = get, copy = copy, open = open, setup = setup}
+return {hosts = hosts, find_host = find_host, parse_remote = parse_remote, anchor = anchor, build = build, remote_url = remote_url, head_commit = head_commit, dirty = dirty_3f, current_range = current_range, get = get, copy = copy, open = open, setup = setup}

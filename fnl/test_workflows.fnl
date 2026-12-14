@@ -1,4 +1,4 @@
-;; Check process arguments, cancellation and errors using scripted replies.
+;; Check when workflows need external tools, then verify arguments and errors with scripted replies.
 (var calls [])
 (var replies [])
 (var closed false)
@@ -37,6 +37,23 @@
 (pending:close)
 (local (completed reason) (pending:pwait 2000))
 (assert (and closed (not completed) (= reason :closed)))
+
+;; A supplied remote and commit are enough to format a link in clean Neovim.
+(local permalink (dofile "lua/config/permalink.lua"))
+(permalink.setup)
+(assert (= 2 (vim.fn.exists ":Permalink")))
+(assert (= (permalink.build "git@gitlab.com:team/demo.git"
+                           {:commit :abc123 :path "src/a #1.lua" :range [9 3]})
+           "https://gitlab.com/team/demo/-/blob/abc123/src/a%20%231.lua#L3-9"))
+(local (unnamed unnamed-error) (permalink.get))
+(assert (and (not unnamed) (= unnamed-error "buffer has no file")))
+(local plain (vim.fn.tempname))
+(vim.fn.mkdir plain :p)
+(vim.api.nvim_buf_set_name 0 (.. plain "/file.txt"))
+(local (outside outside-error) (permalink.get))
+(assert (and (not outside) (= outside-error "not in a git repository")))
+(vim.cmd.enew)
+(assert (not (. package.loaded :config.git)) "Permalinks loaded Git before finding a repository")
 
 (tset package.loaded :config.git (dofile "lua/config/git.lua"))
 (local github (dofile "lua/config/github.lua"))

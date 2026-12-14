@@ -567,6 +567,16 @@ may contain newlines, use git.raw with Git's -z flag to preserve the NUL
 separators. The statusline reads HEAD with git.branch during buffer events
 and uses the cached value while drawing.
 
+If you already have a remote and commit, format a link directly. >
+    (local permalink (require :config.permalink))
+    (permalink.build "git@gitlab.com:team/demo.git"
+                     {:commit :abc123 :path "src/main.lua" :range [3 9]})
+<
+This returns https://gitlab.com/team/demo/-/blob/abc123/src/main.lua#L3-9
+without loading Git. To link the current buffer, use (permalink.get [3 9]).
+It looks up the repository and returns a table with :url and :dirty.
+Both functions return nil and a message on failure.
+
 Inside a task, (github.repository root) resolves the repository from the
 origin remote. Use github.api for a repository REST endpoint or
 github.graphql for a query. See fnl/config/review/github.fnl for a caller

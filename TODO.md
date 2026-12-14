@@ -64,9 +64,11 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Share [project paths](fnl/config/project.fnl) between file search
       and the [explorer](fnl/config/explorer.fnl). Verify they follow the
       focused buffer without loading sessions or moving the active worktree.
-    - [ ] Check whether [permalink formatting](fnl/config/permalink.fnl)
-      can work without loading Git. Keep remote lookup and dirty-file checks
-      with the actions that need them.
+    - [x] Register and [format permalinks](fnl/config/permalink.fnl) with
+      Neovim alone. [Verify](fnl/test_workflows.fnl) that unnamed buffers
+      and files outside a repository need no Git module.
+    - [ ] Keep [command discovery and help](fnl/config/commands.fnl)
+      usable without picker UI. Load previews when opening the palette.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.

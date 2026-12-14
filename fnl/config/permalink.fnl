@@ -1,6 +1,5 @@
 ;; Copy or open a link to the current file and lines at a specific commit.
 (import-macros {: command!} :fnl.config.macros)
-(local git (require :config.git))
 (local levels vim.log.levels)
 
 (local hosts
@@ -52,13 +51,20 @@
 
 (fn remote-url [root]
   "Return the origin URL when configured."
+  (local git (require :config.git))
   (local url (git.origin root))
   (when (not= url "") url))
 
 (fn head-commit [root]
   "Return the commit to link to, or nil for an unborn branch."
+  (local git (require :config.git))
   (local sha (git.head root))
   (when (not= sha "") sha))
+
+(fn dirty? [root path]
+  "Check whether the linked file has changes missing from the pinned commit."
+  (local git (require :config.git))
+  (git.dirty root path))
 
 (fn current-range [leave-visual?]
   "Read selection endpoints or the cursor line. Optionally leave Visual mode afterward."
@@ -82,7 +88,7 @@
       (let [path (vim.fs.relpath root file)]
         (case (build remote {: path :commit (head-commit root) : range})
           (nil err) (values nil err)
-          url {: url :dirty (and (not= path nil) (git.dirty root path))}))))
+          url {: url :dirty (and (not= path nil) (dirty? root path))}))))
 
 (fn share [range verb action]
   "Run the action on a link and warn about local edits only after success."
@@ -110,5 +116,5 @@
             {:range true :nargs "?" :complete (fn [] [:copy :open])}))
 
 {: hosts :find_host find-host :parse_remote parse-remote : anchor : build
- :remote_url remote-url :head_commit head-commit :dirty git.dirty
+ :remote_url remote-url :head_commit head-commit :dirty dirty?
  :current_range current-range : get : copy : open : setup}
