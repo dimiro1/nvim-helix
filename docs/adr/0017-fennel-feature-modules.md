@@ -53,6 +53,15 @@ decide when to run them and how to present the result.
   including partial results and completion. Workspace commands own
   terminal prompts and the decision to switch or keep the current layout.
 
+Keep a tool specific to one feature with that feature. The
+[explorer](../../fnl/config/explorer.fnl) owns its ripgrep scan and
+[processes](../../fnl/config/processes.fnl) owns listener discovery with
+`lsof` and `ps`. Both tasks need only Neovim and the
+[async helper](../../fnl/config/async.fnl) to run their tools. The explorer
+loads Git when filtering a directory and workspace functions when choosing
+where to browse. The old `config.workflows` entry points forward calls to
+the feature that owns the task.
+
 ## Pickers and workspace sessions
 
 [Workspace sessions](../../fnl/config/worktrees.fnl) use only Neovim.

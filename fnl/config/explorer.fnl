@@ -1,11 +1,19 @@
 ;; Browse directories and search the workspace while respecting Git ignores.
-(local git (require :config.git))
-(local workspaces (require :config.worktrees))
-(local explorer {:directory_entries (. (require :config.workflows) :directory_entries)})
+(import-macros {: async-fn} :fnl.config.macros)
+(local async (require :config.async))
 (var scan nil)
+
+(async-fn directory-entries [root]
+  "List unique directories using NUL-delimited paths so filenames may contain newlines."
+  (let [files (async.checked [:rg "--files" "--hidden" "-g" "!.git" "-0"] {:cwd root} 1)
+        dirs {}]
+    (each [path (vim.gsplit files.stdout "\0" {:plain true :trimempty true})]
+      (tset dirs (vim.fs.dirname path) true))
+    (doto (vim.tbl_keys dirs) (table.sort))))
 
 (fn dir-entries [dir]
   "List the parent, sorted directories and sorted files, skipping .git and ignored names."
+  (local git (require :config.git))
   (local names (icollect [name (vim.fs.dir dir)] (when (not= name ".git") name)))
   (local ignored (git.ignored dir names))
   (local dirs [])
@@ -44,8 +52,11 @@
      :format_item vim.fn.strtrans}
     (fn [dir] (when dir (browse (vim.fs.joinpath root dir))))))
 
+(local explorer {:directory_entries directory-entries :dir_entries dir-entries :explorer browse})
+
 (fn directories []
   "Start a workspace scan. Only the latest request in the original window may open a picker."
+  (local workspaces (require :config.worktrees))
   (local root (workspaces.workspace_root))
   (local win (vim.api.nvim_get_current_win))
   (local previous scan)
@@ -64,15 +75,15 @@
 
 (fn explorer-buffer-dir []
   "Browse the focused buffer's directory in the picker."
+  (local workspaces (require :config.worktrees))
   (browse (workspaces.buffer_dir)))
 
 (fn browse-workspace []
   "Open the workspace root with Neovim's built-in directory browser."
+  (local workspaces (require :config.worktrees))
   (edit (workspaces.workspace_root)))
 
 (doto explorer
-  (tset :dir_entries dir-entries)
-  (tset :explorer browse)
   (tset :directories directories)
   (tset :explorer_buffer_dir explorer-buffer-dir)
   (tset :browse_workspace browse-workspace))

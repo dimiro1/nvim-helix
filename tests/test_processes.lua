@@ -81,7 +81,7 @@ T['in a live instance']['typed, prompted and Lua arguments share validation'] = 
       table.insert(notices, msg)
     end
     local task = { on_complete = function() end }
-    require('config.workflows').listeners = function(port)
+    processes.processes_on_port = function(port)
       table.insert(ports, port)
       return task
     end
@@ -164,9 +164,8 @@ end
 T['in a live instance']['several listeners go through vim.ui.select'] = function()
   local result = in_child(LISTENER .. [[
     local proc = processes.processes_on_port(port):wait(5000)[1]
-    local workflows = require('config.workflows')
-    local lookup = workflows.listeners
-    workflows.listeners = function()
+    local lookup = processes.processes_on_port
+    processes.processes_on_port = function()
       return vim.async.run(function()
         return {
           { pid = proc.pid, name = 'first' },
@@ -189,7 +188,7 @@ T['in a live instance']['several listeners go through vim.ui.select'] = function
     end
 
     processes.kill(port):wait(5000)
-    workflows.listeners = lookup
+    processes.processes_on_port = lookup
     local gone = vim.wait(10000, function()
       return #processes.processes_on_port(port):wait(5000) == 0
     end, 100)

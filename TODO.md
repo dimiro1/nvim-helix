@@ -12,9 +12,6 @@ using the configuration. Check an item off after its behavior and tests agree.
   and verify behavior after each change.
   - [x] Retire the old glossary and assistant instructions. Keep the workspace
     definition in the worktree ADR and link annotation tests to the CI workflow.
-  - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
-    Move each file to Fennel unless there is a specific reason it must stay
-    handwritten. Document that reason for every exception.
   - [ ] **Review declarative configuration for readability.** Compare a
     real edit using direct calls, a table or a small DSL. What gets easier
     to read or change? Which mistakes does it prevent? Weigh those gains
@@ -45,6 +42,12 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Review [annotation dependencies](docs/adr/0017-fennel-feature-modules.md#annotations).
       Restore cached notes without loading context gathering or the CLI
       runner. Load temporary document handling only for LSP lookups.
+    - [x] Keep ripgrep scans in the explorer and listener lookups in
+      processes. [Check both tasks](fnl/test_workflows.fnl) with only
+      the shared async helper and preserve the original Lua entry points.
+  - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
+    Move each file to Fennel unless there is a specific reason it must stay
+    handwritten. Document that reason for every exception.
   - [x] Give each source file a short note explaining its purpose.
   - [x] Add docstrings to named Fennel functions and macros, including
     keymaps, autocommands, processes, terminal colors and Zoxide.

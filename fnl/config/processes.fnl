@@ -1,5 +1,6 @@
 ;; Let :KillPort identify listeners and ask before stopping a process.
-(import-macros {: defcommand} :fnl.config.macros)
+(import-macros {: async-fn : defcommand} :fnl.config.macros)
+(local async (require :config.async))
 
 (fn parse-pids [lines]
   "Return each listening PID once, even when lsof reports several sockets for it."
@@ -14,9 +15,14 @@
   "Show the executable name and PID in both the picker and the confirmation prompt."
   (string.format "%s (PID %d)" proc.name proc.pid))
 
-(fn processes-on-port [port]
-  "Start a task that finds processes listening on the given TCP port."
-  ((. (require :config.workflows) :listeners) port parse-pids))
+(async-fn processes-on-port [port parser]
+  "Resolve each listening PID once, using ? if the process exits before ps runs."
+  (let [sockets (async.checked [:lsof "-nP" (.. "-iTCP:" port) "-sTCP:LISTEN" "-t"] {} 1)
+        pids ((or parser parse-pids) (vim.split sockets.stdout "\n"))]
+    (icollect [_ pid (ipairs pids)]
+      (let [proc (async.checked [:ps "-p" (tostring pid) "-o" "comm="] {} 1)
+            name (proc.stdout:gsub "%s+$" "")]
+        {: pid :name (if (= name "") "?" (vim.fs.basename name))}))))
 
 (fn confirm [label]
   "Ask before stopping a listener. Pressing Enter declines by default."
@@ -46,15 +52,18 @@
       n
       (values nil (.. "invalid port: " (tostring raw)))))
 
+(local processes {:parse_pids parse-pids : format :processes_on_port processes-on-port : confirm})
+
 (defcommand KillPort
   "Kill the process listening on a TCP port"
   [port {:parse parse-port :prompt "Kill port: "}]
-  (local lookup (processes-on-port port))
+  (local lookup (processes.processes_on_port port))
   (lookup:on_complete
     (fn [err procs]
       (if err (vim.notify (tostring err) vim.log.levels.ERROR)
           (choose-listener port procs))))
   lookup)
 
-{:setup KillPort.setup :kill KillPort.run
- :parse_pids parse-pids : format :processes_on_port processes-on-port : confirm}
+(doto processes
+  (tset :setup KillPort.setup)
+  (tset :kill KillPort.run))

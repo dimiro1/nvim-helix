@@ -1,9 +1,21 @@
 -- Generated from fnl/config/explorer.fnl by make fennel. Edit the Fennel source.
-local git = require("config.git")
-local workspaces = require("config.worktrees")
-local explorer = {directory_entries = require("config.workflows").directory_entries}
+local async = require("config.async")
 local scan = nil
+local function directory_entries(root)
+  local function _1_()
+    local files = async.checked({"rg", "--files", "--hidden", "-g", "!.git", "-0"}, {cwd = root}, 1)
+    local dirs = {}
+    for path in vim.gsplit(files.stdout, "\0", {plain = true, trimempty = true}) do
+      dirs[vim.fs.dirname(path)] = true
+    end
+    local tmp_9_ = vim.tbl_keys(dirs)
+    table.sort(tmp_9_)
+    return tmp_9_
+  end
+  return vim.async.run("directory-entries", _1_)
+end
 local function dir_entries(dir)
+  local git = require("config.git")
   local names
   do
     local tbl_26_ = {}
@@ -50,10 +62,10 @@ local function browse(path)
   local dir = vim.fs.normalize(path, {plain = true})
   local ui = require("config.picker_ui")
   local preview, close_preview = ui.path_preview()
-  local function _5_(_241)
+  local function _6_(_241)
     return preview(vim.fs.joinpath(dir, _241))
   end
-  local function _6_(entry)
+  local function _7_(entry)
     close_preview()
     if entry then
       local target = vim.fs.joinpath(dir, entry)
@@ -66,19 +78,21 @@ local function browse(path)
       return nil
     end
   end
-  return vim.ui.select(dir_entries(dir), {kind = "explorer", prompt = (vim.fn.fnamemodify(dir, ":~") .. "/"), format_item = vim.fn.strtrans, preview_item = _5_}, _6_)
+  return vim.ui.select(dir_entries(dir), {kind = "explorer", prompt = (vim.fn.fnamemodify(dir, ":~") .. "/"), format_item = vim.fn.strtrans, preview_item = _6_}, _7_)
 end
 local function pick_directory(root, entries)
-  local function _9_(dir)
+  local function _10_(dir)
     if dir then
       return browse(vim.fs.joinpath(root, dir))
     else
       return nil
     end
   end
-  return vim.ui.select(entries, {kind = "directories", prompt = (vim.fn.fnamemodify(root, ":~") .. "/**/"), format_item = vim.fn.strtrans}, _9_)
+  return vim.ui.select(entries, {kind = "directories", prompt = (vim.fn.fnamemodify(root, ":~") .. "/**/"), format_item = vim.fn.strtrans}, _10_)
 end
+local explorer = {directory_entries = directory_entries, dir_entries = dir_entries, explorer = browse}
 local function directories()
+  local workspaces = require("config.worktrees")
   local root = workspaces.workspace_root()
   local win = vim.api.nvim_get_current_win()
   local previous = scan
@@ -88,7 +102,7 @@ local function directories()
     previous:close()
   else
   end
-  local function _12_(err, entries)
+  local function _13_(err, entries)
     if (scan == task) then
       scan = nil
       if ((win == vim.api.nvim_get_current_win()) and (root == workspaces.workspace_root())) then
@@ -106,17 +120,17 @@ local function directories()
       return nil
     end
   end
-  task:on_complete(_12_)
+  task:on_complete(_13_)
   return task
 end
 local function explorer_buffer_dir()
+  local workspaces = require("config.worktrees")
   return browse(workspaces.buffer_dir())
 end
 local function browse_workspace()
+  local workspaces = require("config.worktrees")
   return edit(workspaces.workspace_root())
 end
-explorer["dir_entries"] = dir_entries
-explorer["explorer"] = browse
 explorer["directories"] = directories
 explorer["explorer_buffer_dir"] = explorer_buffer_dir
 explorer["browse_workspace"] = browse_workspace

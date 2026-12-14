@@ -461,7 +461,7 @@ a completion callback.
 await-system is a local name for config.async.checked. It yields while
 the process runs and raises an error on failure. Pass an extra exit code
 only when the tool uses that code for an expected empty result. The file
-search in fnl/config/workflows.fnl accepts 1 for no matches.
+search in fnl/config/explorer.fnl accepts 1 for no matches.
 
 When a failed command can still produce a useful result, use
 config.async.system to keep both output streams. In fnl/config/worktrunk.fnl
