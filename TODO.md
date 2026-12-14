@@ -10,6 +10,8 @@ using the configuration. Check an item off after its behavior and tests agree.
   repeated logic, and add or update docstrings where needed. Keep comments
   that explain implementation choices. Regenerate Lua from its sources
   and verify behavior after each change.
+  - [ ] Remove the obsolete `CONTEXT.md` and `CLAUDE.md` files. Update
+    references in the worktree ADR and the annotation design notes.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.
