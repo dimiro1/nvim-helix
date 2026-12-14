@@ -1,21 +1,8 @@
 -- File explorer (Space-e / Space-.): a picker over one directory's entries —
 -- `../` first, then directories, then files; Enter descends into directories
 -- or opens files. No file operations: those belong to the terminal, like git.
+local git = require('config.git')
 local M = {}
-
--- Names in `dir` that .gitignore rules ignore (empty outside git repos;
--- check-ignore's "not a repository" stderr never matches real names).
-local function gitignored(dir, names)
-  if #names == 0 then
-    return {}
-  end
-  local out = vim.fn.systemlist({ 'git', '-C', dir, 'check-ignore', '--stdin' }, names)
-  local ignored = {}
-  for _, name in ipairs(out) do
-    ignored[name] = true
-  end
-  return ignored
-end
 
 -- Listing: { '../', dirs…/, files… }, each group alphabetical. `.git` and
 -- anything .gitignore ignores is hidden, like the pickers.
@@ -26,7 +13,7 @@ function M.dir_entries(dir)
       names[#names + 1] = name
     end
   end
-  local ignored = gitignored(dir, names)
+  local ignored = git.ignored(dir, names)
   local dirs, files = {}, {}
   for _, name in ipairs(names) do
     if not ignored[name] then

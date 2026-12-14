@@ -1,12 +1,13 @@
 (local workspaces (require :config.worktrees))
 (local worktrunk (require :config.worktrunk))
-(local git (require :config.review.git))
+(local git (require :config.git))
+(local {:fetch_snapshot fetch-snapshot : release} (require :config.review.git))
 (local github (require :config.review.github))
 (local {: check : save : directory : unchanged :check_worktree check-worktree :at_root at-root}
        (require :config.review.state))
 
-;; Never adopt an existing local branch, even if its name matches the PR.
 (fn branch-name [number existing]
+  "Choose an unused review branch so an existing local branch is never repurposed."
   (local taken (collect [_ name (ipairs existing)] (values name true)))
   (local base (.. "review-pr-" number))
   (var name base)
@@ -17,10 +18,12 @@
   name)
 
 (fn free-branch [root number]
+  "Find a unique review branch among the repository's local refs."
   (local out (git.run root :for-each-ref "--format=%(refname:lstrip=2)" "refs/heads/"))
   (branch-name number (vim.split out "\n" {:trimempty true})))
 
 (fn relocate-legacy [data root review]
+  "Move an inactive legacy checkout and its session to the Worktrunk location."
   (local legacy (.. (directory data.common_dir) "/worktrees/pr-" review.number))
   ;; Leave the editor's active cwd in place until the next visit.
   (when (and (= review.path legacy) (not= (workspaces.canonical review.path) root))
@@ -41,8 +44,9 @@
       (check (workspaces.move_session old review.path)))))
 
 (fn create [data root number]
+  "Prepare a dedicated worktree with the pull request changes visible as unstaged edits."
   (local snapshot (github.snapshot data root number))
-  (local base (vim.async.await (git.fetch_snapshot root snapshot)))
+  (local base (vim.async.await (fetch-snapshot root snapshot)))
   (unchanged root)
   (local branch (free-branch root number))
   (local (created err) (worktrunk.create root {: branch :base snapshot.head_sha :hooks false}))
@@ -64,6 +68,7 @@
   review)
 
 (fn prepare [data root number]
+  "Reuse a verified review worktree or create one for the requested pull request."
   (local existing (. data.reviews (tostring number)))
   (if (and existing (= 1 (vim.fn.isdirectory existing.path)))
       (do
@@ -75,6 +80,7 @@
       (create data root number)))
 
 (fn enter [data root number stack first-visit]
+  "Switch to a prepared review and remember where to return after the review."
   (local origin (or (?. (at-root data root) :context :return_root) root))
   (local review (prepare data root number))
   (unchanged root)
@@ -85,6 +91,7 @@
   nil)
 
 (fn done [data root]
+  "Return to the original workspace before removing the verified checkout and its state."
   (local current (at-root data root))
   (local target (?. current :context :return_root))
   (check (and target (= 1 (vim.fn.isdirectory target))) "original review workspace is unavailable")
@@ -96,7 +103,7 @@
   (tset data.reviews (tostring current.number) nil)
   (save data)
   (workspaces.delete_session current.path)
-  (git.release data target current.head_sha)
+  (release data target current.head_sha)
   nil)
 
 {:branch_name branch-name : enter : done}

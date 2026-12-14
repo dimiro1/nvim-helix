@@ -10,6 +10,7 @@
 -- compact layout instead: mode badge plus a 'kind › detail' label.
 -- build() and the *_segment()/parse_head()/encoding_label() helpers are
 -- pure for testability.
+local git = require('config.git')
 local M = {}
 
 M.mode_labels = {
@@ -176,17 +177,7 @@ function M.search_segment(current, total)
   return ('[%d/%d]'):format(current or 0, total)
 end
 
--- .git/HEAD content -> branch name, or short hash when detached.
-function M.parse_head(content)
-  if content == nil or content == '' then
-    return nil
-  end
-  local branch = content:match('^ref: refs/heads/(%S+)')
-  if branch then
-    return branch
-  end
-  return content:match('^(%x+)') and content:sub(1, 7) or nil
-end
+M.parse_head = git.parse_head
 
 -- Display columns a built segment occupies, ignoring %#hl# group escapes
 -- (which take no screen space) and counting an escaped '%%' as one cell.
@@ -447,22 +438,7 @@ local line_endings = { unix = 'LF', dos = 'CRLF', mac = 'CR' }
 -- Branch is cached per buffer by autocmd (render must not do IO).
 function M.detect_branch(path)
   local root = vim.fs.root(path, '.git')
-  if root == nil then
-    return nil
-  end
-  local gitdir = root .. '/.git'
-  if vim.fn.isdirectory(gitdir) == 0 then
-    -- worktree: .git is a file with `gitdir: <path>`
-    local indirection = (vim.fn.readfile(gitdir, '', 1)[1] or ''):match('^gitdir: (.+)$')
-    if indirection == nil then
-      return nil
-    end
-    gitdir = indirection
-  end
-  local head = vim.fn.filereadable(gitdir .. '/HEAD') == 1
-      and vim.fn.readfile(gitdir .. '/HEAD', '', 1)[1]
-    or nil
-  return M.parse_head(head)
+  return root and git.branch(root) or nil
 end
 
 -- Active-search match position for the focused window; '' when idle.
@@ -633,7 +609,7 @@ function M.setup()
     end
     local dir = require('config.worktrees').buffer_dir(buf)
     local root = vim.fs.root(dir, '.git')
-    vim.b[buf].config_branch = M.detect_branch(dir)
+    vim.b[buf].config_branch = root and git.branch(root) or nil
     vim.b[buf].config_worktree = root and vim.fs.basename(root) or nil
   end
 

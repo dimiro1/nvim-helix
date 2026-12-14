@@ -2,6 +2,7 @@
 -- its hosting platform — copy to the system clipboard or open in the
 -- browser (native vim.ui.open). Host specs are data and URL assembly is pure, so
 -- everything up to the git calls tests without a repository.
+local git = require('config.git')
 local M = {}
 
 -- One entry per supported host. `match` is a Lua pattern against the
@@ -101,34 +102,17 @@ function M.build(remote_url, opts)
     .. M.anchor(spec, opts.range)
 end
 
-local function git(root, ...)
-  local out = vim.fn.systemlist({ 'git', '-C', root, ... })
-  if vim.v.shell_error ~= 0 then
-    return nil
-  end
-  return out
-end
-
 function M.remote_url(root)
-  local out = git(root, 'remote', 'get-url', 'origin')
-  if out and out[1] and out[1] ~= '' then
-    return vim.trim(out[1])
-  end
+  local url = git.origin(root)
+  if url and url ~= '' then return url end
 end
 
 function M.head_commit(root)
-  local out = git(root, 'rev-parse', 'HEAD')
-  if out and out[1] and out[1] ~= '' then
-    return vim.trim(out[1])
-  end
+  local head = git.head(root)
+  if head and head ~= '' then return head end
 end
 
--- Any difference from HEAD — including untracked — means the link's line
--- numbers may not match what the site shows.
-function M.dirty(root, path)
-  local out = git(root, 'status', '--porcelain', '--', path)
-  return out ~= nil and out[1] ~= nil
-end
+M.dirty = git.dirty
 
 -- Visual selection → line range; otherwise the cursor line.
 function M.current_range()

@@ -12,6 +12,7 @@ end
 local editor = setmetatable({ system = system }, { __index = vim })
 local env = setmetatable({ vim = editor }, { __index = _G })
 package.loaded['config.async'] = setfenv(assert(loadfile('lua/config/async.lua')), env)()
+package.loaded['config.git'] = dofile('lua/config/git.lua')
 local workflows = dofile('lua/config/workflows.lua')
 local git = dofile('lua/config/review/git.lua')
 

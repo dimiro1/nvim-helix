@@ -1,5 +1,8 @@
 -- Generated from fnl/config/review/refresh.fnl by make fennel. Edit the Fennel source.
-local git = require("config.review.git")
+local git = require("config.git")
+local _local_1_ = require("config.review.git")
+local fetch_snapshot = _local_1_.fetch_snapshot
+local release = _local_1_.release
 local github = require("config.review.github")
 local state = require("config.review.state")
 local check = state.check
@@ -44,7 +47,7 @@ local function replace_files(index, data, root, current, snapshot)
   end
   local updated, update_error = checkout(old, head)
   if not updated then
-    git.release(data, root, head)
+    release(data, root, head)
     error(update_error, 0)
   else
   end
@@ -63,16 +66,16 @@ local function replace_files(index, data, root, current, snapshot)
     else
     end
     data.reviews[key] = current
-    git.release(data, root, head)
+    release(data, root, head)
     error(save_error, 0)
   else
   end
-  return git.release(data, root, old)
+  return release(data, root, old)
 end
 local function refresh_files(data, root, current, snapshot)
   state.unchanged(root)
   state.check_worktree(data, current)
-  check((git.sync(root, "rev-parse", "HEAD") == current.merge_base), "review has local commits; restore its merge base before refreshing")
+  check((git.head(root) == current.merge_base), "review has local commits; restore its merge base before refreshing")
   check(git.sync(root, "diff", "--cached", "--quiet", "--no-ext-diff", "--ignore-submodules=none", "--ita-visible-in-index", current.merge_base, "--"), "review has staged changes; unstage them before refreshing")
   local path = vim.fn.tempname()
   local function index(...)
@@ -111,7 +114,7 @@ local function refresh(data, root)
   if github.matches(current, snapshot) then
     return vim.notify(("PR #" .. current.number .. " is already up to date"))
   else
-    snapshot.merge_base = vim.async.await(git.fetch_snapshot(root, snapshot))
+    snapshot.merge_base = vim.async.await(fetch_snapshot(root, snapshot))
     local fresh = state.read(root)
     local latest = state.at_root(fresh, root)
     check((latest and (latest.number == current.number) and github.matches(latest, current) and (latest.merge_base == current.merge_base)), "review changed while fetching; run ReviewRefresh again")

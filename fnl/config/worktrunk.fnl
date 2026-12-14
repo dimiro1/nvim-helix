@@ -1,3 +1,4 @@
+(local {: checkouts} (require :config.git))
 (local async (require :config.async))
 (local missing "Worktrunk (wt) is required; install worktrunk and add wt to PATH")
 (local invalid-json "invalid Worktrunk JSON response; check the installed wt version")
@@ -121,26 +122,6 @@
   (case (checked (await root (vim.list_extend [:remove "--foreground"] args)))
     (nil err) (values nil err)
     _ true))
-
-(fn registry [raw]
-  "Return live Git checkouts and the primary root, even when the primary repository is bare."
-  (var primary nil)
-  (local entries
-    (icollect [record (vim.gsplit raw "\0\0" {:plain true :trimempty true})]
-      (let [path (record:match "^worktree ([^%z]+)")]
-        (set primary (or primary path))
-        (when (and path (not (record:find "\0bare" 1 true))
-                   (not (record:find "\0prunable" 1 true)) (= 1 (vim.fn.isdirectory path)))
-          {: path :branch (record:match "%zbranch refs/heads/([^%z]+)")}))))
-  (values entries primary))
-
-(fn checkouts [root timeout]
-  "Read Git's registry without computing diffs. Return nil if Git fails or times out."
-  ;; Worktrunk deregisters a checkout before background deletion finishes.
-  (case (pcall vim.system [:git :worktree :list "--porcelain" "-z"] {:cwd root})
-    (true process)
-    (let [out (process:wait timeout)]
-      (when (not (failure out)) (registry (or out.stdout ""))))))
 
 (fn checkout-targets [root]
   "Complete unique branch names and use paths for detached or ambiguous checkouts."

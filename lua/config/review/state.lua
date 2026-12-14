@@ -1,5 +1,5 @@
 -- Generated from fnl/config/review/state.fnl by make fennel. Edit the Fennel source.
-local git = require("config.review.git")
+local git = require("config.git")
 local workspaces = require("config.worktrees")
 local function check(ok, message)
   if not ok then

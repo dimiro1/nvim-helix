@@ -1,15 +1,18 @@
 -- Generated from fnl/config/review/worktree.fnl by make fennel. Edit the Fennel source.
 local workspaces = require("config.worktrees")
 local worktrunk = require("config.worktrunk")
-local git = require("config.review.git")
+local git = require("config.git")
+local _local_1_ = require("config.review.git")
+local fetch_snapshot = _local_1_.fetch_snapshot
+local release = _local_1_.release
 local github = require("config.review.github")
-local _local_1_ = require("config.review.state")
-local check = _local_1_.check
-local save = _local_1_.save
-local directory = _local_1_.directory
-local unchanged = _local_1_.unchanged
-local check_worktree = _local_1_.check_worktree
-local at_root = _local_1_.at_root
+local _local_2_ = require("config.review.state")
+local check = _local_2_.check
+local save = _local_2_.save
+local directory = _local_2_.directory
+local unchanged = _local_2_.unchanged
+local check_worktree = _local_2_.check_worktree
+local at_root = _local_2_.at_root
 local function branch_name(number, existing)
   local taken
   do
@@ -70,7 +73,7 @@ local function relocate_legacy(data, root, review)
 end
 local function create(data, root, number)
   local snapshot = github.snapshot(data, root, number)
-  local base = vim.async.await(git.fetch_snapshot(root, snapshot))
+  local base = vim.async.await(fetch_snapshot(root, snapshot))
   unchanged(root)
   local branch = free_branch(root, number)
   local created, err = worktrunk.create(root, {branch = branch, base = snapshot.head_sha, hooks = false})
@@ -106,20 +109,20 @@ local function prepare(data, root, number)
 end
 local function enter(data, root, number, stack, first_visit)
   local origin
-  local _12_
+  local _13_
   do
-    local t_11_ = at_root(data, root)
-    if (nil ~= t_11_) then
-      t_11_ = t_11_.context
+    local t_12_ = at_root(data, root)
+    if (nil ~= t_12_) then
+      t_12_ = t_12_.context
     else
     end
-    if (nil ~= t_11_) then
-      t_11_ = t_11_.return_root
+    if (nil ~= t_12_) then
+      t_12_ = t_12_.return_root
     else
     end
-    _12_ = t_11_
+    _13_ = t_12_
   end
-  origin = (_12_ or root)
+  origin = (_13_ or root)
   local review = prepare(data, root, number)
   unchanged(root)
   check(workspaces.switch(review.path, first_visit), "could not enter review workspace")
@@ -135,16 +138,16 @@ local function done(data, root)
   local current = at_root(data, root)
   local target
   do
-    local t_16_ = current
-    if (nil ~= t_16_) then
-      t_16_ = t_16_.context
+    local t_17_ = current
+    if (nil ~= t_17_) then
+      t_17_ = t_17_.context
     else
     end
-    if (nil ~= t_16_) then
-      t_16_ = t_16_.return_root
+    if (nil ~= t_17_) then
+      t_17_ = t_17_.return_root
     else
     end
-    target = t_16_
+    target = t_17_
   end
   check((target and (1 == vim.fn.isdirectory(target))), "original review workspace is unavailable")
   check_worktree(data, current)
@@ -154,7 +157,7 @@ local function done(data, root)
   data.reviews[tostring(current.number)] = nil
   save(data)
   workspaces.delete_session(current.path)
-  git.release(data, target, current.head_sha)
+  release(data, target, current.head_sha)
   return nil
 end
 return {branch_name = branch_name, enter = enter, done = done}
