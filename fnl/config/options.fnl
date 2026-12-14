@@ -1,42 +1,38 @@
 (import-macros {: augroup} :fnl.config.macros)
 
-(set vim.o.number true)
-(set vim.o.relativenumber true)
-(set vim.o.signcolumn :yes)
-(set vim.o.updatetime 250)
-(set vim.o.ignorecase true)
-(set vim.o.smartcase true)
-(set vim.o.splitright true)
-(set vim.o.splitbelow true)
+(local defaults
+  {:number true :relativenumber true :signcolumn :yes
+   :updatetime 250
+   :ignorecase true :smartcase true
+   :splitright true :splitbelow true
 
-;; The statusline already shows the mode and current file.
-(set vim.o.showmode false)
-(set vim.o.showtabline 0)
-(set vim.o.winborder :single)
+   ;; The statusline already shows the mode and current file.
+   :showmode false :showtabline 0 :winborder :single
 
-;; Filetype plugins own expandtab so Go keeps real tabs.
-(set vim.o.tabstop 4)
-(set vim.o.shiftwidth 4)
-(set vim.o.wrap true)
-(set vim.o.linebreak true)
-(set vim.o.breakindent true)
+   ;; Filetype plugins own expandtab so Go keeps real tabs.
+   :tabstop 4 :shiftwidth 4
+   :wrap true :linebreak true :breakindent true
+
+   ;; Restore the layout without reviving terminal jobs.
+   :sessionoptions [:blank :buffers :curdir :folds :help :tabpages :winsize]
+
+   ;; Limit matches from the omnifunc, current buffer, other windows and loaded buffers.
+   :autocomplete true
+   :complete ["o^10" ".^5" "w^5" "b^5"]
+   :completeopt [:menuone :noselect :fuzzy :popup]
+   :wildmode ["noselect:lastused" :full]
+   :wildcharm 26}) ; Ctrl-Z
+
+(each [name value (vim.spairs defaults)]
+  (tset vim.o name value))
+
+(vim.opt.shortmess:append "cS")
+(vim.opt.wildoptions:append :fuzzy)
 
 (each [_ side (ipairs [:top :bottom :left :right])]
   (tset vim.g (.. "neovide_padding_" side) 15))
 (set vim.g.neovide_input_macos_option_key_is_meta :both)
 
-;; Restore the layout without reviving terminal jobs.
-(set vim.o.sessionoptions [:blank :buffers :curdir :folds :help :tabpages :winsize])
-
-;; Limit matches from the omnifunc, current buffer, other windows and loaded buffers.
-(set vim.o.autocomplete true)
-(set vim.o.complete ["o^10" ".^5" "w^5" "b^5"])
-(set vim.o.completeopt [:menuone :noselect :fuzzy :popup])
-(vim.opt.shortmess:append "cS")
-
-(set vim.o.wildmode ["noselect:lastused" :full])
-(set vim.o.wildcharm 26) ; Ctrl-Z
-(vim.opt.wildoptions:append :fuzzy)
 (augroup :config.cmdlinecomplete
   (autocmd :CmdlineChanged {:pattern [":" "/" "\\?"]} [] (vim.fn.wildtrigger)))
 

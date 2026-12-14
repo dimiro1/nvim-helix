@@ -15,11 +15,16 @@
     (each [_ side (ipairs [:top :bottom :left :right])]
       (eq (. child.g (.. "neovide_padding_" side)) 15 side))))
 
+(tset T "both macOS Option keys send Meta in Neovide"
+  #(eq child.g.neovide_input_macos_option_key_is_meta :both))
+
 (options "line numbers are relative with absolute cursor line" {:number true :relativenumber true})
 (options "soft wrap is on" {:wrap true :linebreak true :breakindent true})
 (options "floats get single borders" {:winborder :single})
 ;; Filetype plugins own expandtab so Go keeps real tabs.
 (options "tabs are four columns wide" {:tabstop 4 :shiftwidth 4 :expandtab false})
+(options "sessions restore the layout without terminal jobs"
+         {:sessionoptions "blank,buffers,curdir,folds,help,tabpages,winsize"})
 (options "native as-you-type completion is on" {:autocomplete true :complete "o^10,.^5,w^5,b^5"})
 
 (tset T "completion uses a fuzzy menu without preselection"
@@ -36,6 +41,7 @@
 (tset T "cmdline completes as you type (cmdline autocompletion)"
   (fn []
     (eq child.o.wildmode "noselect:lastused,full")
+    (eq child.o.wildcharm 26)
     (eq (vim.tbl_contains (vim.split child.o.wildoptions ",") :fuzzy) true)
     (eq (> (length (prompts)) 0) true)))
 

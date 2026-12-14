@@ -113,10 +113,13 @@ that share it. The badge follows changes to the colorscheme.
 
 Try a change ~
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
-Use :setlocal colorcolumn= to clear it. If you want it everywhere, set
-(set vim.o.colorcolumn "88") with the settings in fnl/config/options.fnl.
-Restart Neovim to pick it up. To choose a different column per window,
-follow |config-fnl-command|.
+Use :setlocal colorcolumn= to clear it. To set it everywhere, add
+:colorcolumn "88" inside the defaults table in fnl/config/options.fnl.
+Use this table for independent settings. Keep changes that extend existing
+values, such as (vim.opt.wildoptions:append :fuzzy), after the table.
+The build tries the new options in clean Neovim before replacing your
+compiled files. To choose a different column per window, follow
+|config-fnl-command|.
 
 To edit Fennel, use Fennel 1.6.1 and optionally fennel-ls. Run these from
 the repository root after changing a .fnl source or a .fnlm macro file. >sh

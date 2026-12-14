@@ -68,6 +68,7 @@ fennel test-fennel:
 		compile "fnl/$$name.fnl" "$$name.lua"; \
 	done; \
 	compile fnl/build_themes.fnl build_themes.lua; \
+	nvim --clean -l "$$tmp/lua/config/options.lua"; \
 	mkdir -p "$$tmp/colors"; \
 	nvim --clean -l "$$tmp/build_themes.lua" "$$tmp" $(FENNEL_THEMES); \
 	for out in $(FENNEL_MODULES:%=lua/config/%.lua) $(FENNEL_FTPLUGINS:%=after/ftplugin/%.lua) \
