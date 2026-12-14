@@ -68,9 +68,8 @@ The registry needs the workspace module for roots and switching, and
 The command palette, explorer and Zoxide can use that UI directly.
 It only needs Neovim.
 
-The registry loads fzf-lua for fuzzy search and the Worktrunk adapter
-for worktree selection. The full config also loads these through plugin
-startup and the Worktrunk commands. To publish the registry separately,
+The registry loads fzf-lua for fuzzy search and exposes the worktree
+menu through its existing Lua entry points. To publish it separately,
 the host would need to supply the workspace functions and the actions
 for commands, directories, recent projects and worktrees. A standalone
 session plugin would need to document how it handles existing buffers,
@@ -79,6 +78,29 @@ session storage and the editor's working directory.
 Run `make test-fennel` to check the [dependency boundaries](../../fnl/test_picker_dependencies.fnl)
 in clean Neovim. The test allows each module to import only the modules
 needed for the behavior under test.
+
+## Worktrunk commands and review workspaces
+
+[Worktrunk commands](../../fnl/config/worktrunk_command.fnl) use the
+Worktrunk adapter for CLI calls and the workspace module for sessions.
+The [worktree menu](../../fnl/config/worktree_picker.fnl) reads the shared
+prompt, formats checkout status and offers the choices to `vim.ui.select`.
+The terminal and Worktrunk share a [window opener](../../fnl/config/float.fnl).
+Each owns its buffers. A standalone command plugin would need these small
+helpers, a session provider and the adapter's Git and async dependencies.
+Managed switches also assume a POSIX shell and a writable temporary directory.
+
+[Review](../../fnl/config/review.fnl) uses Git, GitHub and Worktrunk
+adapters and stores progress per repository under `stdpath('state')`.
+The current working directory identifies the active workspace. Changing
+directories records stack progress and exiting saves the current layout.
+Extracting review would require a host to support those session operations,
+including relocation and removal, or to ship the workspace module with it.
+
+[Startup](../../fnl/init.fnl) passes the changed-file picker as
+`on_first_visit`. Without that option a fresh review follows the workspace
+default. Calling `setup()` again preserves the chosen callback. Restoring
+a saved session skips both pickers.
 
 ## Interactive commands
 

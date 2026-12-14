@@ -64,6 +64,9 @@ compiler when rebuilding the configuration.
     Git operations           fnl/config/git.fnl
     GitHub CLI requests      fnl/config/github.fnl
     Worktrunk CLI requests   fnl/config/worktrunk.fnl
+    Worktrunk commands       fnl/config/worktrunk_command.fnl
+    Worktree selection       fnl/config/worktree_picker.fnl
+    Shared floating window   fnl/config/float.fnl
     Workspace sessions       fnl/config/worktrees.fnl
     Shared macros            fnl/config/macros.fnlm
     Theme macros             fnl/config/highlights.fnlm
@@ -76,12 +79,12 @@ compiler when rebuilding the configuration.
 Startup order ~
 Edit fnl/init.fnl to change the leader keys or start a feature. Both
 leaders default to Space. Set them before any plugins define mappings.
-Editor options load first. The features list then runs from top to bottom.
-Neovim loads each module and calls its setup function before moving on.
-Keep :config.plugins first so later features can use installed packages.
+Editor options load first. Each setup call loads a module, runs its setup
+function and returns the module. Keep (setup :config.plugins) first so
+later features can use installed packages.
 
-The Makefile lists everything that needs compiling. Only add a module to
-features if it needs setup at startup. Helpers load when another module
+The Makefile lists everything that needs compiling. Add a setup call
+only for features that start with Neovim. Helpers load when a module
 requires them. Neovim runs filetype plugins when a buffer gets its type.
 
 Annotation settings ~
@@ -264,9 +267,9 @@ window. :GuideColumn off clears it. The example is optional.
    to fnl/config/ without the extension. For a nested file, use a slash
    as in review/git. The build writes lua/config/guide_column.lua.
 
-3. Add :config.guide_column to the features list in fnl/init.fnl, for
-   example after :config.processes. This calls GuideColumn.setup when
-   Neovim starts.
+3. Add (setup :config.guide_column) in fnl/init.fnl, for example after
+   (setup :config.processes). This calls GuideColumn.setup when Neovim
+   starts.
 
 4. Run make fennel and make run. In a file window, try :GuideColumn 88
    and check :setlocal colorcolumn? for the value. Try :GuideColumn bad
@@ -398,12 +401,16 @@ fnl/config/claude.fnl for paired leave and enter hooks.
 To change what opens in a new workspace, edit setup in
 fnl/config/pickers.fnl. It sets workspaces.on_first_visit to files.
 For example, use (fn [] (vim.cmd.pwd)) to print the new directory.
-A switch can supply its own callback as a second argument. Reviews use
-this to show changed files. A saved session takes priority over both.
+A switch can supply its own callback as a second argument. For reviews,
+fnl/init.fnl chooses the changed-file picker with this call. >
+    (setup :config.review {:on_first_visit pickers.changed_files})
+<
+Use (setup :config.review) on startup to follow the ordinary workspace
+preference. A saved session takes priority over both callbacks.
 
 For language defaults add fnl/ftplugin/<filetype>.fnl and list the filetype
 in FENNEL_FTPLUGINS. Neovim loads after/ftplugin/<filetype>.lua after its
-own defaults. Leave it out of the features list. In fnl/ftplugin/go.fnl,
+own defaults. Leave it out of fnl/init.fnl. In fnl/ftplugin/go.fnl,
 go.attach sets up the current buffer. Appending to b:undo_ftplugin keeps
 Neovim's own cleanup intact when the filetype changes.
 
@@ -620,12 +627,12 @@ tests without a generated header are still edited directly in Lua.
 
 My edit disappeared. ~
 Check the generated file's first line for its source. For a new module,
-check FENNEL_MODULES and, if it needs setup, the features list in
+check FENNEL_MODULES and, if it needs setup, its setup call in
 fnl/init.fnl. Rebuild and restart Neovim.
 
 I want to run the callback checks. ~
-Run make test-fennel. It compiles the checks for keymaps, autocommands
-and workflows into temporary Lua files. Each runs in a clean Neovim
+Run make test-fennel. It compiles the checks for keymaps, autocommands,
+workflows and dependencies into temporary Lua files. Each runs in a clean Neovim
 process against the compiled modules. Edit the checks in fnl/test_*.fnl.
 
 The command exists but the key does nothing. ~

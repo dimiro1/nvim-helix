@@ -42,9 +42,11 @@ using the configuration. Check an item off after its behavior and tests agree.
       previews without loading the registry from its own actions.
     - [x] Check [sessions, previews and picker setup](fnl/test_picker_dependencies.fnl)
       in `nvim --clean` with only their declared dependencies.
-    - [ ] Review Worktrunk commands and review workspaces next. Identify
-      required adapters, optional UI and assumptions about editor state.
-      Test the boundaries in clean Neovim and record extraction blockers.
+    - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
+      Share the native menu and floating window, pass the review picker
+      at startup and verify both workflows in clean Neovim.
+    - [ ] Review annotation dependencies on the language server, CLI
+      backends and buffer state. Check which parts can run independently.
   - [x] Give each source file a short note explaining its purpose.
   - [x] Add docstrings to named Fennel functions and macros, including
     keymaps, autocommands, processes, terminal colors and Zoxide.
