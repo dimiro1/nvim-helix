@@ -46,6 +46,10 @@ Space F starts in Neovim's working directory. After using Space z to pick
 a recent directory, use Space F to open the first file there. Check :pwd
 if you're unsure where you landed.
 
+If Zoxide stops remembering directories, check whether Neovim could
+record your visits. The log appears only after a failure. >
+    :view `=stdpath('log') .. '/zoxide.log'`
+<
 Why does Space / stay at 0/0 and echo ^G? ~
 An older fzf-lua preview helper can stall while the search is empty.
 If this happens after pulling config changes, run
@@ -84,6 +88,11 @@ Move into a function to expand its note. Edits dim affected notes. Use
 :Annotate! to refresh the file or :Annotate clear to cancel a request
 and remove the displayed notes and their cache entry.
 
+If saved notes don't reappear, check for a damaged cache entry. Neovim
+also records problems removing cache files or temporary Codex directories
+in the same log. The file appears only after a warning. >
+    :view `=stdpath('log') .. '/annotate.log'`
+<
 ==============================================================================
 3. Edit, save and check your change                             *config-edit*
 

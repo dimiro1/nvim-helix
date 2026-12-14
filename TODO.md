@@ -196,9 +196,9 @@ for changes there.
 
 ## Completed
 
-- [x] Evaluate [`vim.log` for background failures](doc/config-fennel.txt).
-  Tested a `DirChanged` example with a failing `zoxide add` in isolation.
-  Keep actionable errors in `vim.notify` and log only at the feature level.
+- [x] Use [`vim.log` for background failures](doc/config-fennel.txt).
+  Log failed Zoxide visits, invalid annotation cache entries and cleanup
+  failures. Keep actionable errors in `vim.notify` and omit private content.
 - [x] Compile Fennel to Lua ahead of time and check generated files in CI.
 - [x] Generate `init.lua` from [the startup configuration](fnl/init.fnl).
   Declare feature setup order in one list. Verify Neovim can start from
