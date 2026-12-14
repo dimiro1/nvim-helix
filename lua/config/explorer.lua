@@ -1,95 +1,122 @@
--- File explorer (Space-e / Space-.): a picker over one directory's entries —
--- `../` first, then directories, then files; Enter descends into directories
--- or opens files. No file operations: those belong to the terminal, like git.
-local git = require('config.git')
-local M = {}
-
--- Listing: { '../', dirs…/, files… }, each group alphabetical. `.git` and
--- anything .gitignore ignores is hidden, like the pickers.
-function M.dir_entries(dir)
-  local names = {}
-  for name in vim.fs.dir(dir) do
-    if name ~= '.git' then
-      names[#names + 1] = name
+-- Generated from fnl/config/explorer.fnl by make fennel. Edit the Fennel source.
+local git = require("config.git")
+local workspaces = require("config.worktrees")
+local explorer = {directory_entries = require("config.workflows").directory_entries}
+local scan = nil
+local function dir_entries(dir)
+  local names
+  do
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for name in vim.fs.dir(dir) do
+      local val_28_
+      if (name ~= ".git") then
+        val_28_ = name
+      else
+        val_28_ = nil
+      end
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
     end
+    names = tbl_26_
   end
   local ignored = git.ignored(dir, names)
-  local dirs, files = {}, {}
+  local dirs = {}
+  local files = {}
   for _, name in ipairs(names) do
     if not ignored[name] then
-      if vim.fn.isdirectory(dir .. '/' .. name) == 1 then
-        dirs[#dirs + 1] = name .. '/'
+      if (1 == vim.fn.isdirectory(vim.fs.joinpath(dir, name))) then
+        table.insert(dirs, (name .. "/"))
       else
-        files[#files + 1] = name
+        table.insert(files, name)
       end
+    else
     end
   end
   table.sort(dirs)
   table.sort(files)
-  local out = { '../' }
-  vim.list_extend(out, dirs)
-  return vim.list_extend(out, files)
+  local tmp_9_ = {"../"}
+  vim.list_extend(tmp_9_, dirs)
+  vim.list_extend(tmp_9_, files)
+  return tmp_9_
 end
-
-function M.explorer(dir)
-  dir = vim.fs.normalize(dir, { plain = true })
-  local preview, close_preview = require('config.pickers').path_preview()
-  vim.ui.select(M.dir_entries(dir), {
-    prompt = vim.fn.fnamemodify(dir, ':~') .. '/',
-    kind = 'explorer',
-    format_item = vim.fn.strtrans,
-    preview_item = function(entry) return preview(vim.fs.joinpath(dir, entry)) end,
-  }, function(entry)
+local function edit(path)
+  return vim.cmd.edit({args = {path}, magic = {bar = false, file = false}})
+end
+local function browse(path)
+  local dir = vim.fs.normalize(path, {plain = true})
+  local preview, close_preview = require("config.pickers").path_preview()
+  local function _5_(_241)
+    return preview(vim.fs.joinpath(dir, _241))
+  end
+  local function _6_(entry)
     close_preview()
-    if not entry then return end
-    local path = vim.fs.joinpath(dir, entry)
-    if entry:sub(-1) == '/' then
-      M.explorer(path)
+    if entry then
+      local target = vim.fs.joinpath(dir, entry)
+      if vim.endswith(entry, "/") then
+        return browse(target)
+      else
+        return edit(target)
+      end
     else
-      vim.cmd.edit({ args = { path }, magic = { file = false, bar = false } })
+      return nil
     end
-  end)
+  end
+  return vim.ui.select(dir_entries(dir), {kind = "explorer", prompt = (vim.fn.fnamemodify(dir, ":~") .. "/"), format_item = vim.fn.strtrans, preview_item = _5_}, _6_)
 end
-
--- The workspace-wide scan can outlive its originating window or workspace.
-M.directory_entries = require('config.workflows').directory_entries
-local scan
-
--- Space-e: only the latest request may open a directory picker.
-function M.directories()
-  local worktrees = require('config.worktrees')
-  local root = worktrees.workspace_root()
+local function pick_directory(root, entries)
+  local function _9_(dir)
+    if dir then
+      return browse(vim.fs.joinpath(root, dir))
+    else
+      return nil
+    end
+  end
+  return vim.ui.select(entries, {kind = "directories", prompt = (vim.fn.fnamemodify(root, ":~") .. "/**/"), format_item = vim.fn.strtrans}, _9_)
+end
+local function directories()
+  local root = workspaces.workspace_root()
   local win = vim.api.nvim_get_current_win()
   local previous = scan
-  local task = M.directory_entries(root)
+  local task = explorer.directory_entries(root)
   scan = task
-  if previous then previous:close() end
-  task:on_complete(function(err, entries)
-    if scan ~= task then return end
-    scan = nil
-    if win ~= vim.api.nvim_get_current_win() or root ~= worktrees.workspace_root() then return end
-    if err then return vim.notify(tostring(err), vim.log.levels.ERROR) end
-    if #entries == 0 then return end
-    vim.ui.select(entries, {
-      prompt = vim.fn.fnamemodify(root, ':~') .. '/**/',
-      kind = 'directories',
-      format_item = vim.fn.strtrans,
-    }, function(dir)
-      if dir then M.explorer(vim.fs.joinpath(root, dir)) end
-    end)
-  end)
+  if previous then
+    previous:close()
+  else
+  end
+  local function _12_(err, entries)
+    if (scan == task) then
+      scan = nil
+      if ((win == vim.api.nvim_get_current_win()) and (root == workspaces.workspace_root())) then
+        if err then
+          return vim.notify(tostring(err), vim.log.levels.ERROR)
+        elseif (#entries > 0) then
+          return pick_directory(root, entries)
+        else
+          return nil
+        end
+      else
+        return nil
+      end
+    else
+      return nil
+    end
+  end
+  task:on_complete(_12_)
   return task
 end
-
-function M.explorer_buffer_dir()
-  M.explorer(require('config.worktrees').buffer_dir())
+local function explorer_buffer_dir()
+  return browse(workspaces.buffer_dir())
 end
-
-function M.browse_workspace()
-  vim.cmd.edit({
-    args = { require('config.worktrees').workspace_root() },
-    magic = { file = false, bar = false },
-  })
+local function browse_workspace()
+  return edit(workspaces.workspace_root())
 end
-
-return M
+explorer["dir_entries"] = dir_entries
+explorer["explorer"] = browse
+explorer["directories"] = directories
+explorer["explorer_buffer_dir"] = explorer_buffer_dir
+explorer["browse_workspace"] = browse_workspace
+return explorer

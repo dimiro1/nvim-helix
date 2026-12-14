@@ -151,6 +151,46 @@ T['a scan from another workspace cannot open a picker'] = function()
   ]])
 end
 
+T['a scan from another window cannot take focus even in the same workspace'] = function()
+  child.lua([[
+    local explorer = require('config.explorer')
+    local shown = 0
+    vim.ui.select = function() shown = shown + 1 end
+    explorer.directory_entries = function()
+      return vim.async.run(function()
+        vim.async.await(vim.schedule)
+        return { 'src' }
+      end)
+    end
+    local task = explorer.directories()
+    vim.cmd.vsplit()
+    local win = vim.api.nvim_get_current_win()
+    task:wait(5000)
+    assert(shown == 0 and vim.api.nvim_get_current_win() == win)
+    explorer.directories():wait(5000)
+    assert(shown == 1)
+  ]])
+end
+
+T['a failed scan reports its error and an empty retry stays quiet'] = function()
+  eq(child.lua([[
+    local explorer = require('config.explorer')
+    local logs, attempt = {}, 0
+    vim.notify = function(msg, level) table.insert(logs, { msg, level }) end
+    vim.ui.select = function() error('unexpected picker') end
+    explorer.directory_entries = function()
+      attempt = attempt + 1
+      return vim.async.run(function()
+        if attempt == 1 then error('scan failed', 0) end
+        return {}
+      end)
+    end
+    assert(not explorer.directories():pwait(5000))
+    explorer.directories():wait(5000)
+    return logs
+  ]]), { { 'scan failed', vim.log.levels.ERROR } })
+end
+
 T['Space e opens the selected directory and previews and opens a literal path'] = function()
   child.lua([[
     local dir = vim.fn.tempname()
