@@ -1,7 +1,6 @@
 -- Generated from fnl/config/annotate.fnl by make fennel. Edit the Fennel source.
 local cache = require("config.annotate.cache")
-local context = require("config.annotate.context")
-local process = require("config.annotate.process")
+local prompts = require("config.annotate.prompt")
 local ranges = require("config.annotate.ranges")
 local render = require("config.annotate.render")
 local _local_1_ = require("config.annotate.stream")
@@ -228,10 +227,11 @@ local function receive(run, symbols, note)
   end
 end
 local function spawn(run, ctx, target)
+  local process = require("config.annotate.process")
   local _local_33_ = state[run.buf]
   local backend = _local_33_.backend
   local model = _local_33_.model
-  local request = {backend = backend, model = model, root = ctx.root, prompt = context.prompt(run.scope, target), input = context.input(ctx, run.source.lines, ((run.scope == "region") and run.fixed))}
+  local request = {backend = backend, model = model, root = ctx.root, prompt = prompts.prompt(run.scope, target), input = prompts.input(ctx, run.source.lines, ((run.scope == "region") and run.fixed))}
   local proc, err
   local function _34_(note)
     if live_3f(run) then
@@ -257,6 +257,7 @@ local function spawn(run, ctx, target)
 end
 local function prepare(run, ctx, row)
   if (run.scope == "deep") then
+    local context = require("config.annotate.context")
     local symbol = (context.enclosing(ctx.symbols, row) or ranges.enclosing(run.buf, row))
     if symbol then
       run.fixed = {start_row = symbol.sel_row, end_row = symbol.end_row}
@@ -282,6 +283,7 @@ local function cursor_row(buf)
   return (api.nvim_win_get_cursor(_41_())[1] - 1)
 end
 local function begin(buf, scope, opts)
+  local context = require("config.annotate.context")
   local row = ((scope == "deep") and (opts.row or cursor_row(buf)))
   local run = {buf = buf, scope = scope, source = ranges.snapshot(buf), started = vim.uv.hrtime(), placed = 0}
   if (scope == "region") then

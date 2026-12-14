@@ -42,8 +42,9 @@ using the configuration. Check an item off after its behavior and tests agree.
     - [x] Review [Worktrunk commands and review workspaces](docs/adr/0017-fennel-feature-modules.md#worktrunk-commands-and-review-workspaces).
       Share the native menu and floating window, pass the review picker
       at startup and verify both workflows in clean Neovim.
-    - [ ] Review annotation dependencies on the language server, CLI
-      backends and buffer state. Check which parts can run independently.
+    - [x] Review [annotation dependencies](docs/adr/0017-fennel-feature-modules.md#annotations).
+      Restore cached notes without loading context gathering or the CLI
+      runner. Load temporary document handling only for LSP lookups.
   - [x] Give each source file a short note explaining its purpose.
   - [x] Add docstrings to named Fennel functions and macros, including
     keymaps, autocommands, processes, terminal colors and Zoxide.

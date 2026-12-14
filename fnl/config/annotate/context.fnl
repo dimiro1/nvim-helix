@@ -1,5 +1,4 @@
 ;; Gather nearby symbols and call relationships within an LSP time budget.
-(local documents (require :config.annotate.documents))
 (local {: canonical} (require :config.annotate.path))
 (local prompts (require :config.annotate.prompt))
 (local kind vim.lsp.protocol.SymbolKind)
@@ -103,6 +102,7 @@
 
 (fn gather-calls [client buf ctx mode target-row callback]
   "Build call paths within a time budget and fall back to references without a call hierarchy."
+  (local documents (require :config.annotate.documents))
   (local settings (. limits mode))
   (local states [])
   (local docs (documents.for_run client ctx.root))

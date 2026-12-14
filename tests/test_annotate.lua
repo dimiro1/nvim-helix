@@ -234,6 +234,7 @@ T['run']['without an LSP, note ranges come from treesitter'] = function()
   eq(child.lua_get('wait_idle()'), true)
   local reqs = child.lua_get('requests()')
   eq(reqs[1].stdin:find('(no LSP context available)', 1, true) ~= nil, true)
+  eq(child.lua_get([[package.loaded['config.annotate.documents'] == nil]]), true)
   eq(child.lua_get([[vim.tbl_map(function(n)
     return { n.symbol, n.line, n.end_line }
   end, R.notes(buf))]]), { { 'service.py', 0, 1 }, { 'charge', 1, 2 }, { 'place_order', 5, 6 } })
@@ -424,6 +425,7 @@ for _, backend in ipairs({ 'claude', 'codex' }) do
     local prompt = backend == 'claude' and reqs[1].argv[2] or reqs[1].argv[#reqs[1].argv]
     eq(prompt:find('selected lines 3-7', 1, true) ~= nil, true)
     eq(prompt:find('M.setup', 1, true), nil)
+    eq(child.lua_get([[package.loaded['config.annotate.documents'] == nil]]), true)
     eq(child.lua_get('summary()'), { { 3, 7, 'region', 'deep', false } })
     eq(child.lua_get('R.notes(buf)[1].summary'), 'Restore annotation colors after a scheme change')
   end
@@ -1071,6 +1073,7 @@ T['command']['standalone setup owns its hooks and restores notes without a backe
   child.lua([[
     vim.opt.runtimepath:prepend('.')
     vim.env.XDG_CACHE_HOME = vim.fn.tempname()
+    vim.env.PATH = vim.fn.tempname()
     vim.g.annotate_backend = 'codex'
     vim.g.annotate_models = { codex = 'local-test' }
     local annotate = require('config.annotate')
@@ -1085,8 +1088,13 @@ T['command']['standalone setup owns its hooks and restores notes without a backe
       notes = { { line = 1, summary = 'cached', detail = 'detail' } } }))
     vim.cmd('edit!')
     assert(render.notes(0)[1].summary == 'cached')
+    vim.cmd('Annotate')
+    assert(render.notes(0)[1].summary == 'cached')
     vim.cmd('Annotate clear')
     assert(#render.notes(0) == 0 and not cache.read(key))
+    for _, module in ipairs({ 'context', 'documents', 'process' }) do
+      assert(not package.loaded['config.annotate.' .. module], module)
+    end
     for name in pairs(package.loaded) do
       if name:match('^config%.') then
         assert(name == 'config.annotate' or name:match('^config%.annotate%.'), name)

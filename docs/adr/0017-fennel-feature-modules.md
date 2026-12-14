@@ -102,6 +102,32 @@ including relocation and removal, or to ship the workspace module with it.
 default. Calling `setup()` again preserves the chosen callback. Restoring
 a saved session skips both pickers.
 
+## Annotations
+
+The [controller](../../fnl/config/annotate.fnl) owns one request per buffer.
+It cancels that request on unload and leaves other buffers alone. Restoring
+saved notes uses the cache and renderer without loading context gathering
+or the CLI runner. Cache keys include the backend, model and prompt version.
+
+- [Context gathering](../../fnl/config/annotate/context.fnl) uses an attached
+  symbol provider when available. Only that path loads the temporary LSP
+  document manager. Selected lines skip LSP lookups. A file can be annotated
+  without a server. A function needs an enclosing LSP symbol or Tree-sitter
+  node.
+- [Prompt construction](../../fnl/config/annotate/prompt.fnl) accepts source
+  lines and context as data. The [CLI runner](../../fnl/config/annotate/process.fnl)
+  accepts a request and two callbacks. Neither needs the current buffer.
+  Only fresh requests need a [model CLI](0016-llm-features-run-the-claude-cli.md).
+- The [renderer](../../fnl/config/annotate/render.fnl) owns extmarks and edit
+  listeners. The controller handles window events and saves completed notes
+  under Neovim's cache directory.
+
+A standalone plugin can ship the compiled controller and its
+`config.annotate.*` modules and call `setup()`. Building from Fennel also
+requires the shared `command!` and `augroup` macros. The
+[command tests](../../tests/test_annotate.lua) exercise cache recovery
+with an empty tool path and no user configuration.
+
 ## Interactive commands
 
 `command!` registers a native callback directly. The description becomes

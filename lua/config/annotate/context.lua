@@ -1,5 +1,4 @@
 -- Generated from fnl/config/annotate/context.fnl by make fennel. Edit the Fennel source.
-local documents = require("config.annotate.documents")
 local _local_1_ = require("config.annotate.path")
 local canonical = _local_1_.canonical
 local prompts = require("config.annotate.prompt")
@@ -173,6 +172,7 @@ local function entry(state, incomplete)
   return {symbol = state.symbol.name, line = (state.symbol.sel_row + 1), incoming = _21_, outgoing = state.outgoing, references = state.references, incomplete = incomplete[state]}
 end
 local function gather_calls(client, buf, ctx, mode, target_row, callback)
+  local documents = require("config.annotate.documents")
   local settings = limits[mode]
   local states = {}
   local docs = documents.for_run(client, ctx.root)

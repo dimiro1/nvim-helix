@@ -1,8 +1,7 @@
 ;; Coordinate annotation requests, cached notes and edits for each buffer.
 (import-macros {: augroup : command!} :fnl.config.macros)
 (local cache (require :config.annotate.cache))
-(local context (require :config.annotate.context))
-(local process (require :config.annotate.process))
+(local prompts (require :config.annotate.prompt))
 (local ranges (require :config.annotate.ranges))
 (local render (require :config.annotate.render))
 (local {: backends} (require :config.annotate.stream))
@@ -149,9 +148,10 @@
 
 (fn spawn [run ctx target]
   "Use the buffer's backend and model even if the session default has changed."
+  (local process (require :config.annotate.process))
   (local {: backend : model} (. state run.buf))
-  (local request {: backend : model :root ctx.root :prompt (context.prompt run.scope target)
-                  :input (context.input ctx run.source.lines (and (= run.scope :region) run.fixed))})
+  (local request {: backend : model :root ctx.root :prompt (prompts.prompt run.scope target)
+                  :input (prompts.input ctx run.source.lines (and (= run.scope :region) run.fixed))})
   (local (proc err)
     (process.start request
       (fn [note] (when (live? run) (receive run ctx.symbols note)))
@@ -162,7 +162,8 @@
 (fn prepare [run ctx row]
   "Choose the requested function from LSP symbols or Tree-sitter before launching the CLI."
   (if (= run.scope :deep)
-      (let [symbol (or (context.enclosing ctx.symbols row) (ranges.enclosing run.buf row))]
+      (let [context (require :config.annotate.context)
+            symbol (or (context.enclosing ctx.symbols row) (ranges.enclosing run.buf row))]
         (if symbol
             (do
               (set run.fixed {:start_row symbol.sel_row :end_row symbol.end_row})
@@ -179,6 +180,7 @@
 
 (fn begin [buf scope opts]
   "Take one snapshot per run and keep it through context gathering and streaming."
+  (local context (require :config.annotate.context))
   (local row (and (= scope :deep) (or opts.row (cursor-row buf))))
   (local run {: buf : scope :source (ranges.snapshot buf) :started (vim.uv.hrtime) :placed 0})
   (when (= scope :region)
