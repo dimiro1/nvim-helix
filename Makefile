@@ -80,7 +80,6 @@ fennel test-fennel:
 		else diff -u "$$out" "$$tmp/$$out"; fi; \
 	done; \
 	if [ "$@" = test-fennel ]; then \
-		$(FENNEL) fnl/test_options_macro.fnl; \
 		$(FENNEL) fnl/test_keymap_macros.fnl; \
 		$(FENNEL) fnl/test_commands.fnl; \
 		$(FENNEL) fnl/test_pack.fnl; \

@@ -114,22 +114,18 @@ that share it. The badge follows changes to the colorscheme.
 Try a change ~
 For a quick first change, try :setlocal colorcolumn=88 in a code window.
 Use :setlocal colorcolumn= to clear it. To set it everywhere, add
-(colorcolumn "88") inside set-options in fnl/config/options.fnl.
+(set vim.o.colorcolumn "88") in fnl/config/options.fnl.
 To choose a different column per window, follow |config-fnl-command|.
 
-Use the option names from :help options without quotes. These lines
-from set-options show the four forms. >
-    (enable number relativenumber)
-    (disable showmode)
-    (signcolumn :yes)
-    (append wildoptions :fuzzy)
+Use vim.o to set a value and vim.opt to extend an existing list. >
+    (set vim.o.number true)
+    (set vim.o.showmode false)
+    (set vim.o.signcolumn :yes)
+    (vim.opt.wildoptions:append :fuzzy)
 <
-Group related switches with enable or disable. Give other options a
-value, such as :yes or a vector of flags. Use append to extend the
-current value. The macro writes vim.o assignments and vim.opt appends
-in the order you give them. Edit the existing line to change a setting.
-Assigning the same name twice in a block is a compile error. The build
-also tries the options in clean Neovim before replacing compiled files.
+The last line keeps the other completion flags. See :help 'wildoptions'
+for the available flags. The build tries the settings in clean Neovim
+before replacing compiled files.
 
 To edit Fennel, use Fennel 1.6.1 and optionally fennel-ls. Run these from
 the repository root after changing a .fnl source or a .fnlm macro file. >sh
@@ -547,10 +543,13 @@ requires 4.5 to 1 contrast for Redshift text with both colors specified.
 ==============================================================================
 Read or extend a macro                                     *config-fnl-macros*
 
-Start with a function. If several call sites repeat the same declaration,
-identify what can be checked while compiling and what must wait for an
-editor or a buffer. For example, defkeys can catch a duplicate key during
-the build. Only Neovim knows which buffer is active on a keypress.
+Start with the Neovim API. Compare how you would read and change a real
+example in each form. A direct assignment shows an option and its value
+on one line. A loop makes sense for the four Neovide padding settings
+because they share one value. A macro is worth learning when it makes a
+recurring pattern clearer or prevents a mistake that is easy to miss.
+For example, augroup ties each callback to its group, and defkeys catches
+duplicate mappings during the build.
 
 Look at lazy-call in fnl/config/macros.fnlm. Its backtick quotes a form
 to generate. A comma inserts a macro argument into that form. For example,

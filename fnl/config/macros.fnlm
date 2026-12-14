@@ -150,37 +150,4 @@
        {:run ,run
         :setup (fn [] ,register)})))
 
-(fn set-options [...]
-  "Expand option declarations in order. Group boolean flags with enable or disable and extend defaults with append."
-  (local block `(do))
-  (local seen {})
-  (fn option-name [name]
-    "Require a bare Neovim option name."
-    (local key (tostring name))
-    (assert (and (sym? name) (key:match "^[a-z][a-z0-9_]*$")) (.. "Invalid option name: " key))
-    key)
-  (fn assign [name value]
-    "Report conflicting assignments before either reaches the editor."
-    (local key (option-name name))
-    (assert (not (. seen key)) (.. "Duplicate option: " key))
-    (tset seen key true)
-    (table.insert block `(tset vim.o ,key ,value)))
-  (each [_ form (ipairs [...])]
-    (assert (list? form) "Expected an option declaration")
-    (local [head & args] form)
-    (if (or (sym? head :enable) (sym? head :disable))
-        (do
-          (assert (> (length args) 0) "Expected at least one boolean option")
-          (local enabled (= (tostring head) :enable))
-          (each [_ name (ipairs args)] (assign name enabled)))
-        (sym? head :append)
-        (do
-          (assert (= (length args) 2) "Expected (append option value)")
-          (local [name value] args)
-          (table.insert block `(: (. vim.opt ,(option-name name)) :append ,value)))
-        (do
-          (assert (= (length args) 1) "Expected (option value)")
-          (assign head (. args 1)))))
-  block)
-
-{: defkeys : lazy-call : augroup : async-fn : command! : defcommand : set-options}
+{: defkeys : lazy-call : augroup : async-fn : command! : defcommand}

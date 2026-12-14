@@ -54,7 +54,9 @@
 
 (tset T "reloading options preserves one completion hook per prompt and unique flags"
   (fn []
+    (set child.o.wildoptions "pum,fuzzy")
     (child.lua "dofile('lua/config/options.lua')")
+    (eq child.o.wildoptions "pum,fuzzy")
     (local patterns (prompts))
     (table.sort patterns)
     (eq patterns ["/" ":" "\\?"])

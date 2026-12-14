@@ -15,14 +15,13 @@ using the configuration. Check an item off after its behavior and tests agree.
   - [ ] **Minimize handwritten Lua.** Work through the [inventory](#handwritten-lua).
     Move each file to Fennel unless there is a specific reason it must stay
     handwritten. Document that reason for every exception.
-  - [ ] **Review declarative configuration for readability.** Prefer native
-    options and direct calls when they make the order of effects clear.
-    Use a table when the entries share a rule. Try a small DSL when the
-    declarations read naturally, expand to simple Neovim calls and catch
-    mistakes at compile time. Compare real examples before adopting it.
-    - [x] Use `set-options` for [editor defaults](fnl/config/options.fnl).
-      Expand flags, assignments and appends in source order. Validate
-      them in clean Neovim before installing the build.
+  - [ ] **Review declarative configuration for readability.** Compare a
+    real edit using direct calls, a table or a small DSL. What gets easier
+    to read or change? Which mistakes does it prevent? Weigh those gains
+    against the syntax and implementation we would need to maintain.
+    - [x] Keep [editor defaults](fnl/config/options.fnl) as direct `vim.o`
+      assignments and `vim.opt` appends. The options DSL saved little and
+      Neovim already validates the settings during the build.
     - [x] Declare Pyright's callback in its [server table](fnl/config/languages/python.fnl).
       Register each server once in a stable order before enabling the group.
     - [x] Keep [plugin setup](fnl/config/plugins.fnl) in startup order.
@@ -190,9 +189,10 @@ for changes there.
 
 ## For each change
 
-Prefer ordinary functions and Neovim APIs. Use macros for repeated declarations
-or checks. Give named Fennel functions and macros a docstring after the
-parameter vector. Keep inline comments for local implementation decisions.
+Prefer ordinary functions and Neovim APIs. Use macros when they clarify
+a recurring pattern or catch meaningful errors. Give named Fennel
+functions and macros a docstring after the parameter vector. Keep inline
+comments for local implementation decisions.
 Keep the public Lua entry points and update the guides when usage
 changes. Rebuild with `make fennel`, run `make test-fennel`, `make check`, and
 the relevant Neovim tests. Include generated files with their sources.

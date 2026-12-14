@@ -58,7 +58,9 @@ local function _7_()
 end
 T["typing a command pops the completion menu unselected"] = _7_
 local function _8_()
+  child.o.wildoptions = "pum,fuzzy"
   child.lua("dofile('lua/config/options.lua')")
+  eq(child.o.wildoptions, "pum,fuzzy")
   local patterns = prompts()
   table.sort(patterns)
   eq(patterns, {"/", ":", "\\?"})
