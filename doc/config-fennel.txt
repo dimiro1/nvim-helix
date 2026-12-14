@@ -32,6 +32,7 @@ to the source that will survive the next build.
     Editor options           fnl/config/options.fnl
     Plugin setup             fnl/config/plugins.fnl
     Plugin declarations      fnl/config/pack.fnlm
+    Language servers         fnl/config/lsp.fnl
     Global keymaps           fnl/config/keymap_specs.fnl
     Keypress behavior        fnl/config/keymap_actions.fnl
     Mapping registration     fnl/config/keymaps.fnl

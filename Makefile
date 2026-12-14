@@ -34,7 +34,8 @@ test: bootstrap
 
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
-FENNEL_MODULES := options plugins keymap_actions keymap_specs keymaps autocmds async workflows redshift_highlights modus_highlights \
+FENNEL_MODULES := options plugins lsp keymap_actions keymap_specs keymaps autocmds async workflows \
+	redshift_highlights modus_highlights \
 	terminal termbg document_highlight languages/go processes zoxide zoom claude git github \
 	worktrunk worktrunk_command worktrees explorer permalink pickers commands \
 	review/git review/state review/github review/worktree review/refresh review
@@ -81,7 +82,7 @@ run: $(XDG)/config/nvim
 	nvim
 
 # lua_ls type-check over the whole repo, with the same settings the editor
-# uses (lua/config/lsp.lua) — keep the two in sync when editing either.
+# uses (fnl/config/lsp.fnl) — keep the two in sync when editing either.
 check: $(XDG)/config/nvim
 	nvim --clean --headless "+lua io.write(vim.json.encode({ runtime = { version = 'LuaJIT' }, workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME, '\$${3rd}/luv/library' } }, diagnostics = { globals = { 'MiniTest' } } }))" +q > $(XDG)/luarc-check.json 2>/dev/null
 	lua-language-server --check $(CURDIR) --configpath $(XDG)/luarc-check.json --checklevel=Warning

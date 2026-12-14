@@ -2,26 +2,6 @@
 ;; only that feature's hooks. Run `make fennel` to rebuild the Lua module.
 (import-macros {: augroup} :fnl.config.macros)
 
-(fn lsp [server]
-  "Attach completion and reference highlights, handle doc floats and open Java class URIs."
-  (local references (require :config.document_highlight))
-  (augroup :config.lsp
-    (autocmd :WinEnter {} []
-      ;; A second Space k focuses the docs float. Escape closes it there too.
-      (when (not= vim.w.lsp_floating_bufnr nil)
-        (vim.keymap.set :n "<Esc>" "<Cmd>bdelete<CR>"
-                        {:buffer 0 :nowait true :silent true :desc "Close docs"})))
-
-    (autocmd :LspAttach {} [ev]
-      (local client (assert (vim.lsp.get_client_by_id ev.data.client_id)))
-      (when (client:supports_method :textDocument/completion)
-        (vim.lsp.completion.enable true client.id ev.buf))
-      (when (client:supports_method :textDocument/documentHighlight ev.buf)
-        (references.attach ev.buf)))
-
-    (autocmd :BufReadCmd {:pattern "jdt://*"} [ev]
-      (server.open_jdt_class ev.buf ev.match))))
-
 (fn annotate [render unload restore persist]
   "Refresh visible notes and keep their cache in sync with reads, writes and unloads."
   (augroup :config.annotate
@@ -59,4 +39,4 @@
       (tset zoomed-tabs ev.data.tab (or ev.data.zoomed nil))
       (vim.cmd.redrawstatus))))
 
-{: lsp : annotate : statusline}
+{: annotate : statusline}

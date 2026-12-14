@@ -176,6 +176,31 @@ T['the jdt:// reader is a no-op when jdtls is not running'] = function()
   eq(result, '')
 end
 
+T['the Java reader requests class contents and reattaches to the read-only buffer'] = function()
+  child.lua([[
+    local buf = vim.api.nvim_create_buf(false, true)
+    local uri = 'jdt://contents/java.base/java.lang/String.class'
+    local client = { id = 42 }
+    function client:request_sync(method, params, timeout, target)
+      assert(method == 'java/classFileContents' and params.uri == uri)
+      assert(timeout == 5000 and target == buf)
+      return { result = 'class String {\n}' }
+    end
+    vim.lsp.get_clients = function(opts)
+      if opts.name == 'jdtls' then return { client } end
+      return {}
+    end
+    local attached = false
+    vim.lsp.buf_attach_client = function(target, id)
+      attached = target == buf and id == client.id
+    end
+    require('config.lsp').open_jdt_class(buf, uri)
+    assert(attached and vim.bo[buf].filetype == 'java')
+    assert(not vim.bo[buf].modifiable and not vim.bo[buf].modified)
+    assert(vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), { 'class String {', '}' }))
+  ]])
+end
+
 T['dismiss_float closes the doc preview and reports whether one was open'] = function()
   local result = child.lua_get([[(function()
     local lsp = require('config.lsp')
@@ -226,6 +251,29 @@ T['the hover dismiss mapping tears down with the float on cursor move'] = functi
   eq(child.lua_get([[vim.fn.maparg('<Esc>', 'n')]]), '')
 end
 
+T['a dismissed hover leaves later buffer-local Esc mappings alone'] = function()
+  child.lua([[
+    local lsp = require('config.lsp')
+    vim.lsp.buf.hover = function() end
+    lsp.hover()
+    lsp.hover()
+    vim.fn.maparg('<Esc>', 'n', false, true).callback()
+    vim.keymap.set('n', '<Esc>', '<Nop>', { buffer = 0, desc = 'New action' })
+    vim.cmd('doautocmd CursorMoved')
+  ]])
+  eq(child.lua_get([[vim.fn.maparg('<Esc>', 'n', false, true).desc]]), 'New action')
+end
+
+T['a replacement mapping survives movement while a hover is pending'] = function()
+  child.lua([[
+    vim.lsp.buf.hover = function() end
+    require('config.lsp').hover()
+    vim.keymap.set('n', '<Esc>', '<Nop>', { buffer = 0, desc = 'Replacement' })
+    vim.cmd('doautocmd CursorMoved')
+  ]])
+  eq(child.lua_get([[vim.fn.maparg('<Esc>', 'n', false, true).desc]]), 'Replacement')
+end
+
 T['a focused doc float closes on Esc as well as q'] = function()
   -- focusing a preview float (a second <Leader>k) fires WinEnter on a window
   -- tagged with lsp_floating_bufnr; that arms a buffer-local Esc-to-close
@@ -236,8 +284,11 @@ T['a focused doc float closes on Esc as well as q'] = function()
       relative = 'editor', width = 10, height = 1, row = 1, col = 1,
     })
     vim.w[win].lsp_floating_bufnr = src
-    vim.api.nvim_set_current_win(win)
-    return vim.fn.maparg('<Esc>', 'n', false, true).buffer
+    vim.lsp.buf.hover = function() vim.api.nvim_set_current_win(win) end
+    require('config.lsp').hover()
+    local map = vim.fn.maparg('<Esc>', 'n', false, true)
+    assert(map.desc == 'Close docs')
+    return map.buffer
   end)()]])
   eq(result, 1)
   child.type_keys('<Esc>')

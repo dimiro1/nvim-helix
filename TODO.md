@@ -24,8 +24,6 @@ using the configuration. Check an item off after its behavior and tests agree.
 The remaining configuration modules live in `lua/config/`. Keep public
 module names stable and move one feature at a time.
 
-- [ ] **Editor setup** — `lsp`. Keep server attachment, completion,
-  hover and project-specific settings working.
 - [ ] **Annotations** — `annotate_cache`, `annotate_context`, `annotate_stream`,
   `annotate_render` and `annotate`. Preserve cancellation and recovery.
 - [ ] **Statusline** — `breadcrumbs` and `statusline`. Separate rendering
@@ -56,7 +54,7 @@ sources or palette generator instead of migrating these outputs.
   together. This decision only covers compiler output.
 - [ ] **Feature ownership** — move the remaining groups out of the shared
   [autocommands module](fnl/config/autocmds.fnl) as their features move.
-  Track LSP, annotations and statusline.
+  The remaining groups handle annotations and the statusline.
 - [ ] **Language configuration** — look for language-specific behavior
   that belongs in an after/ftplugin, following [Go](fnl/ftplugin/go.fnl).
   Keep shared LSP behavior in the LSP setup.
@@ -91,6 +89,9 @@ sources or palette generator instead of migrating these outputs.
 - [x] Move [plugin setup](fnl/config/plugins.fnl) and Tree-sitter hooks
   together. Check [GitHub declarations](fnl/config/pack.fnlm) at compile
   time and preserve the native package list, order and pins.
+- [x] Move [LSP setup](fnl/config/lsp.fnl) and its hooks together. Verify
+  server attachment, completion, hover cleanup, Python environments and
+  Java class navigation.
 - [x] Use native Neovim scopes for Go, LSP highlights, and terminal colors.
 - [x] Migrate the floating terminal, Zoxide, port lookup, and PR reviews.
 - [x] Write the [user guide](doc/config-guide.txt) and
