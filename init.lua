@@ -7,6 +7,7 @@
 -- nvim-treesitter installs under site/parser/.
 local root = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h')
 vim.opt.runtimepath:prepend(root)
+vim.opt.runtimepath:append(root .. '/after')
 vim.opt.runtimepath:prepend(vim.fn.stdpath('data') .. '/site')
 vim.opt.packpath:prepend(vim.fn.stdpath('data') .. '/site')
 

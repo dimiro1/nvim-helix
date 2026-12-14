@@ -34,8 +34,9 @@ test: bootstrap
 
 # Compile every module before replacing any working Lua files.
 FENNEL ?= fennel
-FENNEL_MODULES := keymap_actions keymap_specs keymaps
-FENNEL_FTPLUGINS :=
+FENNEL_MODULES := keymap_actions keymap_specs keymaps autocmds \
+	document_highlight languages/go
+FENNEL_FTPLUGINS := go
 fennel test-fennel:
 	@set -e; tmp=$$(mktemp -d .fennel.XXXXXX); \
 	trap 'rm -rf "$$tmp"' EXIT; \

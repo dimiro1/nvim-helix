@@ -33,7 +33,7 @@ M.specs = {
 
 -- Parsers in priority order. lua is bundled with Neovim, but installing
 -- nvim-treesitter's keeps it in lockstep with the plugin's queries.
-M.parsers = { 'go', 'gomod', 'java', 'javascript', 'typescript', 'tsx', 'python', 'lua' }
+M.parsers = { 'go', 'gomod', 'java', 'javascript', 'typescript', 'tsx', 'python', 'lua', 'fennel' }
 
 -- The parser that highlights `filetype`, or nil when it isn't one of
 -- M.parsers. Resolved at FileType time, not setup time: nvim-treesitter's
@@ -84,17 +84,7 @@ function M.setup()
   M.setup_packages()
 
   require('nvim-treesitter').install(M.parsers)
-  vim.api.nvim_create_autocmd('FileType', {
-    group = vim.api.nvim_create_augroup('config.treesitter', {}),
-    callback = function(args)
-      local lang = M.treesitter_lang(args.match)
-      if lang then
-        -- Missing parser (e.g. still compiling on first boot) falls back to
-        -- legacy syntax instead of erroring.
-        pcall(vim.treesitter.start, args.buf, lang)
-      end
-    end,
-  })
+  require('config.autocmds').treesitter(M)
 
   require('nvim-treesitter-textobjects').setup({
     select = { lookahead = true },

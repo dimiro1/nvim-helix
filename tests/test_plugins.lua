@@ -129,7 +129,7 @@ T['every installed parser highlights its filetypes'] = function()
     local out = {}
     for _, ft in ipairs({
       'go', 'gomod', 'java', 'javascript', 'javascriptreact',
-      'typescript', 'typescriptreact', 'python', 'lua',
+      'typescript', 'typescriptreact', 'python', 'lua', 'fennel',
     }) do
       out[ft] = p.treesitter_lang(ft) or false
     end
@@ -139,7 +139,7 @@ T['every installed parser highlights its filetypes'] = function()
     go = 'go', gomod = 'gomod', java = 'java',
     javascript = 'javascript', javascriptreact = 'javascript',
     typescript = 'typescript', typescriptreact = 'tsx',
-    python = 'python', lua = 'lua',
+    python = 'python', lua = 'lua', fennel = 'fennel',
   })
 end
 
@@ -157,6 +157,15 @@ T['opening a typescriptreact file starts the tsx highlighter'] = function()
     return hl and hl.tree:lang() or false
   end)()]])
   eq(lang, 'tsx')
+end
+
+T['Fennel source and macro files get highlighting and Lisp indentation'] = function()
+  for _, file in ipairs({ 'keymap_specs.fnl', 'macros.fnlm' }) do
+    child.cmd('edit fnl/config/' .. file)
+    eq(child.bo.filetype, 'fennel')
+    eq(child.bo.lisp, true)
+    eq(child.lua_get([[vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()].tree:lang()]]), 'fennel')
+  end
 end
 
 T['mini.pairs inserts a closing bracket and skips over it when typed'] = function()

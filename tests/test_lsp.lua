@@ -11,7 +11,7 @@ local T = MiniTest.new_set({
 
 local eq = MiniTest.expect.equality
 
-T['the five servers are configured as system binaries'] = function()
+T['the six servers are configured as system binaries'] = function()
   local cmds = child.lua_get([[(function()
     return {
       gopls = vim.lsp.config['gopls'].cmd[1],
@@ -19,6 +19,7 @@ T['the five servers are configured as system binaries'] = function()
       pyright = vim.lsp.config['pyright'].cmd[1],
       jdtls = vim.lsp.config['jdtls'].cmd[1],
       lua_ls = vim.lsp.config['lua_ls'].cmd[1],
+      fennel_ls = vim.lsp.config['fennel_ls'].cmd[1],
     }
   end)()]])
   eq(cmds, {
@@ -27,11 +28,12 @@ T['the five servers are configured as system binaries'] = function()
     pyright = 'pyright-langserver',
     jdtls = 'jdtls',
     lua_ls = 'lua-language-server',
+    fennel_ls = 'fennel-ls',
   })
 end
 
 T['servers are enabled'] = function()
-  for _, name in ipairs({ 'gopls', 'ts_ls', 'pyright', 'jdtls', 'lua_ls' }) do
+  for _, name in ipairs({ 'gopls', 'ts_ls', 'pyright', 'jdtls', 'lua_ls', 'fennel_ls' }) do
     eq(child.lua_get(([[vim.lsp.is_enabled('%s')]]):format(name)), true)
   end
 end
@@ -58,6 +60,8 @@ T['every server roots on project markers plus .git'] = function()
   eq(vim.tbl_contains(servers.pyright.filetypes, 'python'), true)
   eq(vim.tbl_contains(servers.jdtls.filetypes, 'java'), true)
   eq(vim.tbl_contains(servers.lua_ls.filetypes, 'lua'), true)
+  eq(servers.fennel_ls.filetypes, { 'fennel' })
+  eq(servers.fennel_ls.root_markers, { 'flsproject.fnl', '.git' })
 end
 
 T['venv_python finds an executable .venv interpreter under the root'] = function()
@@ -247,12 +251,109 @@ T['completion hooks into LspAttach'] = function()
   eq(count, 1)
 end
 
+T['reattaching replaces only the current buffer highlight group'] = function()
+  child.lua([[
+    local api = vim.api
+    local attach = api.nvim_get_autocmds({ group = 'config.lsp', event = 'LspAttach' })[1].callback
+    local first, second = api.nvim_get_current_buf(), api.nvim_create_buf(false, true)
+    vim.lsp.get_client_by_id = function()
+      return { supports_method = function(_, method) return method == 'textDocument/documentHighlight' end }
+    end
+    for _, buf in ipairs({ first, second, first }) do
+      attach({ buf = buf, data = { client_id = 1 } })
+    end
+    for _, buf in ipairs({ first, second }) do
+      local group = 'config.lsp.highlight.' .. buf
+      local hooks = api.nvim_get_autocmds({ group = group })
+      assert(#hooks == 5)
+      for _, hook in ipairs(hooks) do
+        assert(hook.buf == buf)
+      end
+    end
+    assert(#api.nvim_get_autocmds({ group = 'config.lsp' }) == 3)
+  ]])
+end
+
+T['document highlights toggle per buffer and stay off when another client attaches'] = function()
+  child.lua([[
+    local api = vim.api
+    local attach = api.nvim_get_autocmds({ group = 'config.lsp', event = 'LspAttach' })[1].callback
+    local first, second = api.nvim_get_current_buf(), api.nvim_create_buf(false, true)
+    local refs = require('config.document_highlight')
+    local cleared, requested = {}, 0
+    vim.lsp.util.buf_clear_references = function(buf) table.insert(cleared, buf) end
+    vim.lsp.buf.document_highlight = function() requested = requested + 1 end
+    vim.lsp.get_client_by_id = function(id)
+      return { supports_method = function(_, method)
+        return id ~= 3 and method == 'textDocument/documentHighlight'
+      end }
+    end
+    attach({ buf = first, data = { client_id = 3 } })
+    assert(vim.fn.exists(':DocumentHighlightToggle') == 0)
+    attach({ buf = first, data = { client_id = 1 } })
+    attach({ buf = second, data = { client_id = 1 } })
+    assert(refs.enabled(first) and refs.enabled(second))
+    assert(vim.fn.exists(':DocumentHighlightToggle') == 2)
+    assert(not api.nvim_get_commands({}).DocumentHighlightToggle)
+    vim.cmd.DocumentHighlightToggle()
+    attach({ buf = first, data = { client_id = 2 } })
+    assert(not refs.enabled(first) and refs.enabled(second))
+    assert(vim.deep_equal(cleared, { first }))
+    assert(vim.fn.exists('#config.lsp.highlight.' .. first) == 0)
+    assert(#api.nvim_get_autocmds({ group = 'config.lsp.highlight.' .. second }) == 5)
+    vim.cmd.DocumentHighlightToggle()
+    api.nvim_exec_autocmds('CursorHold', { group = 'config.lsp.highlight.' .. first, buf = first })
+    assert(requested == 1)
+    api.nvim_buf_delete(second, { force = true })
+    assert(vim.fn.exists('#config.lsp.highlight.' .. second) == 0)
+    assert(refs.enabled(first))
+  ]])
+end
+
+T['document highlights follow the last provider and remember a manual opt-out'] = function()
+  child.lua([[
+    local api = vim.api
+    local buf = api.nvim_get_current_buf()
+    local refs = require('config.document_highlight')
+    local clients = { { id = 1 }, { id = 2 } }
+    local get_clients = vim.lsp.get_clients
+    vim.lsp.get_clients = function(opts)
+      assert(opts.bufnr == buf and opts.method == 'textDocument/documentHighlight')
+      return clients
+    end
+    local function detach(id)
+      api.nvim_exec_autocmds('LspDetach', {
+        group = 'config.lsp.providers.' .. buf, buf = buf, data = { client_id = id },
+      })
+    end
+    refs.attach(buf)
+    detach(1)
+    assert(refs.enabled(buf))
+    clients = { { id = 2 } }
+    detach(2)
+    assert(not refs.enabled(buf) and vim.fn.exists(':DocumentHighlightToggle') == 0)
+    refs.attach(buf)
+    assert(refs.enabled(buf))
+    vim.cmd.DocumentHighlightToggle()
+    detach(2)
+    refs.attach(buf)
+    assert(not refs.enabled(buf) and vim.fn.exists(':DocumentHighlightToggle') == 2)
+    vim.lsp.get_clients = get_clients
+  ]])
+end
+
 T['go buffers format on save, others do not'] = function()
-  local patterns = child.lua_get([[vim.tbl_map(
-    function(a) return a.pattern end,
-    vim.api.nvim_get_autocmds({ group = 'config.lsp', event = 'BufWritePre' })
-  )]])
-  eq(patterns, { '*.go' })
+  child.lua([[
+    local api = vim.api
+    assert(#api.nvim_get_autocmds({ group = 'config.lsp', event = 'BufWritePre' }) == 0)
+    vim.bo.filetype = 'go'
+    local buf = api.nvim_get_current_buf()
+    local group = 'config.go.format.' .. buf
+    local hooks = api.nvim_get_autocmds({ group = group, event = 'BufWritePre' })
+    assert(#hooks == 1 and hooks[1].buf == buf)
+    vim.bo.filetype = 'text'
+    assert(vim.fn.exists('#' .. group) == 0)
+  ]])
 end
 
 T['lua_ls actually attaches to a lua buffer'] = function()
@@ -266,6 +367,18 @@ T['lua_ls actually attaches to a lua buffer'] = function()
   eq(attached, true)
 end
 
+T['fennel-ls attaches to the keymap source and offers completion'] = function()
+  if child.lua_get([[vim.fn.executable('fennel-ls')]]) ~= 1 then
+    MiniTest.skip('fennel-ls not on PATH')
+  end
+  child.cmd('edit fnl/config/keymap_specs.fnl')
+  local attached = child.lua_get([[vim.wait(10000, function()
+    local client = vim.lsp.get_clients({ bufnr = 0, name = 'fennel_ls' })[1]
+    return client and client:supports_method('textDocument/completion')
+  end, 100)]])
+  eq(attached, true)
+end
+
 T['gopls actually attaches to a go buffer'] = function()
   if child.lua_get([[vim.fn.executable('gopls')]]) ~= 1 then
     MiniTest.skip('gopls not on PATH')
@@ -275,7 +388,7 @@ T['gopls actually attaches to a go buffer'] = function()
     vim.fn.mkdir(root, 'p')
     vim.fn.writefile({ 'module example.com/demo', '', 'go 1.22' }, root .. '/go.mod')
     vim.fn.writefile(
-      { 'package main', '', 'func main() {}' },
+      { 'package main', '', 'func main(){fmt.Println(42)}' },
       root .. '/main.go'
     )
     vim.cmd.edit(root .. '/main.go')
@@ -289,6 +402,10 @@ T['gopls actually attaches to a go buffer'] = function()
     [[#vim.api.nvim_get_autocmds({ event = 'CursorHold', buf = 0 })]]
   )
   eq(highlight_hooks > 0, true)
+  child.cmd('silent write')
+  eq(child.lua_get([[vim.fn.readfile(vim.api.nvim_buf_get_name(0))]]), {
+    'package main', '', 'import "fmt"', '', 'func main() { fmt.Println(42) }',
+  })
 end
 
 T['pyright attaches with the project venv as its interpreter'] = function()

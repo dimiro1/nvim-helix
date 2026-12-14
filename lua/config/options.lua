@@ -65,13 +65,7 @@ o.shortmess = o.shortmess .. 'cS'
 o.wildmode = { 'noselect:lastused', 'full' }
 o.wildcharm = 26 -- Ctrl-Z; completion trigger usable from cmdline mappings
 vim.opt.wildoptions:append('fuzzy')
-vim.api.nvim_create_autocmd('CmdlineChanged', {
-  pattern = { ':', '/', '\\?' },
-  group = vim.api.nvim_create_augroup('config.cmdlinecomplete', {}),
-  callback = function()
-    vim.fn.wildtrigger()
-  end,
-})
+require('config.autocmds').cmdline()
 
 -- Show compact diagnostics on other lines and expanded ones on the cursor line.
 vim.diagnostic.config({

@@ -603,67 +603,28 @@ function M.setup()
     desc = 'Show, select, or save the annotation backend',
   })
 
-  local group = vim.api.nvim_create_augroup('config.annotate', { clear = true })
-  vim.api.nvim_create_autocmd('CursorMoved', {
-    group = group,
-    callback = function(ev)
-      if render.state[ev.buf] then
-        render.refresh(0)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd('WinScrolled', {
-    group = group,
-    callback = function(ev)
-      local win = ev.win
-      if win ~= 0 and vim.api.nvim_win_is_valid(win) and render.state[vim.api.nvim_win_get_buf(win)] then
-        render.refresh(win)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd('ColorScheme', {
-    group = group,
-    callback = function()
-      render.highlights()
-    end,
-  })
-  -- :bdelete only unloads, and the empty buffer it leaves would hash and
-  -- persist as if its notes were gone.
-  vim.api.nvim_create_autocmd({ 'BufUnload', 'BufWipeout' }, {
-    group = group,
-    callback = function(ev)
-      if runs[ev.buf] or render.state[ev.buf] then
-        stop(ev.buf)
-        render.clear(ev.buf)
-      end
-      M.state[ev.buf] = nil
-    end,
-  })
-  vim.api.nvim_create_autocmd('BufReadPost', {
-    group = group,
-    callback = function(ev)
-      if runs[ev.buf] or render.state[ev.buf] then
-        stop(ev.buf)
-        render.clear(ev.buf)
-      end
-      M.state[ev.buf] = nil
-      if vim.bo[ev.buf].buftype ~= '' or vim.api.nvim_buf_get_name(ev.buf) == '' then
-        return
-      end
-      local backend, model = M.backend, M.models[M.backend]
-      local key = cache.key(ev.buf, backend, model)
-      local entry = cache.read(key)
-      if entry then
-        restore(ev.buf, backend, model, key, entry)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd('BufWritePost', {
-    group = group,
-    callback = function(ev)
-      persist(ev.buf)
-    end,
-  })
+  -- Forget in-memory notes on unload or reread without deleting the cache.
+  local function unload(buf)
+    if runs[buf] or render.state[buf] then
+      stop(buf)
+      render.clear(buf)
+    end
+    M.state[buf] = nil
+  end
+
+  local function restore_cached(buf)
+    if vim.bo[buf].buftype ~= '' or vim.api.nvim_buf_get_name(buf) == '' then
+      return
+    end
+    local backend, model = M.backend, M.models[M.backend]
+    local key = cache.key(buf, backend, model)
+    local entry = cache.read(key)
+    if entry then
+      restore(buf, backend, model, key, entry)
+    end
+  end
+
+  require('config.autocmds').annotate(render, unload, restore_cached, persist)
 end
 
 return M

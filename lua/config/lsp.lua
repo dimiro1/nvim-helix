@@ -36,6 +36,11 @@ M.servers = {
       extendedClientCapabilities = { classFileContentsSupport = true },
     },
   },
+  fennel_ls = {
+    cmd = { 'fennel-ls' },
+    filetypes = { 'fennel' },
+    root_markers = { 'flsproject.fnl', '.git' },
+  },
   -- tuned for editing this config: LuaJIT, the `vim` global and runtime
   -- type stubs. A project's own .luarc.json takes precedence, so non-nvim
   -- lua projects self-correct.
@@ -78,20 +83,9 @@ function M.use_project_venv(client)
   client:notify('workspace/didChangeConfiguration', { settings = client.settings })
 end
 
--- Go saves run gopls' organize-imports code action before formatting.
+-- Keep the existing Lua entry point for callers outside the Go ftplugin.
 function M.go_format(bufnr)
-  bufnr = bufnr or vim.api.nvim_get_current_buf()
-  for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, name = 'gopls' })) do
-    local params = vim.lsp.util.make_range_params(0, client.offset_encoding) --[[@as lsp.CodeActionParams]]
-    params.context = { only = { 'source.organizeImports' }, diagnostics = {} }
-    local result = client:request_sync('textDocument/codeAction', params, 2000, bufnr)
-    for _, action in ipairs(result and result.result or {}) do
-      if action.edit then
-        vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
-      end
-    end
-  end
-  vim.lsp.buf.format({ bufnr = bufnr, timeout_ms = 2000 })
+  require('config.languages.go').format(bufnr or vim.api.nvim_get_current_buf())
 end
 
 -- jdtls hands back jdt:// URIs for class files that live inside jars (the
@@ -166,71 +160,7 @@ function M.setup()
   vim.lsp.config('pyright', { on_init = M.use_project_venv })
   vim.lsp.enable(vim.tbl_keys(M.servers))
 
-  local group = vim.api.nvim_create_augroup('config.lsp', {})
-
-  -- Once a doc float is focused (a second <Leader>k), <Esc> closes it the way
-  -- the built-in `q` does. open_floating_preview tags the float window with
-  -- lsp_floating_bufnr, so that var marks the windows we own.
-  vim.api.nvim_create_autocmd('WinEnter', {
-    group = group,
-    callback = function()
-      if vim.w.lsp_floating_bufnr == nil then
-        return
-      end
-      vim.keymap.set('n', '<Esc>', '<Cmd>bdelete<CR>', {
-        buffer = 0,
-        nowait = true,
-        silent = true,
-        desc = 'Close docs',
-      })
-    end,
-  })
-
-  -- 'autocomplete' + the 'o' source drive as-you-type candidates; enabling
-  -- vim.lsp.completion adds resolve popups, snippet expansion and
-  -- additionalTextEdits on accept.
-  vim.api.nvim_create_autocmd('LspAttach', {
-    group = group,
-    callback = function(args)
-      local client = assert(vim.lsp.get_client_by_id(args.data.client_id))
-      if client:supports_method('textDocument/completion') then
-        vim.lsp.completion.enable(true, client.id, args.buf)
-      end
-      -- resting the cursor on a symbol lights up its other uses
-      if client:supports_method('textDocument/documentHighlight') then
-        local highlight = vim.api.nvim_create_augroup(
-          'config.lsp.highlight.' .. args.buf,
-          {}
-        )
-        vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-          group = highlight,
-          buf = args.buf,
-          callback = vim.lsp.buf.document_highlight,
-        })
-        vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'BufLeave' }, {
-          group = highlight,
-          buf = args.buf,
-          callback = vim.lsp.buf.clear_references,
-        })
-      end
-    end,
-  })
-
-  vim.api.nvim_create_autocmd('BufWritePre', {
-    group = group,
-    pattern = '*.go',
-    callback = function(args)
-      M.go_format(args.buf)
-    end,
-  })
-
-  vim.api.nvim_create_autocmd('BufReadCmd', {
-    group = group,
-    pattern = 'jdt://*',
-    callback = function(args)
-      M.open_jdt_class(args.buf, args.match)
-    end,
-  })
+  require('config.autocmds').lsp(M)
 end
 
 return M

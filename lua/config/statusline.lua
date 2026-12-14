@@ -623,60 +623,22 @@ function M.setup()
       end
     end
   end
+  local function update_branch(buf)
+    -- Non-file buffers render without a branch. Help and terminal paths
+    -- could otherwise resolve to an unrelated repository.
+    if vim.bo[buf].buftype ~= '' then
+      vim.b[buf].config_branch = nil
+      vim.b[buf].config_worktree = nil
+      return
+    end
+    local dir = require('config.worktrees').buffer_dir(buf)
+    local root = vim.fs.root(dir, '.git')
+    vim.b[buf].config_branch = M.detect_branch(dir)
+    vim.b[buf].config_worktree = root and vim.fs.basename(root) or nil
+  end
+
   paint()
-  vim.api.nvim_create_autocmd('ColorScheme', {
-    group = vim.api.nvim_create_augroup('config.statusline.modes', {}),
-    callback = paint,
-  })
-
-  vim.api.nvim_create_autocmd({ 'BufEnter', 'FocusGained', 'DirChanged' }, {
-    group = vim.api.nvim_create_augroup('config.statusline', {}),
-    callback = function(args)
-      -- non-file buffers render compact, without a branch; their names
-      -- (help files, term://, fugitive://) would also resolve to the wrong
-      -- repo, e.g. the Homebrew checkout that ships Neovim's help
-      if vim.bo[args.buf].buftype ~= '' then
-        vim.b[args.buf].config_branch = nil
-        vim.b[args.buf].config_worktree = nil
-        return
-      end
-      local dir = require('config.worktrees').buffer_dir(args.buf)
-      local root = vim.fs.root(dir, '.git')
-      vim.b[args.buf].config_branch = M.detect_branch(dir)
-      -- which worktree this buffer lives in, shown beside the branch
-      vim.b[args.buf].config_worktree = root and vim.fs.basename(root) or nil
-    end,
-  })
-
-  local redraw = vim.api.nvim_create_augroup('config.statusline.redraw', {})
-  vim.api.nvim_create_autocmd('LspProgress', {
-    group = redraw,
-    callback = function(args)
-      M.track_progress(args.data)
-      vim.cmd.redrawstatus()
-    end,
-  })
-  vim.api.nvim_create_autocmd('LspDetach', {
-    group = redraw,
-    callback = function(args)
-      M.forget_client(args.data.client_id)
-      vim.cmd.redrawstatus()
-    end,
-  })
-  -- mini.diff recomputes off the edit path; repaint when the summary lands
-  vim.api.nvim_create_autocmd('User', {
-    group = redraw,
-    pattern = 'MiniDiffUpdated',
-    command = 'redrawstatus',
-  })
-  vim.api.nvim_create_autocmd('User', {
-    group = redraw,
-    pattern = 'WindowZoom',
-    callback = function(args)
-      zoomed_tabs[args.data.tab] = args.data.zoomed or nil
-      vim.cmd.redrawstatus()
-    end,
-  })
+  require('config.autocmds').statusline(M, paint, update_branch, zoomed_tabs)
 
   -- the stock quickfix ftplugin sets its own window-local statusline
   vim.g.qf_disable_statusline = 1
