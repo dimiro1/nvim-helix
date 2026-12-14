@@ -16,6 +16,10 @@ using the configuration. Check an item off after its behavior and tests agree.
   repeated logic, and add or update docstrings where needed. Keep comments
   that explain implementation choices. Regenerate Lua from its sources
   and verify behavior after each change.
+  - [ ] **Shared modules** — inventory Git, GitHub and Worktrunk calls
+    across reviews, workspaces, pickers, permalinks and the statusline.
+    Move common operations into shared modules, reusing the Worktrunk
+    adapter. Keep workflow decisions and UI behavior with each feature.
 - [ ] **Feature ownership** — move the remaining groups out of the shared
   [autocommands module](fnl/config/autocmds.fnl) as their features move.
   Track LSP, annotations, statusline, command-line completion, and Tree-sitter.
