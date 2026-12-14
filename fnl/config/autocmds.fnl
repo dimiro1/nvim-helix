@@ -3,6 +3,7 @@
 (import-macros {: augroup} :fnl.config.macros)
 
 (fn lsp [server]
+  "Attach completion and reference highlights, handle doc floats and open Java class URIs."
   (local references (require :config.document_highlight))
   (augroup :config.lsp
     (autocmd :WinEnter {} []
@@ -22,6 +23,7 @@
       (server.open_jdt_class ev.buf ev.match))))
 
 (fn annotate [render unload restore persist]
+  "Refresh visible notes and keep their cache in sync with reads, writes and unloads."
   (augroup :config.annotate
     (autocmd :CursorMoved {} [ev]
       (when (. render.state ev.buf)
@@ -39,6 +41,7 @@
     (autocmd :BufWritePost {} [ev] (persist ev.buf))))
 
 (fn statusline [line paint update-branch zoomed-tabs]
+  "Update cached branch, progress and zoom state and redraw when those values change."
   (augroup :config.statusline.modes
     (autocmd :ColorScheme {} [] (paint)))
   (augroup :config.statusline
@@ -57,10 +60,12 @@
       (vim.cmd.redrawstatus))))
 
 (fn cmdline []
+  "Trigger completion as the command line or search pattern changes."
   (augroup :config.cmdlinecomplete
     (autocmd :CmdlineChanged {:pattern [":" "/" "\\?"]} [] (vim.fn.wildtrigger))))
 
 (fn treesitter [plugins]
+  "Start highlighting when a buffer gets a filetype with an installed parser."
   (augroup :config.treesitter
     (autocmd :FileType {} [ev]
       ;; A parser may still be compiling on first boot. Keep legacy syntax.

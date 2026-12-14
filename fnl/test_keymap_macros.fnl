@@ -13,6 +13,7 @@
 (assert (= nil (. rows 3 :remap)))
 
 (fn reject [bindings reason]
+  "Check the compiler diagnostic for an invalid keymap declaration."
   (local src (.. "(import-macros {: defkeys} :fnl.config.macros)"
                  "(defkeys {:bindings [" bindings "] :textobjects [[:f :function :Function]] :motions []})"))
   (local (ok result) (pcall fennel.compileString src))

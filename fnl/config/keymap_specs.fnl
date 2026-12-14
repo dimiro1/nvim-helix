@@ -3,6 +3,7 @@
 (local actions (require :config.keymap_actions))
 
 (fn pick [name]
+  "Load the picker module and call the named picker only when the mapping runs."
   (fn [] ((. (require :config.pickers) name))))
 
 (defkeys
@@ -84,7 +85,8 @@
     [:i "<CR>" actions.enter "Accept highlighted completion or start a new line"
      {:expr true :replace_keycodes false}]
 
-    ;; Command line
+    ;; Ctrl-z triggers wildcharm inside a mapping. Ctrl-e dismisses the
+    ;; menu before history or cursor movement.
     [:c "<C-n>" (actions.cmdline_keys "<C-z>" "<C-n>") "Next cmdline completion, else newer history" {:expr true}]
     [:c "<Up>" (actions.cmdline_keys "<C-e><S-Up>" "<S-Up>") "Older cmdline history" {:expr true}]
     [:c "<Down>" (actions.cmdline_keys "<C-e><S-Down>" "<S-Down>") "Newer cmdline history" {:expr true}]

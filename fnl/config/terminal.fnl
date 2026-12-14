@@ -2,9 +2,8 @@
 (import-macros {: augroup} :fnl.config.macros)
 (local state {})
 
-;; In a terminal Ctrl-o goes to the program (e.g. Claude's transcript).
-;; Everywhere else it keeps its normal jumplist behavior.
 (fn keys [buf]
+  "Forward Ctrl-o to the terminal program in this buffer and resume terminal input."
   (vim.keymap.set :n "<C-o>"
     (fn []
       (vim.api.nvim_chan_send (. vim.bo buf :channel) "\015")
@@ -12,10 +11,12 @@
     {:buffer buf :desc "Send Ctrl-o to the terminal"}))
 
 (fn setup []
+  "Install terminal-local mappings whenever a terminal buffer opens."
   (augroup :config.terminal
     (autocmd :TermOpen {} [ev] (keys ev.buf))))
 
 (fn open [buf]
+  "Show a buffer in a centered floating window and return the window ID."
   (let [height (math.floor (* vim.o.lines 0.8))
         width (math.floor (* vim.o.columns 0.8))]
     (vim.api.nvim_open_win buf true
@@ -25,6 +26,7 @@
        : width : height :border :single})))
 
 (fn toggle []
+  "Hide or reopen the floating shell, reusing its buffer while it exists."
   (if (and state.win (vim.api.nvim_win_is_valid state.win))
       (do
         (vim.api.nvim_win_close state.win true)

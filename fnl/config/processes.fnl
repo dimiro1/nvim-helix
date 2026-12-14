@@ -1,7 +1,7 @@
 (import-macros {: defcommand} :fnl.config.macros)
 
-;; lsof prints one PID per socket. Keep a dual-stack listener only once.
 (fn parse-pids [lines]
+  "Return each listening PID once, even when lsof reports several sockets for it."
   (local seen {})
   (icollect [_ line (ipairs lines)]
     (let [pid (tonumber (line:match "^%s*(%d+)%s*$"))]
@@ -10,16 +10,19 @@
         pid))))
 
 (fn format [proc]
+  "Show the executable name and PID in both the picker and the confirmation prompt."
   (string.format "%s (PID %d)" proc.name proc.pid))
 
 (fn processes-on-port [port]
+  "Start a task that finds processes listening on the given TCP port."
   ((. (require :config.workflows) :listeners) port parse-pids))
 
-;; Plain Enter declines. Only a confirmed listener can receive SIGKILL.
 (fn confirm [label]
+  "Ask before stopping a listener. Pressing Enter declines by default."
   (= 1 (vim.fn.confirm (.. "Kill " label "?") "&Yes\n&No" 2)))
 
 (fn confirm-and-kill [proc port]
+  "Stop the selected listener only after confirmation and report the outcome."
   (local label (format proc))
   (when (confirm label)
     (if (vim.uv.kill proc.pid :sigkill)
@@ -27,6 +30,7 @@
         (vim.notify (.. "failed to kill " label) vim.log.levels.ERROR))))
 
 (fn choose-listener [port procs]
+  "Report an unused port, confirm a single listener or offer a choice of processes."
   (case (length procs)
     0 (vim.notify (string.format "no process listening on port %d" port) vim.log.levels.WARN)
     1 (confirm-and-kill (. procs 1) port)
@@ -35,6 +39,7 @@
         (fn [choice] (when choice (confirm-and-kill choice port))))))
 
 (fn parse-port [raw]
+  "Return a TCP port from 1 through 65535 or nil and a diagnostic."
   (local n (tonumber raw))
   (if (and n (= 0 (% n 1)) (<= 1 n 65535))
       n

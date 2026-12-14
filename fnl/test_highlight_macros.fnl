@@ -16,6 +16,7 @@
 (assert (= true (. (example {:accent "#123456"}) :MatchParen :underline)))
 
 (fn reject [forms expected]
+  "Check the compiler diagnostic for an invalid highlight declaration."
   (local source (.. "(import-macros {: defhighlights} :fnl.config.highlights) "
                     "(defhighlights example " forms ") example"))
   (local (ok result) (pcall fennel.compileString source))

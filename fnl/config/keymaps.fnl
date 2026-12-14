@@ -1,13 +1,14 @@
 (local specs (require :config.keymap_specs))
 
-;; Remove Neovim's longer gr mappings so references open immediately.
 (fn remove-default-gr-family []
+  "Remove longer gr mappings so the references shortcut runs without a timeout."
   (each [_ mode (ipairs [:n :x])]
     (each [_ mapping (ipairs (vim.api.nvim_get_keymap mode))]
       (when (and (vim.startswith mapping.lhs "gr") (> (length mapping.lhs) 2))
         (pcall vim.keymap.del mode mapping.lhs)))))
 
 (fn setup []
+  "Install the global mappings with their descriptions and per-binding options."
   (remove-default-gr-family)
   (each [_ spec (ipairs specs)]
     (local [modes lhs action desc] spec)
